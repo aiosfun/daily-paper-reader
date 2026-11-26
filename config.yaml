@@ -25,3 +25,67 @@ subscriptions:
     stage: A
     diff_threshold_pct: 15
   keyword_recall_mode: or
+  intent_profiles:
+    - tag: search-rsi
+      description: 搜索Agent与RSI相关论文
+      enabled: true
+      paper_sources:
+        - arxiv
+      keywords:
+        - keyword: search agent
+          keyword_cn: 搜索智能体
+          query: research papers about search agents that retrieve information and answer queries
+        - keyword: recursive self-improvement
+          keyword_cn: 递归自我改进
+          query: papers on recursive self-improvement methods for artificial intelligence systems
+        - keyword: self-improving agent
+          keyword_cn: 自我改进智能体
+          query: studies on agents that improve their own capabilities through iterative learning
+        - keyword: agent self-improvement
+          keyword_cn: 智能体自我改进
+          query: research on self-improvement mechanisms for autonomous agents
+        - keyword: agentic search
+          keyword_cn: 智能体式搜索
+          query: research on agentic search systems that autonomously plan retrieve and verify information
+        - keyword: autonomous agent
+          keyword_cn: 自主智能体
+          query: papers on autonomous agents that make decisions and improve through experience
+      intent_queries:
+        - query: >-
+            Research papers on search agents powered by large language models that retrieve, reason over, and synthesize
+            web information
+          query_cn: 研究由大语言模型驱动的搜索智能体，能够检索、推理并综合网页信息
+          enabled: true
+          source: manual
+          note: ''
+        - query: Papers on recursive self improvement methods for autonomous AI agents
+          query_cn: 关于自主AI智能体递归自我改进方法的论文
+          enabled: true
+          source: manual
+          note: ''
+        - query: Studies on self improving search agents that learn from their own retrieval and reasoning trajectories
+          query_cn: 研究从自身检索与推理轨迹中学习的自我改进搜索智能体
+          enabled: true
+          source: manual
+          note: ''
+        - query: Reinforcement learning approaches for agents that improve their search and tool use capabilities over time
+          query_cn: 通过强化学习方法让智能体随时间提升搜索与工具使用能力
+          enabled: true
+          source: manual
+          note: ''
+      updated_at: '2026-11-26T13:26:46.686Z'
+source_backends:
+  arxiv:
+    papers_table: arxiv_papers
+    use_vector_rpc: true
+    vector_rpc: match_arxiv_papers
+    vector_rpc_exact: match_arxiv_papers_exact
+    use_bm25_rpc: true
+    bm25_rpc: match_arxiv_papers_bm25
+    sync_table: arxiv_sync_status
+    sync_success_value: success
+    schema: public
+    kind: supabase
+    enabled: true
+    url: https://lyucdwgefyfbmaiopjbk.supabase.co
+    anon_key: sb_publishable_lX-oi64Uxyd7SIVv3_w2Uw_MTOojeKq
