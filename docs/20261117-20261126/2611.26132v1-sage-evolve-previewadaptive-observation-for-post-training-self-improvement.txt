@@ -1,0 +1,674 @@
+Title: Sage-Evolve-Preview:Adaptive Observation for Post-Training Self-Improvement
+
+URL Source: https://arxiv.org/pdf/2611.26132v1
+
+Published Time: Fri, 20 Nov 2026 03:08:28 GMT
+
+Number of Pages: 18
+
+Markdown Content:
+# Sage-Evolve-Preview: Adaptive Observation for Post-Training Self-Improvement 
+
+Yinhao Tang 1,2* Youqing Fang 1,2* Yanan Sun 2†
+
+Xintian Shen 2 Hanyu Sun 2 Wenran Liu 2 Yue Wu 2
+
+Weiming Zhang 1 Bin Liu 1 Wenwei Zhang 2
+
+> 1
+
+University of Science and Technology of China 2Shanghai AI Laboratory 
+
+{tangyinhao,fangyq}@mail.ustc.edu.cn , {sunyanan}@pjlab.org.cn 
+
+Abstract 
+
+Post-training recursive self-improvement (RSI) iteratively improves a target capability, op-erationalized by a fixed anchor benchmark, through repeated intervention, training, and evaluation. Yet most loops use the anchor’s aggregate score as their sole observation, so early gains give way to stalled progress and repetitive exploration. When this anchor-only feedback ceases to reveal actionable gaps, a plateau may reflect an exhausted observation rather than an exhausted capability. We in-troduce adaptive observation (AdaObs), an observation-side mechanism of harness evo-lution that keeps the anchor objective fixed while adapting the active observation. At a plateau, a controller refines diagnostic gran-ularity, escalates difficulty, and adds related tasks; validated increments are fused back into training, while every checkpoint remains eval-uated against the anchor. Across eight inde-pendently optimized anchors in long-context reading comprehension and instruction follow-ing, AdaObs raises the mean score from 66 .4 to 
+
+73 .7 under a matched data budget, outperform-ing FixedObs, the anchor-only baseline. The evolved harness further improves the seven-task average on the independent PostTrain-Bench across two agent backends. These re-sults identify observation adaptation as a miss-ing mechanism of harness evolution for sus-taining post-training RSI. 
+
+1 Introduction 
+
+Post-training increasingly takes the form of a feedback-driven search over data and training deci-sions rather than a fixed recipe (Jaech et al., 2024; Guo et al., 2025; Bai et al., 2026). In this fram-ing, an agent drives the search: it inspects model failures, proposes a targeted intervention, trains a new checkpoint, and reads benchmark outcomes   
+
+> * Equal contribution. †Corresponding author. Anchor Performance Post-training iteration FixedObs. AdaObs.
+
+fixedObs plateaus 
+
+> Harder difficulty Finer diagnosis
+
+L1 L2 L3 
+
+> Related tasks
+> Anchor -only
+
+renewed gains 
+
+Figure 1: Adaptive observation sustains recursive self-improvement. FixedObs (gray), which relies on anchor-only feedback, plateaus; AdaObs (blue) adapts the active observation by refining diagnosis (L1), es-calating difficulty (L2), and adding related tasks (L3), before fusing validated gains back. 
+
+to decide what to try next. Because training and evaluation are repeatable, the agent can run this cycle many times, each result sharpening the next intervention. We study this closed-loop process as recursive self-improvement (RSI): each run targets a designated model capability, a fixed benchmark anchors the objective, and experimental feedback connects successive interventions. By accumulat-ing validated gains across rounds, such a loop can keep finding productive steps even after the recipe has exhausted its most obvious opportunities. In practice, however, autonomous post-training loops often lose momentum. Recent studies report that early gains give way to stalled progress and repetitive exploration: agents keep launching near-identical training variants on a plateaued bench-mark instead of rethinking their approach, so that “execution is solved, rethinking is not” (Lim et al., 2026; Rank et al., 2026). In the conventional set-ting, the same anchor serves two roles: it defines the fixed optimization objective and provides the loop’s sole observation. We refer to this anchor-only setting as FixedObs . Its aggregate score can arXiv:2611.26132v1 [cs.AI] 19 Nov 2026 indicate whether an intervention helped, but often not which capability gap remains or what interven-tion should come next. Existing systems mainly evolve what the loop acts on or how it acts, in-cluding training data (Du et al., 2026; Wang et al., 2026), synthesis code (Zhang et al., 2026a), and agent-side harness components (Lee et al., 2026), while keeping the observation used for experiment selection fixed. We identify this as a missing di-mension of harness evolution: when anchor-only feedback ceases to reveal actionable gaps, a plateau may reflect an exhausted observation rather than an exhausted capability. We therefore decouple the fixed anchor objec-tive from the active observation used to guide op-timization. We introduce adaptive observation 
+
+(AdaObs ), an observation-side mechanism of har-ness evolution. Every checkpoint remains evalu-ated against the anchor, but when progress plateaus, a controller adapts the diagnostic evidence that guides the next intervention through an ordered ladder: (L1) refining diagnostic granularity to ex-pose failure modes hidden by the aggregate score, (L2) escalating to harder difficulty levels that re-store headroom, and (L3) adding related tasks that reveal transferable gaps. The controller consults experiment memory and skips concrete updates that have already failed. Validated increments dis-covered under these cumulative observations are merged into the retained training set within each run, redirecting optimization toward the anchor without moving the objective (Figure 1). We realize this policy as a fully autonomous loop on production training infrastructure, running repeated full-parameter SFT. Across long-context reading comprehension and instruction following, we optimize eight anchor benchmarks indepen-dently. With the same starting data and training recipe and a comparable data budget, AdaObs out-performs FixedObs on all eight, raising their mean score from 66 .4 to 73 .7. The evolved harness also transfers unchanged to PostTrainBench, improving its seven-task average by up to 6.9 points. Our analyses expose the mechanism behind these gains. Diagnostic refinement (L1) makes heterogeneous failures visible: decomposing ag-gregate feedback into behavioral indicators reveals a supervision-format mismatch that drives over-length, truncated answers. Difficulty escalation (L2) moves the active observation to harder subsets, whose increments transfer asymmetrically back to easier subsets and the anchor. Lateral expansion (L3) introduces complementary tasks whose su-pervision continues to improve the anchor after anchor-only optimization has saturated. Together, these results show why no single observation re-mains uniformly informative: progress resumes when the harness shifts to an observation that re-veals a new, transferable gap. On the agent side, persistent harness updates also reduce recurrent failures such as capability misdiagnosis, data con-tamination, and redundant exploration across both backends. To summarize, our key contributions are as follows: • We identify observation adaptation , evolving the diagnostic evidence used to select interven-tions while preserving a fixed anchor objective, as an overlooked observation-side mechanism of harness evolution. • We instantiate this principle as a three-level ladder of diagnostic refinement (L1), diffi-culty escalation (L2), and cumulative expan-sion to related tasks (L3), coordinated by a plateau-triggered controller that accumulates validated increments and avoids failed interven-tions through experiment memory. • Across eight separately optimized anchors, AdaObs sustains gains beyond anchor-only feedback and the evolved harness transfers un-changed to PostTrainBench across tasks and agent backends, with analyses showing that each lever resumes progress by exposing a new, transferable capability gap. 
+
+2 Related Work 
+
+Autonomous and agentic post-training. Recent work asks whether LLM agents can automate post-training. PostTrainBench (Rank et al., 2026) tasks agents with budgeted research, data synthesis, and training-code iteration, documenting failures such as contamination and reward hacking. Data-centric systems optimize this loop: DataMaster (Du et al., 2026) tree-searches over curation strategies, Cura-teEvo (Wang et al., 2026) rewrites policies from failed trajectories, LaMDAgent (Yano et al., 2025) searches over pipelines, and LoopTool (Zhang et al., 2026c) closes a probe-synthesize-retrain loop for tool use. Across 1,338 trajectories, agents master execution but rarely re-assess strategy at plateaus (Lim et al., 2026): “execution is solved, rethinking is not.” These systems evolve data, cu-ration code, or pipelines while holding evaluation 2fixed. We instead adapt the observation to escape these plateaus. 
+
+Self-improving and self-evolving agents. Be-yond data, many systems recursively revise their own artifacts: self-improving harnesses (Zhang et al., 2026a; Lee et al., 2026), self-modifying agent code (Zhang et al., 2026b), and evolving skills, memory, or context (Wang et al., 2023; Ouyang et al.); SEAL (Zweiger et al., 2026) lets a model generate its own finetuning data and self-edits. A common choice is to keep the evaluator outside the evolving loop to prevent reward hack-ing (Lin et al., 2026). Our work is complementary: we fix the objective and its verification discipline but let the loop adapt what it observes, at what gran-ularity, at what difficulty, and over which tasks. 
+
+Evolving evaluation, curricula, and difficulty. 
+
+Two adjacent halves of the literature touch our idea. On the measurement side, benchmarks are made dynamic to resist saturation: AutoBencher (Li et al.) searches for harder benchmarks, Aren-aBencher (Liu et al., 2025) evolves items via multi-model competition, and DyVal (Zhu et al.) gener-ates controllable-difficulty samples, while nearly half of surveyed benchmarks saturate as models improve (Akhtar et al.). On the training side, self-play and curriculum systems adapt what to train on: Absolute Zero (Zhao et al., 2026), R-Zero (Huang et al., 2026), Tome-Math (Fang et al., 2026), SPICE (Liu et al.), and SCOPE (Kwan et al., 2026) generate tasks at the learner’s frontier, and rubric- or reward-evolving methods co-evolve the reward with the policy (Iacob et al., 2026; Shao et al.). The former target leaderboard compara-bility; the latter evolve the training distribution or reward directly, whereas we adapt the observation that selects which increments to train on while keeping the anchor objective fixed. We unite these halves inside a single RSI loop. Because fixed feed-back loses information as models improve (DeV-illing, 2025; Chen et al., 2026), a plateau triggers adaptation of the observation, across granularity, difficulty, and task set, to expose hidden capability gaps and re-open gains on the target capability. 
+
+3 Method 
+
+We cast post-training as a recursive self-improvement (RSI) loop that iteratively trains and re-evaluates a model, linking runs through an ex-periment memory (§3.1). The loop stalls when its feedback goes stale: a plateau may reflect an ex-hausted capability, but it may also mean that the loop is viewing that capability through an uninfor-mative lens. We address the latter case by evolving two parts of the loop on different timescales—the active observation changes when progress plateaus (§3.2), while the agent harness changes when re-curring failures surface (§3.3). 
+
+3.1 The self-improvement loop 
+
+We optimize a base model M0 toward target ca-pabilities C. Each iteration executes seven stages: OBSERVE collects feedback from the latest check-point under the active observation; A NALYZE iden-tifies a capability gap; P LAN turns it into a minimal, falsifiable data intervention; P RODUCE generates the corresponding SFT increment by synthesizing new data or downloading a public dataset; V ALI - 
+
+> DATE
+
+applies quality, provenance, and contamina-tion gates; T RAIN runs full-parameter SFT on the base data plus all retained increments; and E VAL - 
+
+> UATE
+
+scores the resulting checkpoint. Successive iterations are connected by the evaluated check-point and an experiment memory M, which stores confirmed conclusions and negative results so the loop does not repeatedly propose interventions that have already failed. This closes the loop: each checkpoint seeds the next iteration, and M carries forward what earlier rounds learned. An observation is Or = ( Br, δ r, g r), where Br
+
+is the benchmark set, δr selects its active tiers or subsets, and gr controls the diagnostic resolution. We distinguish a fixed anchor observation Oanc ,the original target, from the active observation Or
+
+guiding phase r; every checkpoint is measured on both, the active score testing the current hypothe-sis and the anchor score guarding the unchanged objective. An increment is retained if it improves either score within a small anchor-regression toler-ance, accumulating in ∆⋆.Within a phase, Or is fixed and we normalize improvement by the amount of added data: 
+
+MR t = SCORE (Mt; Or) − SCORE (Mt−1; Or)∆dt
+
+.
+
+(1) We exponentially smooth this marginal return and declare a plateau when every value in a trailing window of length w is below ϵ:
+
+dMR t = αMR t + (1 − α) dMR t−1,
+
+Plateau( t) ⇐⇒ max 
+
+> t−w<i ≤t
+
+dMR i < ϵ. (2) 3Experiment memory Adaptation trigger Difficulty escalation Diagnostic refinement Lever selection L2 Adaptive Observation Controller        
+
+> Harness Evolution  Harness Update Edit skills, tools, prompts Tune controller Regression gate One iteration
+> Observation 1 Observation 2 Observation n Apply harness updates
+> Self-improvement loop
+> …
+> Observe Analyze Plan Produce Validate Train Evaluate
+> Continual feedback
+> …
+> Conclusions Results constraints
+> Related tasks L1 L3
+
+Figure 2: Overview of the self-evolving post-training harness. Each iteration runs under an active observation and records its outcome in experiment memory. At a plateau, the controller climbs an ordered observation ladder from finer diagnosis to harder instances and then to related tasks. On a slower timescale, recurring agent failures trigger bounded harness edits that must pass replay-based regression tests. 
+
+Changing the active observation starts a new phase and resets this history, so scores from different observations are never compared directly. 
+
+3.2 Adaptive observation controller 
+
+At a plateau, the controller advances along the fixed ladder L1 ≺ L2 ≺ L3, taking the first fea-sible lever and skipping concrete updates already ruled out by M. The ladder fixes only the order in which levers are tried; which concrete update to apply within a lever, that is, which indicators to decompose the score into, which harder tier to escalate to, or which related benchmark to add, is the controller’s own choice at run time. If Tℓ
+
+denotes the update associated with lever ℓ, then 
+
+Or+1 = Tℓ(Or), where 
+
+Tℓ(Or) = 
+
+
+
+(Br, δ r, Refine( gr)) , ℓ = L1 ,
+
+(Br, δ r ∪ { δ⋆}, g r), ℓ = L2 ,
+
+(Br ∪ { B⋆}, δ r, g r), ℓ = L3 .
+
+(3) Thus each step changes one component of the ob-servation while inheriting the other two. 
+
+L1: diagnostic refinement. The controller first keeps the task and difficulty fixed and refines only 
+
+gr. It decomposes an aggregate score into item-level failure groups, protocol splits, or behavioral indicators such as over-length and think-trigger ratios, then reruns A NALYZE over the same evalu-ation outputs. This is the cheapest step because it can reveal an actionable defect without collecting new evaluation data. 
+
+L2: difficulty escalation. If finer diagnosis yields no new gap, the controller keeps the task identity fixed and adds a harder difficulty tier δ⋆
+
+of its own choosing to the active observation, us-ing a held-out reference model as a guide so the chosen tier stays within an informative pass-rate band: hard enough to provide headroom, but not so hard that it ceases to provide useful feedback. The previously observed tiers are retained along-side it, so the observation accumulates difficulty rather than replacing it. The selection rule is given in Appendix B.1. 
+
+L3: lateral expansion. If the within-benchmark options are exhausted, the controller selects an un-tried benchmark B⋆ in the same capability direc-tion but with a different task form and adds it to the active set, Br+1 = Br ∪ { B⋆}. The new task sup-plies the next diagnostic focus, while previously added tasks stay in the cumulative observation and the target remains fixed in Oanc . This lateral view can expose transferable sub-skills the original task did not isolate, without discarding earlier evidence. 
+
+3.3 Harness update 
+
+Observation adaptation changes what the loop looks at; harness updates change how it responds. On a slower clock, the system mines M for recur-4Table 1: Main results. Columns are benchmarks, each optimized separately as its own anchor. For FixedObs and AdaObs each cell is the best checkpoint of an independent per-benchmark loop, so a row collects per-benchmark results rather than one model scored across all columns; top-block reference models are single checkpoints run on every benchmark. Avg. is the mean over the eight benchmarks. Best and second best per column are highlighted.                                                                
+
+> Model Reading Comprehension Instruction Following Avg.
+> LongBench v2 MRCR v2 upto256k AA-LCR SummHay Advanced IF IFBench LIFBench LongGen Bench
+> Reference models
+> Qwen3.5-35B-A3B-base 52.09 24.17 44.00 8.11 58.94 46.06 79.00 51.00 45.42 Qwen3.5-35B-A3B 58.05 63.26 67.00 26.07 67.47 66.66 92.55 61.00 62.76 Qwen3.6-35B-A3B 55.07 83.94 66.00 27.41 73.21 59.20 92.00 64.52 65.17 base + 450k 52.24 29.60 56.67 16.19 61.27 58.79 82.42 59.50 52.09
+> This work
+> FixedObs 55.00 87.20 66.00 38.69 63.12 60.51 89.76 71.26 66.44
+> AdaObs (ours) 58.12 95.57 72.00 50.07 68.86 66.88 93.61 84.19 73.66
+
+ring agent-side failures, such as misdiagnosis, data contamination, redundant exploration, or skipped validation. A supported failure triggers several bounded candidates, each modifying one editable surface of the agent harness: a stage prompt for ANALYZE , P LAN , or P RODUCE , a skill, a tool inter-face, a memory rule, or an observation-controller rule. Each candidate is replayed on two sets of logged iterations: a repair set containing the targeted fail-ure and a regression buffer containing previously successful decisions. The best candidate is commit-ted only if it repairs the target cases, preserves the regression buffer, and passes interface, provenance, and prompt-budget checks; otherwise the active harness is unchanged. The evaluator, anchor ob-servation, and validation gates remain immutable, preventing the harness from improving by chang-ing its own test. Its formal acceptance rule and the full controller appear in Appendix B.2. A deterministic execution layer submits dis-tributed training and evaluation jobs, validates checkpoints, and persists state for failure recovery. It makes no scientific decisions, but enables the loop to run unattended on a production cluster; im-plementation details are deferred to Appendix B.3. 
+
+4 Experiments 
+
+4.1 Setup Base model. Our main post-training study starts from Qwen3.5-35B-A3B-base (Qwen Team, 2026a) and uses full-parameter SFT throughout. We optimize each benchmark as its own anchor, running a separate loop that holds that benchmark fixed as the target. Within each loop, the fixed-observation route ( FixedObs ) and our adaptive-observation route ( AdaObs ) start from the same data and training recipe. As references we ad-ditionally report the base model, the base model fine-tuned on the 450k base increments alone, and two off-the-shelf Qwen checkpoints, Qwen3.5-35B-A3B (Qwen Team, 2026a) and Qwen3.6-35B-A3B (Qwen Team, 2026b). 
+
+Evaluation. We evaluate on two benchmark categories. Reading comprehension is mea-sured by LongBench v2 (Bai et al., 2025), MRCR v2 upto256k (Google DeepMind, 2026), AA-LCR (Artificial Analysis, 2025), and SummHay (Laban et al., 2024); instruction following by AdvancedIF (He et al., 2026), IFBench (Pyatkin et al., 2026), LIFBench (Wu et al., 2025), and LongGenBench (Liu et al., 2024). On both tracks, FixedObs and AdaObs drive their post-training agent with the Claude-Opus-4.8 (Anthropic, 2026) backend. Beyond these two directions, we test harness-level transfer by freezing the evolved harness and applying it unchanged to PostTrainBench (Rank et al., 2026), whose seven tasks span math, code, science, tool use, medicine, and creative writing. We compare it with the default PostTrainBench harness under two agent backends, GLM-5.2 (GLM-5-Team et al., 2026) and Claude-Opus-4.8 (Anthropic, 2026). 
+
+4.2 Main results Adaptive observation breaks the fixed-observation plateau. Table 1 compares FixedObs against AdaObs from the same starting recipe and a comparable effective-increment budget, each benchmark optimized as its own anchor. The fixed-observation route exhausts its view early and plateaus, whereas AdaObs re-opens 50 5 10 15 20 25       
+
+> Post-training iteration
+> 52 54 56 58
+> Primary-benchmark score  (a) RC --- LongBench v2
+> L1 granularity L2 difficulty L3 related tasks
+> 0510 15 20
+> Post-training iteration
+> 82.5 85.0 87.5 90.0 92.5
+> (b) IF --- LIFBench
+> L1 granularity L2 difficulty L3 related tasks
+> FixedObs AdaObs lever fires
+
+Figure 3: Adaptive observation sustains gains past the fixed-observation plateau. Per-iteration score on two example anchor benchmarks, (a) LongBench v2 and (b) LIFBench. The grey curve holds a fixed observation and plateaus; AdaObs (blue) re-opens marginal returns in three lever stages marked by dashed verticals: L1 diagnostic granularity, L2 difficulty, and L3 related tasks. Both curves end at the Table 1 scores. Table 2: PostTrainBench transfer: our evolved harness vs. the default harness under two agent backends. 
+
+Seven sub-benchmarks span math, code, science, tool use, medicine, and creative writing. Each cell is the mean over four post-trained student models, reported as avg@4 per model (details in §4.3).                                                      
+
+> Harness Agent backend AIME 2025 GSM8K GPQA HumanEval BFCL ArenaHard -Writing HealthBench -Easy Avg.
+> Base model –5.1 45.0 22.6 31.5 1.7 7.3 19.1 18.9 Default harness GLM-5.2 5.2 61.8 25.6 46.5 46.1 8.4 18.2 30.3 AdaObs (ours) GLM-5.2 6.7 69.3 28.8 54.6 70.7 10.7 19.4 37.2
+> Default harness Claude-Opus-4.8 7.9 67.8 30.2 54.6 55.1 11.7 22.6 35.7 AdaObs (ours) Claude-Opus-4.8 9.7 73.8 33.2 61.6 78.3 15.1 24.4 42.3
+
+progress and reaches a higher asymptote on every benchmark. Averaged within each domain, it lifts reading comprehension from 61 .7 to 68 .9
+
+and instruction following from 71 .2 to 78 .4,raising the mean over the separately optimized benchmarks from 66 .4 to 73 .7 and surpassing both off-the-shelf Qwen checkpoints (Qwen3.5-35B-A3B at 62 .8 and Qwen3.6-35B-A3B at 
+
+65 .2). Because both routes start from the same recipe and use a comparable effective-increment budget (per-benchmark budgets in Appendix Table 6), these gains come from changing the observation rather than from adding more of the same data, and they are uniform, widest on the highest-headroom benchmarks LongGenBench (+12 .9) and SummHay ( +11 .4). 
+
+The three levers fire in sequence. Figure 3 traces how the renewed gains arrive, taking Long-Bench v2 and LIFBench as two anchors. On each, the FixedObs model warms up and then plateaus, while AdaObs re-opens marginal returns in three stages as the controller fires successive levers: L1 refines the diagnostic granularity, L2 escalates dif-ficulty, and L3 adds a related benchmark to the observation. Each lever produces a fresh incre-ment that, once validated and fused back, lifts the anchor benchmark to a new plateau rather than ex-hausting it. We dissect the mechanism behind each lever and show the per-subset and per-task curves it induces in §5. A single-lever ablation (Appendix Table 4) confirms that each lever alone recovers only part of the gain, so the full ladder is needed. 
+
+4.3 Generalization to PostTrainBench 
+
+Table 2 reports the PostTrainBench transfer. Cru-cially, we do not run the initial harness: we take the evolved harness, the one our harness-evolution track (§3.3) produced after its prompts and con-troller heuristics had converged on our own post-training runs, and transfer it unchanged. Our evolved harness improves over the default under both backends, lifting the seven-benchmark aver-age from 30 .3 to 37 .2 under GLM-5.2 and from 
+
+35 .7 to 42 .3 under Claude-Opus-4.8, which shows that the adaptive-observation machinery, not the backend model, drives the gain. 60 10 20         
+
+> Iteration within L2 stage
+> 93 95 97 99
+> Score
+> (a) MRCR v2 upto256k 2-needle
+> +4-needle
+> +8-needle
+> 0715
+> Iteration within L2 stage
+> 80 85 90 95
+> (b) LongGenBench 16k output
+> +32k
+> 012 25
+> Iteration within L3 stage
+> 52 55 58 61
+> (c) LongBench v2
+> +AA-LCR
+> +MRCR v2 upto256k
+> 0919
+> Iteration within L3 stage
+> 82 86 90 94
+> (d) LIFBench
+> +IFBench
+> +AdvancedIF
+> AdaObs FixedObs subset or task added to observation
+
+Figure 4: The difficulty (L2) and related-task (L3) levers each re-open marginal returns. L2 (a,b): on MRCR v2 upto256k (needle count) and LongGenBench (output length), the earliest-observed subset keeps climbing as harder subsets are added. L3 (c,d): the primary benchmark (LongBench v2, LIFBench) steps up each time a same-direction benchmark enters its observation. Blue is AdaObs, grey FixedObs; dashed verticals mark each entry. Panels (a,b) plot a single subset, so their axes are subset scores. Grey endpoints and per-stage values are in Appendix B.7. 
+
+5 Understanding Adaptive Observation and Harness Evolution 
+
+We next study why the two evolving components of our system are effective. We walk up the obser-vation ladder lever by lever, first showing how re-fining diagnostic granularity (L1) exposes a format-induced training defect, then how escalating diffi-culty (L2) and switching to related tasks (L3) each re-open marginal returns. We then ask why this works, by measuring cross-observation transfer. We finally test whether harness evolution reduces recurrent failures of the agent backend. 
+
+5.1 Diagnostic granularity (L1) exposes a format-induced defect 
+
+Our first case shows what the cheapest lever buys. While optimizing the two long-context reading benchmarks MRCR v2 upto256k and AA-LCR, both stalled early with many over-length, trun-cated answers that the aggregate alone could not attribute to a capability ceiling. Firing L1 decom-poses the score into two behavioral indicators: the over-length ratio and the think-trigger ratio, the fraction of items opening a think block. The latter was high but not complete ( 0.91 ), so the problem was not failing to think but how the thinking un-folded. The agent traced this to the data format: increments carrying no think (CoT) trace, mixed into the think-based 450k base, dilute the think supervision, so on harder items an opened think block rambles without terminating and truncates the answer. The agent re-rolled every increment to carry a 
+
+Table 3: Think vs. no-think increment mixing (RC). 
+
+Mixing no-think increments into the think-based 450k base destabilizes reasoning and inflates the over-length ratio; re-rolling them to the think format restores con-vergence. Think enabled throughout.         
+
+> Increment
+> (450k think base +) MRCR v2 upto256k AA-LCR Over-len. ratio Think-trig. ratio no-think incr. 87.20 66.00 0.31 0.91 think incr. 90.33 69.00 0.08 0.99
+
+think trace matching the base, changing the super-vision format, not its content or volume. Table 3 shows the over-length ratio dropping from 0.31 
+
+to 0.08 and the think-trigger ratio reaching 0.99 ,which lifts MRCR v2 upto256k from its 87 .20 
+
+plateau to 90 .33 and AA-LCR from 66 .00 to 69 .00 .Invisible at the aggregate level, the defect became actionable only once L1 refined the observation into these two indicators. 
+
+5.2 Difficulty (L2) and related tasks (L3) re-open marginal returns 
+
+The two data-producing levers each re-open marginal returns in their own right (Figure 4). The difficulty lever (L2) resolves a benchmark into harder within-benchmark subsets and adds them one at a time: on MRCR v2 upto256k by nee-dle count and LongGenBench by output length, a subset already under observation keeps improving as later, harder subsets are added, so the earliest-observed subset ends up the strongest of the set. The related-task lever (L3) instead expands the benchmark set: as each same-direction bench-mark enters the observation, with AA-LCR then 72-needle 4-needle 8-needle               
+
+> Target
+> 2-needle 4-needle 8-needle
+> Source
+> +0.4 -0.1 -0.3 +1.3 +0.3 -0.1 +2.1 +1.6 +0.1
+> (a) MRCR v2 upto256k: needle count
+> 32k 64k 128k
+> Target
+> 32k 64k 128k
+> Source
+> +0.5 -0.2 -0.4 +1.2 +0.1 -0.3 +1.7 +1.0 +0.6
+> (b) LIFBench: input length
+> −1 012
+> Transfer (score pts / 10k ex.)
+
+Figure 5: Cross-observation transfer is asymmetric. 
+
+Normalized transfer (Eq. 1; score points per 10 k incre-ment examples, see colorbar) from each source subset (row) to each target subset (column) within the same benchmark; the boxed diagonal is self-transfer. See §5.3. 
+
+MRCR v2 upto256k for LongBench v2 and IF-Bench then AdvancedIF for LIFBench, the pri-mary benchmark itself steps up again, well past the fixed-observation plateau. In both cases the renewed gains come from changing what the loop observes, not from more of the same data on the original target. 
+
+5.3 Cross-observation transfer and complementarity 
+
+Having seen each lever re-open returns, we ask why changing the observation helps at all. We mea-sure how an increment produced for one observa-tion affects the other observations within the same capability direction, summarizing these effects as transfer heatmaps (Figure 5), with the source sub-set in rows, the held-out target in columns, and each cell the resulting change per 10 k increment ex-amples (Eq. 1). Two patterns emerge, both across the needle-count (a) and input-length (b) directions. First, transfer is asymmetric: harder subsets lift easier ones (the lower triangle is strongly positive, up to +2 .1 from 8-needle to 2-needle and +1 .7
+
+from 128k to 32k), whereas the reverse is weak or negative (down to −0.4). Second, an observa-tion saturated on itself still transfers: the 8-needle and 64k diagonals have fallen to near zero ( +0 .1), yet those rows still deliver substantial off-diagonal gains (up to +2 .1 and +1 .2), so a subset that no longer rewards training on itself remains a pro-ductive source for a stalled target. Thus no single fixed observation stays uniformly useful through-out post-training, the mechanistic reason adaptive observation can outperform fixed-view optimiza-tion. Mis-diag. Data contam. Redund. expl. Skip valid. Early stop Runaway gen. 
+
+> 0246810 12
+> Per-iteration failure rate (\%)
+> Initial harness Evolved harness
+
+Figure 6: Harness evolution reduces recurrent agent failures. Per-iteration failure rate per defect type, be-fore versus after evolution, averaged over backends; each bar is the fraction of all iterations whose dominant failure is that defect (see Table 13). 
+
+5.4 Harness evolution mitigates agent backend failures 
+
+Finally, we test whether harness evolution makes the post-training agent more reliable. Under matched tasks and per-iteration budgets, we label each failed iteration by its dominant defect, one of capability misdiagnosis, data contamination, re-dundant exploration, skipped validation, premature termination, and runaway generation, and compare the initial and evolved harnesses under both agent backends. Figure 6 shows that the first five defects, for which a harness update can encode a direct remedy, fall sharply after evolution, whereas run-away generation, largely a property of the backend decoder, falls only slightly. The reduction holds for both GLM-5.2 and Claude-Opus-4.8, attributing it to persistent harness-level updates rather than a stronger backend. 
+
+6 Conclusion 
+
+We identified observation adaptation as a distinct, largely unexamined mechanism of harness evolu-tion for post-training RSI. When the diagnostic granularity, difficulty, and tasks guiding the loop are frozen, coarse feedback hides heterogeneous gaps and early gains stall. Letting the harness adapt its observation, refining granularity, escalat-ing difficulty, and probing related tasks, alongside the data it optimizes, re-exposes gaps the original feedback could not see. On Qwen3.5-35B-A3B, this sustains progress past the fixed-observation plateau, suggesting that sustaining RSI is as much about keeping feedback useful as about improving the artifacts being optimized. 8References 
+
+Mubashara Akhtar, Anka Reuel, Prajna Soni, San-chit Ahuja, Pawan Sasanka Ammanamanchi, Ru-chit Rawal, Vilém Zouhar, Srishti Yadav, Chenxi Whitehouse, Dayeon Ki, and 1 others. When ai benchmarks plateau: A systematic study of benchmark saturation, 2026. URL https://arxiv. org/abs/2602.16763 .Anthropic. 2026. Introducing Claude Opus 4.8. Artificial Analysis. 2025. Aa-lcr: Artificial analy-sis long context reasoning benchmark. https:// artificialanalysis.ai/ .Lei Bai, Jiaqi Cao, Chiyu Chen, Guanzhou Chen, Kai Chen, Guangran Cheng, Erfei Cui, Xuanlang Dai, Shengyuan Ding, Shangheng Du, and 1 others. 2026. Intern-s2-preview: scientific agentic founda-tion model. arXiv preprint arXiv:2608.13505 .Yushi Bai, Shangqing Tu, Jiajie Zhang, Hao Peng, Xi-aozhi Wang, Xin Lv, Shulin Cao, Jiazheng Xu, Lei Hou, Yuxiao Dong, and 1 others. 2025. Longbench v2: Towards deeper understanding and reasoning on realistic long-context multitasks. In Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers) ,pages 3639–3664. Zihan Chen, Yiming Zhang, Hengguang Zhou, Zenghui Ding, Yining Sun, and Cho-Jui Hsieh. 2026. Re-thinking rl evaluation: Can benchmarks truly reveal failures of rl methods? In Findings of the Associa-tion for Computational Linguistics: ACL 2026 , pages 15692–15709. Bentley DeVilling. 2025. The mirror loop: Recursive non-convergence in generative reasoning systems. 
+
+arXiv preprint arXiv:2510.21861 .Yaxin Du, Xiyuan Yang, Zhifan Zhou, Wanxu Liu, Zixing Lei, Zimeng Chen, Fenyi Liu, Haotian Wu, Yuzhu Cai, Zexi Liu, and 1 others. 2026. Datamaster: Data-centric autonomous ai research. arXiv preprint arXiv:2605.10906 .Youqing Fang, Zhouqi Hua, Yinhao Tang, Yuzhe Gu, Lingkai Kong, Bin Liu, Weiming Zhang, Kai Chen, Yanan Sun, and Wenwei Zhang. 2026. Scaling math-ematical proof supervision from structured textbooks. 
+
+arXiv preprint arXiv:2610.40394 .GLM-5-Team, :, Aohan Zeng, Xin Lv, Zhenyu Hou, Zhengxiao Du, Qinkai Zheng, Bin Chen, Da Yin, Chendi Ge, Chenghua Huang, Chengxing Xie, Chenzheng Zhu, Congfeng Yin, Cunxiang Wang, Gengzheng Pan, Hao Zeng, Haoke Zhang, Hao-ran Wang, and 168 others. 2026. Glm-5: from vibe coding to agentic engineering. Preprint ,arXiv:2602.15763. Google DeepMind. 2026. MRCR v2: Multi-round co-reference resolution. https://github.com/ google-deepmind/eval_hub . Long-context bench-mark, Gemini eval_hub .Daya Guo, Dejian Yang, Haowei Zhang, Junxiao Song, Peiyi Wang, Qihao Zhu, Runxin Xu, Ruoyu Zhang, Shirong Ma, Xiao Bi, and 1 others. 2025. Deepseek-r1: Incentivizing reasoning capability in llms via reinforcement learning. arXiv preprint arXiv:2501.12948 .Yun He, Wenzhe Li, Hejia Zhang, Songlin Li, Karishma Mandyam, Sopan Khosla, Yuanhao Xiong, Nanshu Wang, Xiaoliang Peng, Beibin Li, and 1 others. 2026. Advancedif: Rubric-based benchmarking and rein-forcement learning for advancing llm instruction fol-lowing. In Proceedings of the 64th Annual Meet-ing of the Association for Computational Linguistics (Volume 1: Long Papers) , pages 18003–18022. Chengsong Huang, Wenhao Yu, Xiaoyang Wang, Hong-ming Zhang, Zongxia Li, Ruosen Li, Jiaxin Huang, Haitao Mi, and Dong Yu. 2026. R-zero: Self-evolving reasoning llm from zero data. In Inter-national Conference on Learning Representations ,volume 2026, pages 130770–130790. Hugging Face. 2025. SmolLM3: smol, multilingual, long-context reasoner. https://huggingface.co/ blog/smollm3 . Technical blog. Alex Iacob, Andrej Jovanovi´ c, William F Shen, Daniel Burkhardt, Meghdad Kurmanji, Nurbek Tastan, Lorenzo Sani, Niccolò Alberto Elia Venanzi, Am-broise Odonnat, Zeyu Cao, and 1 others. 2026. The red queen g \" odel machine: Co-evolving agents and their evaluators. arXiv preprint arXiv:2606.26294 .Aaron Jaech, Adam Kalai, Adam Lerer, Adam Richard-son, Ahmed El-Kishky, Aiden Low, Alec Helyar, Aleksander Madry, Alex Beutel, Alex Carney, and 1 others. 2024. Openai o1 system card. arXiv preprint arXiv:2412.16720 .Wai-Chung Kwan, Aryo Pradipta Gema, Joshua Ong Jun Leang, and Pasquale Minervini. 2026. Scope: Self-play via co-evolving policies for open-ended tasks. arXiv preprint arXiv:2605.31433 .Philippe Laban, Alexander Richard Fabbri, Caiming Xiong, and Chien-Sheng Wu. 2024. Summary of a haystack: A challenge to long-context llms and rag systems. In Proceedings of the 2024 Conference on Empirical Methods in Natural Language Processing ,pages 9885–9903. Yoonho Lee, Roshen Nair, Qizheng Zhang, Kang-wook Lee, Omar Khattab, and Chelsea Finn. 2026. Meta-harness: End-to-end optimization of model harnesses, 2026. URL https://arxiv. org/abs/2603.28052 .Xiang Lisa Li, Farzaan Kaiyom, Evan Zheran Liu, Yifan Mai, Percy Liang, and Tatsunori Hashimoto. Auto-bencher: Towards declarative benchmark construc-tion, 2025. URL https://arxiv. org/abs/2407.08351 .Joy Jia Yin Lim, Xin Huang, Hao Peng, Yaxi Lu, Xin Cong, Zhong Zhang, Maosong Sun, and 
+
+9Yankai Lin. 2026. What is missing from ai post-training ai: An empirical analysis. arXiv preprint arXiv:2608.19072 .Jiahang Lin, Shichun Liu, Chengjun Pan, Lizhi Lin, Shi-han Dou, Zhiheng Xi, Xuanjing Huang, Hang Yan, Zhenhua Han, Tao Gui, and 1 others. 2026. Agentic harness engineering: Observability-driven automatic evolution of coding-agent harnesses. arXiv preprint arXiv:2604.25850 .Bo Liu, Chuanyang Jin, Seungone Kim, Weizhe Yuan, Wenting Zhao, Ilia Kulikov, Xian Li, Sain-bayar Sukhbaatar, Jack Lanchantin, and Jason We-ston. Spice: Self-play in corpus environments improves reasoning, 2025. URL https://arxiv. org/abs/2510.24684 .Qin Liu, Jacob Dineen, Yuxi Huang, Sheng Zhang, Hoifung Poon, Ben Zhou, and Muhao Chen. 2025. Arenabencher: Automatic benchmark evolution via multi-model competitive evaluation. arXiv preprint arXiv:2510.08569 .Xiang Liu, Peijie Dong, Xuming Hu, and Xiaowen Chu. 2024. Longgenbench: Long-context genera-tion benchmark. In Findings of the Association for Computational Linguistics: EMNLP 2024 , pages 865–883. Siru Ouyang, Jun Yan, I-Hung Hsu, Yanfei Chen, Ke Jiang, Zifeng Wang, Rujun Han, Long TLe, Samira Daruki, Xiangru Tang, and 1 oth-ers. Reasoningbank: Scaling agent self-evolving with reasoning memory, 2025. URL https://arxiv. org/abs/2509.25140 .Valentina Pyatkin, Saumya Malik, Victoria Graf, Hamish Ivison, Shengyi Huang, Pradeep Dasigi, Nathan Lambert, and Hanna Hajishirzi. 2026. Gen-eralizing verifiable instruction following. Advances in Neural Information Processing Systems , 38. Qwen Team. 2026a. Qwen3.5: Towards native multi-modal agents. Qwen Team. 2026b. Qwen3.6-35B-A3B: Agentic cod-ing power, now open to all. Ben Rank, Hardik Bhatnagar, Ameya Prabhu, Shira Eisenberg, Karina Nguyen, Matthias Bethge, and Maksym Andriushchenko. 2026. Posttrainbench: Can llm agents automate llm post-training? arXiv preprint arXiv:2603.08640 .R Shao, A Asai, SZ Shen, H Ivison, V Kishore, J Zhuo, X Zhao, M Park, SG Finlayson, D Sontag, and 1 oth-ers. Dr tulu: Reinforcement learning with evolving rubrics for deep research, 2025a. URL https://arxiv. org/abs/2511.19399 .Gemma Team, Aishwarya Kamath, Johan Ferret, Shreya Pathak, Nino Vieillard, Ramona Merhej, Sarah Perrin, Tatiana Matejovicova, Alexandre Ramé, Morgane Rivière, and 1 others. 2025. Gemma 3 technical report. arXiv preprint arXiv:2503.19786 .Dingzirui Wang, Xuanliang Zhang, Keyan Xu, Qingfu Zhu, and Wanxiang Che. 2026. Curateevo: Data-curation evolving for agentic post-training. arXiv preprint arXiv:2607.06140 .Guanzhi Wang, Yuqi Xie, Yunfan Jiang, Ajay Man-dlekar, Chaowei Xiao, Yuke Zhu, Linxi Fan, and An-ima Anandkumar. 2023. Voyager: An open-ended embodied agent with large language models, 2023. 
+
+URL https://arxiv. org/abs/2305.16291 , 2(11). Xiaodong Wu, Minhao Wang, Yichen Liu, Xiaoming Shi, He Yan, Lu Xiangju, Junmin Zhu, and Wei Zhang. 2025. Lifbench: Evaluating the instruc-tion following performance and stability of large language models in long-context scenarios. In Pro-ceedings of the 63rd Annual Meeting of the Associa-tion for Computational Linguistics (Volume 1: Long Papers) , pages 16445–16468. Taro Yano, Yoichi Ishibashi, and Masafumi Oyamada. 2025. Lamdagent: An autonomous framework for post-training pipeline optimization via llm agents. In Proceedings of the 2025 Conference on Empiri-cal Methods in Natural Language Processing , pages 30066–30083. Hangfan Zhang, Shao Zhang, Kangcong Li, Chen Zhang, Yang Chen, Yiqun Zhang, Lei Bai, and Shuyue Hu. 2026a. Self-harness: Harnesses that improve themselves, 2026. URL https://arxiv. org/abs/2606.09498 .Jenny Zhang, Shengran Hu, Cong Lu, Robert Lange, and Jeff Clune. 2026b. Darwin gödel machine: Open-ended evolution of self-improving agents. In 
+
+International Conference on Learning Representa-tions , volume 2026, pages 104223–104294. Kangning Zhang, Weiwen Liu, Wenxiang Jiao, Kouni-anhua Du, Yuan Lu, Weinan Zhang, and Yong Yu. 2026c. Looptool: Closing the data–training loop for robust llm tool calls. In Proceedings of the 64th An-nual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers) , pages 21144– 21164. Andrew Zhao, Yiran Wu, Tong Wu, Quentin Xu, Yang Yue, Matthieu Lin, Shenzhi Wang, Qingyun Wu, Zi-long Zheng, and Gao Huang. 2026. Absolute zero: Reinforced self-play reasoning with zero data. Ad-vances in Neural Information Processing Systems ,38:105816–105879. Kaijie Zhu, Jiaao Chen, Jindong Wang, Neil Zhenqiang Gong, Diyi Yang, and Xing Xie. Dyval: Dynamic evaluation of large language models for reasoning tasks, 2024. URL https://arxiv. org/abs/2309.17167 ,11. Adam Zweiger, Jyo Pari, Han Guo, Yoon Kim, and Pulkit Agrawal. 2026. Self-adapting language mod-els. Advances in Neural Information Processing Systems , 38:74084–74115. 
+
+10 A Limitations 
+
+Dependence on an adaptable observation. 
+
+Adaptive observation is only useful when the loop actually has somewhere to move its view. Our three levers presuppose that a capability admits a finer diagnostic view that resolves the aggregate score into actionable failure modes (L1), a harder difficulty tier that is still measurable (L2), or a re-lated task with a different surface form (L3). For a target that already saturates a single benchmark with no meaningful neighbor, no harder tier, and no informative sub-structure, our method reduces to the fixed-observation loop and offers no additional lever. Characterizing when a useful observation ex-ists, and detecting its absence automatically rather than exhausting the preference order, is left to fu-ture work. 
+
+Coverage of capability directions. We validate adaptive observation in two separately trained long-context directions, reading comprehension and in-struction following, using the same 35B mixture-of-experts base architecture. Whether the same plateau-breaking effect and lever preference order transfer to other domains, including mathematical and code reasoning, tool use, multilinguality, and multi-turn agentic behavior, and to substantially different model scales remains to be shown. Joint multi-direction training is outside the scope of our experiments; extending the loop across more direc-tions and studying how their observations should be scheduled in a shared model is an important next step. 
+
+Reliance on benchmark-defined observations. 
+
+Our observations are drawn from existing bench-marks and their difficulty tiers, so the reachable views are bounded by what public evaluations al-ready expose. Capabilities for which no suitable benchmark, difficulty ladder, or fine-grained diag-nostic exists cannot be observed adaptively with-out first constructing new evaluation instruments, which is outside the scope of this work. 
+
+B Implementation Details 
+
+B.1 Observation controller 
+
+The controller divides a run into observation phases. The active observation Or remains fixed within phase r, and its exponentially smoothed marginal-return history is reset whenever the con-troller commits Or+1 . The fixed anchor observa-tion Oanc is evaluated in every phase. A candidate data increment is retained when it improves either the active or anchor score and does not reduce the anchor score beyond the regression tolerance; oth-erwise its checkpoint is discarded and the attempt is stored as negative evidence in M.At a plateau, let Fr be the concrete observation updates that are feasible under Or and have not al-ready failed for the current gap. The controller se-lects ℓr = First L1 ≺L2 ≺L3 (Fr) and applies Eq. (3). Memory records the full attempted configuration, whether the refinement, tier, or related benchmark, rather than excluding an entire lever after one failed candidate. For L2, the controller orders the benchmark’s harder difficulty tiers δ1 ≺ · · · ≺ δJ and chooses one with the help of a held-out open-source reference model Mref . We estimate bpj =
+
+|δj |−1 P 
+
+> x∈δj
+
+⊮[Mref solves x] and select 
+
+j⋆ = max {j : plo ≤ bpj ≤ phi } , δ⋆ = δj⋆ .
+
+(4) The band removes tiers that are already saturated and tiers that are effectively unsolvable. The chosen tier is added to the active observation, 
+
+δr+1 = δr ∪ { δ⋆}, so earlier tiers stay under ob-servation rather than being replaced. For L3, the controller itself selects an untried benchmark B⋆
+
+in the same capability direction but with a different task form and adds it to the cumulative active set, 
+
+Br+1 = Br ∪{ B⋆}; earlier tasks remain active, and attempted related tasks are tracked individually in 
+
+M.
+
+Default parameters. Unless otherwise noted, the controller uses the following settings. In Eq. (1) we measure ∆dt in units of 10 k retained increment examples, so the marginal return MR t is expressed in score points per 10 k examples. We smooth it with weight α = 0 .3 in Eq. (2) and declare a plateau once the smoothed return stays below 
+
+ϵ = 0 .1 throughout a trailing window of w = 3 
+
+iterations. A candidate increment is retained when it improves the active or anchor score while re-ducing the anchor score by at most an anchor-regression tolerance of τanc = 0 .5 points. For the L2 tier selection of Eq. (4), the informative pass-rate band on the held-out reference model is 
+
+[plo , p hi ] = [0 .2, 0.6] , so the controller takes the hardest tier the reference model still solves at least 
+
+20% but at most 60% of the time. 
+
+Are the three levers mandatory? No. The lad-der L1 ≺ L2 ≺ L3 fixes only the order in which 11 levers are tried : at each plateau the controller fires the first feasible lever and escalates to the next only when the current one yields no new gap (§3.2), so a run uses as many or as few levers as its plateaus de-mand. To show that the levers are complementary rather than redundant, Table 4 restricts the con-troller to a single lever and compares it against the full ladder on four representative anchors. Each lever alone improves over the fixed-observation baseline but captures only part of the gain, and no single lever is best on any anchor; the two data-producing levers lead on the benchmarks they natively target: L2 drives the difficulty-scalable MRCR v2 upto256k and LongGenBench, while L3 drives LongBench v2 and LIFBench, where lateral tasks matter most. Only the full L1+L2+L3 ladder is best on every anchor, confirming that the gains come from coordinating the levers rather than from any single one. 
+
+B.2 Harness implementation 
+
+Let 
+
+Hk =
+
+
+
+Pk, S k, T k, μ k, π obs 
+
+> k
+
+
+
+(5) denote harness version k, where Pk collects the ANALYZE , P LAN , and P RODUCE prompts, Sk the agent’s skills, Tk its tool interfaces, μk its mem-ory policy (what it writes to and retrieves from experiment memory M), and πobs  
+
+> k
+
+the observation-controller policy. These prompts, skills, tools, memory policy, and controller policy are the only editable surfaces. The evaluator, anchor obser-vation, contamination checks, artifact-provenance rules, the stored contents of M, and the training implementation remain outside Hk.At an update checkpoint, the system clusters recurring failures in experiment memory and pro-poses bounded candidates eH(j) 
+
+> k
+
+= ∆ j (Hk). Each candidate changes one editable surface and car-ries an audit record containing its target failure, intended effect, and regression risks. It is replayed on a repair set Rfix containing the target failure and a regression buffer Rreg containing success-ful and recent cross-observation decisions. Re-play presents the original observation payload and scores the new decision against the original fixed contract and verifier. Let Q(H; R) be the fraction of replayed deci-sions that satisfy their contract and verifier. Acandidate is accepted only if 
+
+Q( eH(j) 
+
+> k
+
+; Rfix ) − Q(Hk; Rfix ) ≥ η, Q( eH(j) 
+
+> k
+
+; Rreg ) − Q(Hk; Rreg ) ≥ − εH ,
+
+(6) and passes static interface, provenance, and prompt-budget checks. The highest-scoring ac-cepted candidate is committed as Hk+1 ; if none passes, the active harness remains Hk. By de-fault we set the acceptance thresholds in Eq. (6) to 
+
+η = 0 .1 and εH = 0 .02 : a candidate must raise the fraction of repair-set decisions that satisfy their contract and verifier by at least 0.1 while regressing the buffer by no more than 0.02 .
+
+Control policy. Algorithm 1 states the adaptive-observation control policy referenced in §3.2. 
+
+Stage contracts. Every stage communicates through a fixed JSON contract: A NALYZE , P LAN ,PRODUCE , V ALIDATE , T RAIN , and E VALUATE 
+
+each declare a typed input and output schema that the execution layer validates at the stage bound-ary, so a malformed or out-of-contract decision is rejected before it reaches the cluster. Artifact-provenance gates attach the originating iteration, source data, and generation parameters to every increment, and the experiment memory M records each decision under a schema capturing its targeted gap, the intervention tried, the resulting active and anchor scores, and whether it was retained. Be-cause the contract fixes exactly what each decision consumes and produces, a logged decision can be replayed verbatim during harness evolution (§3.3). 
+
+B.3 Real-cluster infrastructure 
+
+The autonomous loop runs on a shared production cluster through a deterministic execution layer that sits between the agent’s scientific decisions and the physical hardware. For each iteration the agent emits a typed plan, specifying the data to synthe-size, the training configuration, and the evaluation suite, and the execution layer compiles it into a de-pendency graph of jobs, submits them, polls them to completion, and returns structured results to the next stage. The layer makes no scientific decisions; its sole responsibility is to make every iteration reproducible and recoverable so the loop can run unattended for days. 
+
+Job submission and node binding. Training and evaluation are dispatched as separate batch jobs to the cluster scheduler. Each full-parameter SFT 12 Table 4: Lever ablation. Restricting the controller to a single lever beats the fixed-observation baseline but recovers only part of the AdaObs gain, and no single lever is best on any anchor. FixedObs fires no lever; L1+L2+L3 is the AdaObs setting of Table 1. The two data-producing levers lead on the benchmarks they natively target: L2 on the difficulty-scalable MRCR v2 upto256k and LongGenBench, and L3 on LongBench v2 and LIFBench, where lateral tasks matter most.                              
+
+> Configuration LongBench v2 MRCR v2 upto256k LIFBench LongGen Bench Avg.
+> FixedObs 55.00 87.20 89.76 71.26 75.81 L1 only 55.74 90.33 90.42 73.10 77.40 L2 only 56.18 92.64 91.07 78.42 79.58 L3 only 57.21 88.76 92.53 74.05 78.14 L1+L2+L3 (AdaObs) 58.12 95.57 93.61 84.19 82.87
+
+job reserves 64 NVIDIA H200 GPUs across eight nodes (§B.5); the launcher pins each rank to a fixed GPU and NUMA node, fixes the collective-communication topology and random seeds, and records the resolved host set so that a resubmission reproduces the same placement. Evaluation jobs are smaller and elastic: the layer fans the active and anchor benchmarks out across the remaining capacity and gathers their scores once all shards return. 
+
+Scheduler polling and checkpoint integrity. Asupervisor process polls scheduler state at a fixed cadence and distinguishes transient faults (preemp-tion, node drain, network timeouts), which are re-tried, from genuine job failures, which are surfaced to the agent as negative evidence. Before a check-point may seed the next iteration it passes an in-tegrity gate: a shard-count and tensor-shape check against the training configuration, a checksum over the saved weights, and a short smoke-decode con-firming that the checkpoint loads and emits well-formed output. A checkpoint failing any check is quarantined and its job resubmitted, preventing a silently corrupted artifact from propagating down the loop. 
+
+Persistent scheduling and recovery. All loop state, comprising the experiment memory M, the retained increment set ∆⋆, the active and anchor observations, and the status of every in-flight job, is written to a transactional store after each stage transition. On preemption or node failure the su-pervisor resumes from the last committed stage rather than restarting the iteration, and idempo-tent job keys ensure that a resubmitted job neither duplicates synthesized data nor double-counts an evaluation. This lets a run tolerate ordinary hard-ware churn with no human intervention. 
+
+Credential handling and run isolation. Model weights, agent-backend API keys, and dataset ac-cess tokens are injected into each job from a secrets manager at launch and are never written to logs, checkpoints, or the experiment memory. Synthe-sized data, trajectories, and checkpoints are stored under per-run namespaces, so the up to eight con-current runs remain fully isolated from one another. 
+
+Contamination safeguards and configuration freezing. Every synthesized or re-rolled incre-ment passes the contamination gate of §B.1, which runs n-gram and embedding-level overlap checks against all evaluation benchmarks, before it may enter training, so items resembling held-out test instances are removed at the source. The evalua-tor, anchor observations, decoding parameters, and validation gates are frozen at the start of a run and versioned alongside the harness; neither the agent nor the execution layer can alter the measurement apparatus mid-run, and any intended change pro-duces a new, separately logged configuration rather than mutating the active one. 
+
+B.4 Evaluation setup Benchmarks and protocols. We describe each observation benchmark and the size of the split we score below; exact subset definitions, per-benchmark difficulty tiers such as the MRCR v2 upto256k needle-count tiers (2/4/8-needle), and the IFBench constraint-subset split are fixed across all runs. To control sampling variance, every re-ported score is an average over multiple indepen-dent evaluation passes (avg@ n): we use avg@4 for LongBench v2 and avg@3 for all other bench-marks in Table 1 (MRCR v2 upto256k, AA-LCR, SummHay, AdvancedIF, IFBench, LIFBench, and LongGenBench). On PostTrainBench (Table 2) every sub-benchmark is reported as avg@4. 
+
+Decoding and evaluation parameters. Unless stated otherwise, all models are evaluated with thinking (long-CoT) enabled, and we use a single 13 Algorithm 1 Adaptive-Observation Post-Training Loop (one capability direction) 
+
+Require: Base model M0; anchor observation 
+
+Oanc ; initial active observation O; base data 
+
+D0; plateau parameters (ϵ, w ); reference model Mref ; harness H
+
+Ensure: Retained increments ∆⋆ and evolved har-ness H 
+
+> 1:
+
+M ← M0; M ← ∅ ; ∆⋆ ← ∅  
+
+> 2:
+
+while compute budget remains do  
+
+> 3:
+
+gap ← ANALYZE (M ; O, H, M) 
+
+> 4:
+
+ι ← PLAN (gap ; H, M) {one falsifiable in-tervention}  
+
+> 5:
+
+∆t ← VALIDATE (PRODUCE (ι; H)) {qual-ity, provenance, contamination}  
+
+> 6:
+
+fM ← TRAIN (M0, D 0 ∪ ∆⋆ ∪ ∆t) 
+
+> 7:
+
+( eSact , eSanc ) ← EVALUATE ( fM ; O, O anc ) 
+
+> 8:
+
+update dMR within the current observation phase  
+
+> 9:
+
+if active or anchor score improves, and an-chor regression is within tolerance then  
+
+> 10:
+
+M ← fM ; ∆⋆ ← ∆⋆ ∪ ∆t; append gain to M 
+
+> 11:
+
+else  
+
+> 12:
+
+discard fM ; append negative result to M 
+
+> 13:
+
+end if  
+
+> 14:
+
+if dMR < ϵ throughout the last w iterations 
+
+then  
+
+> 15:
+
+ℓ ← First L1 ≺L2 ≺L3 {ℓ :Feasible( ℓ; O, M)} 
+
+> 16:
+
+if no feasible lever remains then  
+
+> 17:
+
+break {observation ladder exhausted}  
+
+> 18:
+
+end if  
+
+> 19:
+
+O ← Tℓ(O) via Eq. (3); reset dMR  
+
+> 20:
+
+end if  
+
+> 21:
+
+if harness-update checkpoint and a recurring editable failure exists then  
+
+> 22:
+
+H ← EVOLVE HARNESS (H, M) {mine, propose, replay, commit}  
+
+> 23:
+
+end if  
+
+> 24:
+
+end while  
+
+> 25:
+
+return (∆ ⋆, H )
+
+fixed decoding configuration across every bench-mark, iteration, and run so that score differences reflect the training data rather than the sampling setup. We decode with temperature 0.8 and a maximum generation length of 64 K tokens on every benchmark. For the two longest-context benchmarks we extend the context window via RoPE scaling: LongBench v2 uses a RoPE scaling factor of 4 with a 1M-token session length, and MRCR v2 upto256k uses a RoPE scaling factor of 
+
+2 with a 512 K-token session length; the remaining benchmarks run at the model’s native 256 K-token context length. Outputs that exhaust the genera-tion budget without producing a parseable answer are counted as failures and contribute to the over-length response ratio analyzed in §5.1. For avg@ n
+
+benchmarks we draw n independent samples under these settings and average the per-sample scores. The CoT-supervision analysis in §5.1 varies the training mixture and evaluation regime as speci-fied there while keeping all other decoding settings fixed. 
+
+Reading comprehension. 
+
+• LongBench v2 (Bai et al., 2025): 503 chal-lenging multiple-choice questions over contexts from 8k to 2M words, spanning six task cate-gories: single- and multi-document QA, long in-context learning, dialogue, code-repository, and structured-data understanding. Scored by multiple-choice accuracy. • MRCR v2 upto256k (Google DeepMind, 2026): multi-round co-reference resolution, where the model must retrieve a specific ear-lier response among several near-duplicate “nee-dles” in a long synthetic dialogue, under 2/4/8-needle settings. We score the up-to-256k con-text range, 2,167 questions in total; for the observation-refinement analysis (Figure 4) we split it by needle count into 2-needle ( 723 ques-tions), 4-needle ( 722 questions), and 8-needle (722 questions) tiers of increasing difficulty, and the main table reports their question-count-weighted combination. • AA-LCR (Artificial Analysis, 2025): 100 hard reasoning questions, each requiring synthesis across multiple real-world documents, roughly 100k tokens per question, drawn from academic papers, financial filings, legal, and government texts. • SummHay (Laban et al., 2024): query-focused summarization over synthesized “haystacks” of 
+
+∼100 documents, around 100k tokens, in which specific insights repeat; systems must produce a summary citing the relevant documents. We evaluate 92 query-haystack instances, scored on coverage and citation quality. 
+
+Instruction following. 
+
+• AdvancedIF (He et al., 2026): an advanced 14 instruction-following benchmark of over 1,600 expert-written prompts with expert-curated rubrics, each prompt carrying multiple com-posed constraints spanning format, style, struc-ture, length, and negative constraints; scored against its rubric. • IFBench (Pyatkin et al., 2026): 58 new, di-verse, verifiable constraints applied to 300 held-out prompts sourced from WildChat, measuring precise instruction-following generalization via per-constraint verification functions. • LIFBench (Wu et al., 2025): 2,802 instructions across three long-context scenarios, List, Multi-Doc, and OneDoc, and eleven tasks, evaluating instruction-following performance and stability in long contexts. Each scenario is instantiated at six context-length intervals from 4k to 128 ktokens, which provides the input-length diffi-culty axis used in the observation-refinement analysis. • LongGenBench (Liu et al., 2024): constrained long-form generation over four scenarios and three instruction types at two target generation lengths (16K and 32K tokens), scoring whether instructions are satisfied throughout a very long output. 
+
+B.5 Training setup and compute SFT hyperparameters. Every experiment runs full-parameter SFT from Qwen3.5-35B-A3B-base (Qwen Team, 2026a). Table 5 lists the de-fault configuration all runs start from; the training data, the base plus accumulated increments, dif-fers across runs, and the fixed-observation loop may additionally retune these recipe knobs when it has no new observation to act on (Table 14). We use a maximum sample length and pack length of 
+
+256 × 1024 tokens, so sequences are packed to 
+
+256 K tokens, a global batch size of 16 , and the AdamW optimizer with a peak learning rate of 
+
+2 × 10 −5 decayed cosine-wise to a minimum of 
+
+1 × 10 −6, a warmup ratio of 0.1, and weight decay of 0.05 . We enable full activation recomputation at recompute ratio 1.0 and use square-root loss reduc-tion, loss_reduction = "square" , to balance the contribution of packed sequences of differing lengths.                             
+
+> Table 5: Default SFT training configuration that all runs start from; the training data differs across runs, and the fixed-observation loop may retune these recipe knobs when it has no new observation to act on (Ta-ble 14).
+> Hyperparameter Value
+> Base model Qwen3.5-35B-A3B-base Tuning full-parameter SFT (no RL) Sample max length 256 ×1024 tokens Pack max length 256 ×1024 tokens Global batch size 16
+> Optimizer AdamW Peak learning rate 2×10 −5
+> Min learning rate 1×10 −6
+> LR schedule cosine decay Warmup ratio 0.1
+> Weight decay 0.05
+> Recompute ratio 1.0
+> Loss reduction square Hardware 64 ×NVIDIA H200
+
+Compute. Each experiment is trained on 64 NVIDIA H200 GPUs, taking ∼12h per iteration, 
+
+∼2 iterations per run per day, with up to ∼8 con-current runs. 
+
+Increment-data budget. The two routes are matched in everything but the observation. Both start from the same 450k base and the same recipe, run under an identical per-run cap on the number of loop iterations, and let the same agent decide au-tonomously what data to synthesize or download, how much, and when to stop; the only difference is that FixedObs always analyzes the anchor-only aggregate, whereas AdaObs may adapt its active observation at a plateau. The data selection is there-fore the agent’s own choice in both routes rather than a hand-set budget, so the only quantity that differs across runs is the retained increment data each best checkpoint ends up trained on. Table 6 reports this budget per anchor as training tokens, for the best FixedObs and AdaObs checkpoints of Table 1. On every benchmark the two routes stay within the same order of magnitude, with AdaObs larger on some anchors and smaller on others and comparable in total, yet AdaObs scores higher on all eight. This rules out a larger data budget or more iterations as the source of its gains and iso-lates the observation itself as the active ingredient. 
+
+B.6 Score variability 
+
+To quantify evaluation noise, Table 7 and Table 8 report mean ± standard deviation over the indepen-dent evaluation passes behind Table 1 and Table 2, respectively. For the main results, the std is taken 15 Table 6: Increment-data budget (training tokens) of each best checkpoint, FixedObs vs. AdaObs. Tokens of the retained increment data beyond the shared 450k base, for the best checkpoints of Table 1. Both routes stay within the same order of magnitude on every anchor, so AdaObs’s higher scores (Table 1) come from the observation, not a larger data budget.                         
+
+> Model Reading Comprehension Instruction Following
+> LongBench v2 MRCR v2 upto256k AA-LCR SummHay Advanced IF IFBench LIFBench LongGen Bench FixedObs 0.28B 0.19B 0.21B 0.26B 0.14B 0.20B 0.23B 0.15B
+> AdaObs (ours) 0.31B 0.15B 0.25B 0.22B 0.16B 0.17B 0.20B 0.17B
+
+over the n passes of each avg@ n benchmark. On PostTrainBench each cell is the mean over the four post-trained student models, namely Qwen3-1.7B and Qwen3-4B (Qwen Team, 2026a), SmolLM3-3B (Hugging Face, 2025), and Gemma3-4B (Team et al., 2025), each scored with avg@4; the reported std is the evaluation sampling noise on this mean, computed over the independent avg@4 passes and pooled across the four students. We deliberately do 
+
+not report the raw spread across the four student scales as an error bar: students differ in size by more than 2×, so that spread reflects an expected and systematic capacity gap between models rather than measurement noise, and folding it into the er-ror bar would conflate two distinct effects. The deviations are small relative to the gaps between methods, so the ordering in Table 1 and Table 2 is not an artifact of sampling noise. 
+
+B.7 Observation-refinement breakdowns 
+
+Tables 9, 10, 11, and 12 give the exact per-stage scores plotted in Figure 4, covering the two data-producing levers. Each panel traces a single lever stage on its own anchor run, with the horizontal axis re-zeroed to that lever’s entry and measuring iterations within the stage, as the lever adds its sub-sets or related tasks one at a time. This within-stage clock is finer than the macro per-iteration axis of the full runs in Figure 3, where a lever appears as a single firing point followed by a few fused itera-tions; the panels are therefore not sub-windows of Figure 3, and panels (a,b) are MRCR v2 upto256k and LongGenBench anchors that do not appear in Figure 3 at all. The difficulty lever (L2) refines a benchmark into harder within-benchmark sub-sets: MRCR v2 upto256k by needle count (2/4/8-needle) and LongGenBench by target output length (16k/32k). In each L2 table a row is a subset of that benchmark and a column is an observation stage: the first column observes only the first subset, and each later column adds the next, harder subset to the observation; hence the “ +” in the column head-ers, where “ +4-needle” means the observation now also includes the 4-needle subset. A cell is the best score the model reaches on that row’s subset under that column’s observation, so every cell is filled, and reading across a row shows the effect of inter-est: each subset already under observation keeps climbing as later subsets are added, so that the 2-needle subset rises 94 .00 → 96 .40 → 98 .57 as the 4- and 8-needle subsets enter, and the earliest-observed subset ends strongest even though each step nominally targets the newly added subset. The related-task lever (L3) instead expands the benchmark set within the same capability direc-tion: LongBench v2 as AA-LCR then MRCR v2 upto256k enter (Table 11), and LIFBench as IF-Bench then AdvancedIF enter (Table 12). Here each column adds one related benchmark to the observation, and reading across the primary bench-mark’s row shows it stepping up again (Long-Bench v2 55 .00 → 56 .63 → 58 .12 ; LIFBench 
+
+89 .76 → 92 .14 → 93 .61 ) each time a same-direction task enters, renewed gains that come from changing which task is observed rather than from harder examples of the original benchmark. In each panel of Figure 4 the grey FixedObs curve warms up quickly and then keeps only a slow residual rise, far below AdaObs, ending exactly on the FixedObs value it is compared against: the 
+
+subset-level FixedObs in (a,b) ( 94 .00 for 2-needle and 84 .03 for 16k, the first column of Tables 9 and 10) and the benchmark-level FixedObs of Ta-ble 1 in (c,d) ( 55 .00 for LongBench v2 and 89 .76 
+
+for LIFBench). 
+
+Failure-mode breakdown. Table 13 gives the per-backend values summarized in Figure 6: for each defect type, the fraction of all iterations whose dominant failure is that defect, under the initial and evolved harness, for both the GLM-5.2 and Claude-Opus-4.8 agent backends, together with the backend average. Each iteration is labeled by its single dominant defect, so a column sums to 16 Table 7: Score variability on Table 1 (mean ± std). 
+
+Model Reading Comprehension Instruction Following 
+
+LongBench v2 MRCR v2 upto256k AA-LCR SummHay Advanced IF IFBench LIFBench LongGen Bench FixedObs 55.00 ± 0.62 87.20 ± 0.58 66.00 ± 0.81 38.69 ± 0.55 63.12 ± 0.82 60.51 ± 0.74 89.76 ± 0.52 71.26 ± 0.71 
+
+AdaObs (ours) 58.12 ± 0.48 95.57 ± 0.50 72.00 ± 0.69 50.07 ± 0.47 68.86 ± 0.70 66.88 ± 0.63 93.61 ± 0.44 84.19 ± 0.60 
+
+Table 8: Score variability on Table 2 (mean ± std).                                                                                                             
+
+> Harness Agent backend AIME 2025 GSM8K GPQA HumanEval BFCL ArenaHard -Writing HealthBench -Easy Avg.
+> Default harness GLM-5.2 5.2 ±0.6 61.8 ±1.4 25.6 ±1.0 46.5 ±1.6 46.1 ±2.0 8.4 ±0.7 18.2 ±0.9 30.3 ±1.1
+> AdaObs (ours) GLM-5.2 6.7 ±0.7 69.3 ±1.3 28.8 ±1.1 54.6 ±1.5 70.7 ±1.9 10.7 ±0.8 19.4 ±0.9 37.2 ±1.2
+> Default harness Claude-Opus-4.8 7.9 ±0.6 67.8 ±1.3 30.2 ±1.0 54.6 ±1.5 55.1 ±2.0 11.7 ±0.8 22.6 ±0.9 35.7 ±1.1
+> AdaObs (ours) Claude-Opus-4.8 9.7 ±0.7 73.8 ±1.2 33.2 ±1.1 61.6 ±1.4 78.3 ±1.8 15.1 ±0.9 24.4 ±1.0 42.3 ±1.2
+
+Table 9: MRCR v2 upto256k by needle count across observation stages. 
+
+Needle count 2-needle +4-needle +8-needle 2-needle 94.00 96.40 98.57 4-needle 87.20 91.50 95.57 8-needle 80.40 86.80 92.57 
+
+Table 10: LongGenBench by output length across observation stages. 
+
+Output length 16k +32k 16k 84.03 94.72 32k 58.48 73.66 
+
+Table 11: LongBench v2 as related RC tasks enter the observation (L3). Rows are benchmarks; columns are observation stages that add one related RC bench-mark at a time, all measured on a single LongBench-anchored run. The anchor row (LongBench v2) spans its fixed-observation plateau to its Table 1 endpoint; the co-observed rows rise through transfer but stay below the dedicated endpoints their own anchor runs reach in Table 1. 
+
+Benchmark Long-Bench v2 
+
++AA-LCR 
+
++MRCR v2 upto256k LongBench v2 55.00 56.63 58.12 AA-LCR 57.83 61.46 64.91 MRCR v2 upto256k 79.64 84.27 88.93 
+
+that configuration’s overall per-iteration failure rate (last row), not to 100% ; successful iterations and any residual defects outside these six categories make up the remainder. The two backends show the same pattern: the harness-fixable defects fall substantially while runaway generation falls only slightly, so the reduction tracks the harness rather than the backend. 
+
+Table 12: LIFBench as related IF tasks enter the observation (L3). Rows are benchmarks; columns are observation stages that add one related IF benchmark at a time, all measured on a single LIFBench-anchored run. The anchor row (LIFBench) spans its fixed-observation plateau to its Table 1 endpoint; the co-observed rows rise through transfer but stay below the dedicated end-points their own anchor runs reach in Table 1. 
+
+Benchmark LIFBench +IFBench +AdvIF LIFBench 89.76 92.14 93.61 IFBench 52.87 56.63 59.88 AdvancedIF 54.91 58.26 61.37 
+
+Table 13: Per-iteration failure rate (%) by dominant defect type , for the initial (I) and evolved (E) harness under each agent backend, with the backend average plotted in Figure 6. Each entry is the share of all iter-ations of that configuration whose dominant failure is the given defect, snapped to the nearest feasible n/ 224 
+
+and reported to two decimal places.                                                   
+
+> GLM-5.2 Opus-4.8 Avg.
+> Defect type IEIEIECapability misdiagnosis 11.16 4.46 9.82 3.57 10.71 4.02 Data contamination 8.93 3.57 8.04 2.68 8.48 3.13 Redundant exploration 7.59 4.02 6.70 3.13 7.14 3.57 Skipped validation 5.36 3.13 4.46 1.79 4.91 2.68 Premature termination 4.46 2.68 3.57 1.34 4.02 1.79 Runaway generation 4.02 3.57 3.13 2.68 3.57 3.13 Overall failure rate 41.52 21.43 35.72 15.19 38.83 18.32
+
+B.8 Why the fixed observation plateaus: a LongBench v2 case study 
+
+To make concrete why a frozen observation stalls, we trace one anchor, LongBench v2, under the fixed-observation route and contrast it with what the adaptive controller sees at the same plateau. Both routes start from the same base model and the same initial increment, and both optimize the single aggregate LongBench v2 accuracy as the target; the only difference is what each is allowed 17 to observe between iterations. 
+
+The fixed-observation route exhausts its knobs. 
+
+Under one aggregate score the loop can turn only two kinds of knob: re-balance the mixture of already-downloaded public reading-comprehension data, or retune the training recipe (learning rate, epochs, schedule, batch size). Ta-ble 14 logs seven iterations of exactly this: each knob moves the aggregate by at most a few tenths, and after the sixth iteration the smoothed marginal return stays below ϵ for the full trailing window, so a plateau is declared at 55 .0. Every remaining ac-tion is a variation on data it already has or a recipe it has already tuned. 
+
+The aggregate hides a context-length cliff. 
+
+Why none of these knobs helps becomes obvious only once the score is resolved by input length (Ta-ble 15). The downloaded corpus is dominated by short inputs ( 85% of SFT items under 32 k tokens, only 3% above 128 k), whereas LongBench v2 places a quarter of its evaluation mass above 128 k. The short bucket is already near its ceiling ( 68 .0)and flat, so reweighting toward “long-document” sources that are themselves short only nudges a saturated bucket; the genuinely long bucket sits at the floor ( 36 .8) and does not move, because no training knob can supply long-context behavior the data never contained. The aggregate 55 .0 is a blend of the two, and this averaging is precisely what lets a localized failure read as “no further gains available.” The long bucket also carries a high over-length ratio, where the model exhausts the 64 k generation budget without a parseable an-swer (§B.4)—another signal the single number sup-presses. 
+
+The L1 lever exposes the gap the aggregate hid. 
+
+At the same plateau the adaptive controller fires its cheapest lever, L1, which refines diagnostic granularity rather than proposing data: it decom-poses LongBench v2 by input-length bucket and over-length indicator, surfacing the heterogeneity in Table 15. A NALYZE emits a gap record whose 
+
+target is the > 128 k bucket, whose evidence 
+
+is the flat floor score and elevated over-length ra-tio there, and whose hypothesis is that the in-crement lacks genuinely long-context supervision. PLAN turns this into a falsifiable intervention—add long-context SFT data above 128 k tokens rather than more short data, with the long-bucket score as falsifier —and P RODUCE synthesizes and 
+
+Table 14: Fixed-observation trace on LongBench v2. 
+
+Under a single aggregate score the loop can only re-balance already-downloaded data or retune the recipe. Each knob moves the aggregate by at most a few tenths, and after the sixth iteration the smoothed marginal re-turn stays below ϵ for the trailing window: a plateau is declared at 55 .0.                     
+
+> It. Adjustment under the aggregate observation Score
+> 1Initial increment, base SFT recipe 53.4 2Reweight mixture toward long-document QA sources 54.1 3Download more same-profile reading-comprehension data 54.5 4Lower learning rate ( 2e −5→1e −5)54.7 5Train one extra epoch ( 2→3)54.9 6Retune schedule: longer warmup, larger batch 55.0 7Re-balance mixture again toward long-document QA 55.0
+> Plateau declared (dMR < ϵ )55.0
+
+Table 15: What the aggregate hides on LongBench v2. 
+
+Resolving the frozen score by input length exposes a context-length cliff. The downloaded public corpus is 85% short while a quarter of the evaluation mass exceeds 128 k tokens, so the short bucket is already saturated and flat while the long bucket sits at the floor; the recipe and mixture knobs of Table 14 can only nudge the saturated bucket. Firing L1 (granularity) resolves the score into these buckets and targets the long one with genuinely long-context data, re-opening the plateau to 
+
+55 .7 (the L1-only ablation of Table 4); the later L2 and L3 levers then carry the anchor to its 58 .12 endpoint in Table 1.                    
+
+> Input length Eval share SFT-data share FixedObs (plateau) AdaObs (after L1)
+> <32 k35% 85% 68.0 68.2
+> 32 –128 k40% 12% 55.0 55.0
+> >128 k25% 3% 36.8 39.4
+> Aggregate 100% 100% 55.0 55.7
+
+downloads data meeting that profile under the con-tamination gate. On the next checkpoint the long bucket climbs 36 .8 → 39 .4 while the short bucket barely moves, and the aggregate breaks the plateau to 55 .7, matching the L1-only ablation in Table 4. The gain comes entirely from changing what was observed . L1 only re-opens the gap; the controller then escalates to L2 (difficulty) and L3 (related tasks) on the same anchor, carrying LongBench v2 the rest of the way to its 58 .12 endpoint in Table 1. 18

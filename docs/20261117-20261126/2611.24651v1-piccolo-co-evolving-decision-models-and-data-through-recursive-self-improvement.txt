@@ -1,0 +1,971 @@
+Title: Piccolo: Co-Evolving Decision Models and Data through Recursive Self-Improvement
+
+URL Source: https://arxiv.org/pdf/2611.24651v1
+
+Published Time: Thu, 19 Nov 2026 03:24:40 GMT
+
+Number of Pages: 22
+
+Markdown Content:
+# Piccolo: Co-Evolving Decision Models and Data through Recursive Self-Improvement 
+
+Piccolo Team †
+
+Models Code Blog 
+
+Abstract 
+
+We present Piccolo, a family of multimodal decision models (0.8B to 27B) that co-evolves model capabilities and training data via Agentic Data Engineering and recur-sive self-improvement (RSI). The models predict probabilities over candidate answers for general-purpose text and visual judgments, agent harnesses, data workflows, and interactive games. Piccolo-27B tops the Decision Index Vision Full leaderboard with a score of 75.59, while Piccolo-9B and Piccolo-4B achieve 68.35 and 67.46, respec-tively. All three rank first on the Private benchmark in their respective model-size categories. 1 Research agents analyze model behavior, construct training data, conduct experiments, and use the results to refine subsequent proposals. Semantic slices and a shared research memory connect these actions across the model family’s development. With training recipes comprising hundreds of thousands of examples, data selection and feedback-driven refinement are central to the self-improvement process. Our large-scale RSI exploration yields three counter-intuitive insights for decision-model development: (1) Backbone-recipe co-adaptation outweighs raw model recency — ear-lier backbones can surpass newer generations on visual tasks under identical recipes; (2) Targeted data curation enables 4B–9B models to rival 27B baselines on specialized workflows; and (3) Continuous loss reduction can decouple from and even degrade discrete decision accuracy. Together with the released weights and tools from the Data-Juicer and AgentScope ecosystems, Piccolo provides an actionable blueprint for building frontier decision models and scaling data-driven RSI. Self-Evolving Piccolo  
+
+> Research agent Data & training Decision feedback Updated model
+
+Iterative model development 
+
+Model inference 
+
+> ♜
+> ♟
+> Game Harness Data processing
+
+Piccolo    
+
+> Candidate probabilities A0.12 B0.81 C0.07
+
+B
+
+Decision 
+
+> Move B Tool B Filter B
+
+Direct candidate readout 
+
+Performance 
+
+> Decision Index Vision · Private
+
+Overall             
+
+> Piccolo-27B 70.97
+> JDI-Decision V1 70.52
+> WeMM-JEV-27B 69.70
+> StartLux-27B v1.1 69.39
+> AutoTrust-27B v1.1 69.35
+> H2O Lightning 31B v1.3 69.15
+> RBDash v0.2 68.91
+> PPLX Decider v1.3 (27B) 68.82
+> Amos 1 Large 68.71
+> Sieve-31B v3 68.57
+> 040 80
+> Private score
+
+Below 27B             
+
+> Piccolo-9B 65.04
+> vLLM-SR d3-flash (9B) 63.91
+> Piccolo-4B 63.49
+> Dexy-9B V2 61.90
+> span-02 (26B-A4B) 60.85
+> PPLX Flash v1.2 (4B) 59.48
+> Valen 1.5 (9B) 59.34
+> LingeeJevMulti-4B-v1 59.04
+> PPLX Flash v1.3 (4B) 58.85
+> vLLM-SR d3-mini (4B) 58.65
+> 040 80
+> Private score
+
+Figure 1: Piccolo overview and decision performance. Left: agentic self-improvement through iterative feedback, research, data and training, alongside direct candidate-probability readout for various decisions. Right: Decision Index Vision Private set scores , showing the top ten overall (top) and below 27B (bottom). Full/Public comparisons are reported in Appendix A. 
+
+1Decision-Index-Vision snapshot: 2026-11-17 18:35:34 UTC , with 86 entrants. Full-score is the equal-weight mean of Public and Private. Size-specific ranks use nominal total-parameter classes [1]. 
+
+1arXiv:2611.24651v1 [cs.CL] 18 Nov 2026 Visual relation              
+
+> Con fi rm the relation
+> Circle left of square?
+> Yes No
+> Chart reading
+> Select category B
+> ABC
+> Which is largest?
+> Document fi elds
+> Read the stated total
+> Invoice
+> Total $42
+> Tool selection
+> Query the order
+> #1842
+> Web
+> Orders
+> Email
+> Permissions
+> Save as a draft
+> Draft
+> Draft-only access
+> Completion
+> Check remaining fi les
+> 2 left
+> 8 ready · 2 pending
+> Filtering
+> Drop empty records
+> ∅
+> Processing plan
+> Clean, then dedup
+> <p>Hi</p> /Hi
+> Clean Dedup
+> Information
+> Request the tax value
+> Sales 120 Costs 80 Tax ?
+
+?  
+
+> Decision context Piccolo Structured response
+
+✓State · question · candidates Candidate probabilities Choice · score · noul   
+
+> (a) General decisions (b) Low-latency interaction: games (c) Agent harnesses (d) Data processing
+> Mario
+> Jump timing
+> 2048
+> Merge direction
+> Zenless Zone Zero
+> Movement / combat
+
+Figure 2: Piccolo applications: enterprise decisions, embodied interaction through game examples, agent harnesses, and data processing. Appendix D expands the workflow examples. 
+
+## 1 Introduction 
+
+While generative models excel at open-ended synthesis, real-world autonomous systems bottleneck on decisions, such as selecting actions, enforcing guardrails, and routing workflows under strict latency and reliability constraints. A decision model maps a supplied state, question, and candidate set to probabilities over answers or actions [2–4]. We present Piccolo, which implements this Jev-like interface for text and images through direct candidate-logit readout from a language-model head. Its System-1-style predictions support Choice over alternatives, Score on ordered levels, and Noul for yes/no judgments. Callers can select actions, threshold confidence, or escalate decisions using the returned distribution; Appendix B gives the formulation. Piccolo powers four core application domains (Figure 2): (a) General decisions: visual interpretation, document checks, and routing for enterprise workflows with locally retained sensitive data. (b) Low-latency interaction like games: repeated perception–action decisions support movement and combat in Zenless Zone Zero, jump timing in Mario, and merge choices in 2048 [5]. (c) Agent harnesses: tool review, permissions, and context management in systems built with AgentScope [6]; QwenPaw integrates Piccolo for tool review and context compaction [7]. (d) Data processing: filtering, operator selection, and quality judgments within Data-Juicer workflows [8]. HarnessJevBench and DataJevBench organize recurring harness and data decisions into complementary evaluation suites [9, 10]. Spanning five sizes from 0.8B to 27B, Piccolo establishes a new Pareto frontier on Decision Index Vision (Figure 6). Piccolo-27B ranks #1 overall (75.59 Full, 70.97 Private); 9B and 4B lead their Private parameter classes (65.04 and 63.49). The 0.8B and 2B models score 55.17 and 66.64 Public, respectively. Piccolo-27B also ranks among the leading models on HarnessJevBench [9] (84.41) and DataJevBench [10] (82.60). 
+
+Agentic Data Engineering drives Piccolo’s RSI. Training dynamics and fine-grained data buckets characterize where the model learns reliably, where progress stalls, and which capabilities compete. Linking these responses to domain, supervision, and task structure turns an aggregate score into a map of capability boundaries. Agents use this map to propose data changes, build experiments, and carry the resulting knowledge into the next research decision [11]. Researchers interactively guide objectives and introduce methods while agents automatically revise mixtures, synthesis targets, and training choices. Shared assets preserve discoveries and lessons throughout evolving progress. Across ∼600 experimental runs (approximately 2.8 × 10 21 FLOPs at the hardware’s peak BF16 perfor-mance) 2, our agent-led loop uncovered development dynamics that challenge standard post-training heuristics: (1) Data granularity dictates capability trade-offs : Fine-grained filtering sharpens agentic 
+
+> 2
+
+Estimated from approximately 6,300 PPU-ZW810E accelerator-hours using a reference BF16 peak rate of 123 TFLOP/s per device. Hardware references and accounting assumptions are detailed in Appendix E. 
+
+2workflow decisions, whereas broader adaptive mixtures favor general text reasoning (Section 4.2). (2) 
+
+Recipes and backbones must be co-selected : Identical data mixtures unlock divergent strengths across different model generations (Figure 9). (3) Failed branches hold latent value : Even regressive runs yield reusable parameter update directions and diagnostic signals that accelerate subsequent iterations (Section 5). These observations connect the RSI design to the family-level results and the experiments behind them. In summary, our main contributions are threefold: • A multimodal decision model family: competitive size–quality trade-offs, leading Vision Full and size-specific Private results, and applications from enterprise workflows to interactive control. • A data-driven RSI methodology: fine-grained feedback, explicit proposals, and reusable experiments turn model development into a continuing agent-led research loop. • Empirical insights for decision model development: systematic findings connect supervision, valida-tion coverage, synthesis, backbone selection, and post-training to concrete experimental outcomes. 
+
+## 2 Preliminaries (a) Data preparation (b) Data annotation (c) Data composition Text source pool 6.65M records 43 sources     
+
+> Bekko ESCI GoEmotions SNLI PRM800K AQuA-RAT Other sources
+
+Image–text sources AB C                
+
+> SAT-v2 Geo170K TallyQA NLVR2 TQA ArxivQA Targeted batch: 540K questions
+> Synthesized candidates CuES environments
+> Seed Synthesis Verifier
+> Refine Text candidates: 260K
+> Data governance Deduplication Audit & Decontamination Filtering & Integration Admitted samples Text input Image + text input
+> The meeting moved from Monday to Tuesday.
+> ?When is the meeting? A. Monday B. Tuesday C. Wednesday
+> ?Which object is left of the blue bowl? A. Red cup B. Blue bowl C. Neither
+> Unified Schema Qwen series Annotation Verification
+
+Annotation taxonomy 13 
+
+> Axes
+
+551 
+
+> Label values
+
+334 
+
+> Domain categories
+
+144                      
+
+> Capability labels
+> Domain Capability
+> Everyday life Computing Mathematics Arts …Information processing Reasoning Tool use Safety …
+> Difficulty & Value
+> Difficulty Lv1 Lv2 Lv3 Lv4 Lv5 Value Lv1 Lv2 Lv3 Lv4 Lv5
+> Task Form Choice Noul Score
+
+Training Data Pool 663K examples  
+
+> 311K text 352K image–text Slice · Retrieve · Compose Recipe view
+
+Pool modality Text 47% Image–text 53% 
+
+Text recipe · semantic slices Domain Everyday life 
+
+> 54.70%
+> Computing & technology
+> 13.60%
+> Math & science
+> 12.70%
+> Humanities, arts & society
+> 5.80%
+> Other domains
+> 13.20%
+
+Capability Information processing 
+
+> 59.75%
+> Reasoning
+> 22.86%
+> Safety & compliance
+> 5.13%
+> Tool use & environments
+> 5.05%
+> Instruction following
+> 2.97%
+> Others
+> 4.24%
+
+Difficulty & Value Difficulty Lv1 
+
+> 11.84%
+> Lv2
+> 52.33%
+> Lv3
+> 24.19%
+> Lv4
+> 10.21%
+> Lv5
+> 1.43%
+> Value Lv1
+> 1.55%
+> Lv2
+> 45.11%
+> Lv3
+> 41.83%
+> Lv4
+> 11.48%
+> Lv5
+> 0.03%
+
+Task Form Choice 
+
+> 58.87%
+> Noul
+> 24.84%
+> Score
+> 16.29%
+
+Figure 3: Data preparation, semantic annotation, and composition. Collected and synthesized material passes through common governance into a versioned training pool. The modality split covers the joint text and image–text pool; label distributions describe a representative text recipe. 
+
+2.1 Decision Model 
+
+The decision model maps a state, a question, and an ordered candidate set to a probability distribution. A training example is (s, u, C, q), where s contains text, images, or structured observations, u specifies the question, C = ( c1, . . . , cK ) lists the candidates, and q is their target distribution. The three interfaces share this representation: Choice compares supplied alternatives, Noul uses a yes/no pair, and Score 
+
+uses ordered rating levels. Piccolo combines a visual encoder, a connector, and a language backbone with its native language-model head. The backbone uses bidirectional attention over the prompt in full-attention blocks. In hybrid backbones, linear-attention blocks retain their original causal computation. To construct the input x = compile (s, u, C), each candidate ck is assigned a single-token label τ(k) and presented with its description. Images are encoded by the visual encoder and passed through the connector to the language backbone alongside the text input. An optional sidecar OCR model supplies extracted text as an additional image-associated observation. 3At the answer position, the backbone produces a hidden state hθ (x). The native language-model head projects this state to vocabulary logits through WLM . Piccolo reads the logit for each candidate label τ(k)
+
+and applies a softmax over these K logits to obtain the decision distribution: 
+
+zθ,k(x) = WLM hθ (x)
+
+> τ(k)
+
+, pθ,k(x) = exp zθ,k(x)
+
+∑Kj=1 exp zθ,j(x) . (1) Appendix B details input organization and the supervision–error relationship. 
+
+2.2 Training and Optimization 
+
+Supervised training minimizes cross-entropy over the candidate distribution for both hard and soft targets: 
+
+ℓCE (q, pθ ) = −
+
+> K
+
+# ∑
+
+> k=1
+
+qk log pθ,k, ℓCE − H(q) = DKL (q∥pθ ). (2) For a one-hot target, the loss is the negative log-probability of the correct answer. For soft targets, subtracting target entropy separates distributional mismatch from uncertainty in the supervision. Cross-entropy is a proper scoring rule, providing a basis for calibration-oriented supervision [12]. Accuracy additionally records whether the correct candidate ranks first. Section 3 uses these complementary signals to guide data changes. We use candidate-level reinforcement learning to refine decision accuracy in models after supervised training. These continuations optimize the candidate distribution with correctness-based, group-relative updates and supervised replay. We use weight-space optimization to search for improved decision accuracy by directly modifying the trained model parameters. Candidate weights are constructed by interpolating checkpoints, rescaling parameter projections, or applying directions extracted from previous training updates [13]. This allows us to explore combinations and adjustments of learned parameters without running a new gradient-based training stage for each candidate. Appendix C summarizes more details of RL objective and these refinement methods. 
+
+2.3 Data Sources and Preparation 
+
+To support generalization across domains, task structures, and input modalities, we collect a broad range of text and visual decision data. The collection spans everyday decisions, computing and technology, mathematics and science, humanities, and arts. Existing sources and synthesized tasks cover reasoning, retrieval, preference judgments, visual interpretation, and action selection. Appendix C.1 provides the source inventory. Training on these heterogeneous sources requires preserving the evidence and conditions that justify each target while making their supervision consistent with the shared decision interface. Conversion places each question in the (s, u, C, q) format, retaining action preconditions, relevance distinctions, image–answer alignment, and the original supervision distribution. Data-Juicer supports normalization, filtering, and auditing [8]. We remove duplicates to limit redundant training exposure. Task-specific audits repair or exclude incomplete and incorrect data that would otherwise introduce misleading supervision. To extend coverage, we use CuES for data synthesis [14]. The resulting pool shown in Figure 3 contains 663K examples, comprising 311K text and 352K image–text decisions. Appendix C details the data composition. We annotate examples by domain, capability, task function, difficulty, and learning value. These labels group examples into semantic slices whose training dynamics and decision accuracy can be analyzed together. Each example retains its identity and source, allowing agents to trace slice-level findings back to the underlying data for inspection, revision, or targeted synthesis. Section 3 describes this feedback loop, and Appendix C.3 provides the annotation scheme. 43 Recursive Self-Improvement with Data-driven Agents 
+
+In conventional model development, failed training runs are discarded as sunk compute costs. In Piccolo’s RSI process, we capture and organize every successful or regressive experiment as structured epistemic capital. By binding fine-grained semantic slices, training dynamics, and weight-space trajectories into a persistent research memory, our agent orchestrator transforms brute-force hyperparameter search into cumulative scientific discovery. 
+
+3.1 Evolving Objective and Iteration Loop 
+
+Evolving objective. We seek to improve Piccolo’s decision performance through experiments on data strategies and model configurations. Let Sdev (m; V ) measure performance on the candidate-based tasks defined in Section 2.1, using a held-out development set V for each research phase. The objective is max 
+
+> ψ1: T
+
+Sdev 
+
+ mbest  
+
+> T
+
+; V  subject to 
+
+> T
+
+# ∑
+
+> t=1
+
+ct ≤ B, (3) where ψt is an experimental proposal and mbest  
+
+> T
+
+is the best evaluated model, including the starting model, after T experiments. The number of allocated accelerators and the exploration window define B in accelerator-hours; ct is the execution and evaluation cost of experiment t in the same units. Each proposal specifies a starting model, a data strategy, and permitted training or inference changes. Data strategies determine source selection, mixtures, revisions, and synthesis. Models are compared under a common scoring rule, with independent confirmation assessing transfer (Section 3.2). 
+
+Atomic iteration loop. Figure 4 organizes the cycle as proposal, build and experiment, results, and diagnosis .Let Rt record the available models, annotated data assets, completed comparisons, research memory, and remaining budget. Agents use this state to turn findings into subsequent experiments [11]: 
+
+Rt−1Propose 
+
+−−−− → ψt
+
+> Experiment
+
+−−−−−− → (mt, ft, ct) Diagnose & Update 
+
+−−−−−−−−−−→ R t. (4) Feedback ft summarizes learning dynamics, inference results, and data statistics by semantic slice. Diagnosis connects gains and regressions to these slices and the tested settings. The update records resulting assets and findings in shared research memory and revises proposal priorities. For example, a mastered synthetic slice can prompt harder variants. Human researchers can optionally introduce new directions, set exploration priorities and budgets. Subsequent proposals can start from any retained model and reuse findings across historical branches. 
+
+3.2 Orchestrator Design around the Loop 
+
+Running the atomic loop requires coordinating feedback, data and model assets, execution, and human guidance. We organize these functions into an orchestrator, maintaining Rt through versioned records of experiment lineage and proposal priorities across concurrent branches (Figure 4). 
+
+Structured Feedback. Semantic labels align training dynamics, inference outcomes, and data statistics by source, supervision, and candidate count. Hard-target cross-entropy tracks the probability assigned to the correct candidate [12, 15]; for soft targets, subtracting target entropy yields target–prediction KL (Appendix B). Loss trajectories describe how the predicted distribution evolves, while repeated inference tracks repaired and newly missed decisions. Aggregating these signals by semantic slice reveals differences in learning progress among examples with shared domain and capability tags. The agent links these observations to sample records to identify coverage gaps, uneven learning, and label conflicts. These findings guide the data actions in Figure 4: downsampling redundant examples, rebalancing mixtures, revising conflicting labels, and synthesizing examples for underrepresented capabilities. 5Feedback signals Domain × Capability Domain Computing × Capability Numerical calculation A B C
+
+> A–C: different examples, shared tags
+
+Same bucket; different learning dynamics                
+
+> Per-example loss · schematic Earlier Later
+> ARapid decline High Mid Low Low
+> Review redundancy and sampling
+> BPersistently high High High High High
+> Inspect difficulty and label quality
+> CFluctuation Low High Low High
+> Check regressions and conflicts
+> Linked by sample ID Tags Loss Outcome
+> Retrieve the matching examples
+
+Human 
+
+> Set goals & budget
+
+Research agent 
+
+> Propose & run tests
+
+Audit 
+
+> Check data & results
+
+Agent-led research loop  
+
+> Results guide the next experiment
+> 1
+
+Find problems  
+
+> Inspect errors and gaps
+> 2
+
+Plan next test  
+
+> Choose data and training
+> 3
+
+Build & run  
+
+> Prepare, train, evaluate
+> 4
+
+Review results 
+
+> Compare gains and losses
+
+Decision model Compare candidates 
+
+> Evaluate on the same held-out set
+
+Candidate A Keep 
+
+> Promising gains
+
+Candidate B Compare 
+
+> Similar results; more evidence needed
+
+Candidate C Revise 
+
+> Regressions in some capabilities
+
+Research memory 
+
+Effective data & methods Tasks needing repair Next experiment 
+
+Data-Juicer Sandbox · data actions Select & combine 
+
+> Reduce redundancy
+> Delete / downsample
+> Balance data
+> Filter / rebalance
+> Fix examples
+> Audit / rewrite
+> Fill data gaps
+> Crawl / Synthesize
+
+Data-Juicer Panel · shared assets Feedback 
+
+> Scores, errors, loss
+
+Data & labels 
+
+> Examples and semantic tags
+
+Methods & recipes 
+
+> Data mixes and training
+
+Evaluation rules 
+
+> Fixed tests and metrics
+
+Lineage & lessons 
+
+> Model history and findings
+
+Figure 4: The orchestrator of Piccolo’s RSI links feedback (left), an experiment loop (center), shared assets (bottom), and comparison with memory (right). Agents use feedback and accumulated findings to plan subsequent experi-ments; human researchers set goals and review major changes. 
+
+Relying solely on training loss can blindside data allocation. As shown in Table 1, while target–prediction KL decreased monotonically across both stages (2.19 → 0.66 → 0.64), net decision accuracy surged ( +78 correct) before unexpectedly reversing ( −13). Capturing this divergence allowed our orchestrator to dy-namically throttle the bucket’s mixture weight (5.36% → 5.14%). 
+
+Table 1: Workflow feedback and mixture updates, across 341 fixed data-processing and agent-workflow questions with hard targets. 
+
+Stage Mean KL ∆ correct Mixture share (%) 
+
+Earlier 2.19 → 0.66 +78 4.69 → 5.36 Later 0.66 → 0.64 −13 5.36 → 5.14 
+
+∆ correct: net change on the same 341 questions. Share: change in mixture weight after the joint update across task buckets. 
+
+Persistent Assets and Research Memory. To preserve experimental context, we link proposals, data, models, configurations, protocols, and results. We apply DataJuicer-Panel to manage these records within Rt. Standardized records support cross-branch retrieval; lineage tracks model ancestry and reused recipes or findings. Memory associates gains and regressions with slices and settings, guiding experiments from other starting models. 
+
+Composable Experiment Execution. To execute a proposal, we compose data, training, inference, and evaluation steps. We use DataJuicer-Sandbox [16]: Factories provide these capabilities, Hooks bind assets and settings, and Pipelines sequence steps. These interfaces combine the data operations in Figure 4 under the settings in Table 2; analysis and execution proceed concurrently. 
+
+Table 2: Data, training, evaluation, and research settings: fixed within comparisons, adaptable across proposals. 
+
+Component Fixed within a comparison Varied between comparisons 
+
+Data Pool version, group IDs, admission rules Selection, mixtures, synthesis, new sources Training Parent weights, targets, optimizer, schedule Parent, objective, learning rate, merging Evaluation Questions, scoring, inference settings Input arrangement, diagnostic cohorts Research Target, comparator, devices and time Analysis tools, priorities, follow-ups 
+
+6Validation and Comparison. Development comparisons track improvements and retained skills; dis-joint confirmation sets and broad evaluations assess transfer. Source and construction identities organize splits, while semantic labels expose coverage. Audits check sample validity, input versions, and evalua-tion completeness. Outcomes and execution costs return to the shared research state (Appendix D.4). 
+
+Proposal Selection and Human Steering. Agents rank proposals by expected improvement, retained skills, information value, and cost, recording their target, parent, action, and comparator. Short diagnostics resolve uncertainty; longer runs develop promising directions. Human researchers set priorities, review major changes, and introduce new methods and data sources to be explored. The human-preference and agent-accumulated findings collectively determine the next experiments. 
+
+3.3 Instantiation in Piccolo Development train train train Shared parent weights Update memory → next iteration                           
+
+> Research
+> state R
+> D0 · Pool
+> Annotated training data
+> M0 · Parent 65.83 / 55.19
+> Overall / arts
+> P1 · Retrieval
+> 80% replay · 20% targeted Retrieve from pool D0
+> D1 + C1
+> 5,760 questions LR 5 × 10 ⁻⁷ · batch 64 Fresh optimizer
+> K1 · Diagnosis Arts: 55.19 →52.66
+> Training arts share: 3.1%
+> P2 · Rebalance pool
+> Knowledge vs. balanced data 4,608 shared replay groups from D0
+> D2a · Control
+> 512 knowledge groups 5,824 questions C2 · LR 2.5 × 10 ⁻⁷ · batch 64
+> D2b · Balanced
+> 256 knowledge + 256 arts 6,720 questions C2 · LR 2.5 × 10 ⁻⁷ · batch 64
+> M1 Development scores Overall
+> 65.56
+> Arts
+> 52.66 M2 Development scores Overall
+> 65.59
+> Arts
+> 54.05 M3 Development scores Overall
+> 65.89
+> Arts
+> 54.75 K2 · Compare, retain, revise
+> M3 vs. M2: +0.30 overall · +0.70 arts. Retain M3; track the arts gap.
+> Training-task tags
+> Share of questions (%) Knowledge Language Retrieval Tools Arts Unassigned
+> D1 59.9 14.1 16.8 Arts 3.1
+> D2a 55.2 15.8 18.8 Arts 3.4
+> D2b 43.5 13.7 16.3 20.6 Arts 20.6
+
+Figure 5: A data-rebalancing case from Piccolo training. D: Data; C: Training Configuration; P: Proposal; M: Model; 
+
+K: Iteration Knowledge. Shared-parent branches compare knowledge-only and balanced additions after an arts regression. Bars show task distributions; balanced additions yield higher overall and arts scores. 
+
+We instantiated the orchestrator with a retained model, an indexed data pool, a development protocol, and a compute allocation. Training runs returned models, predictions, measured cost, and findings for subsequent proposals. Figure 5 traces an effective data-rebalancing iteration from actual Piccolo training, showing how the assets, execution, and memory components in Section 3.2 support successive proposals. 
+
+(1) Execute a retrieval proposal. P1 combined replay with a retrieved supplement to train M1 from retained model M0. (2) Diagnose the regression. Arts performance fell from 55.19 to 52.66; joining these predictions to the selected-data records showed an arts share of 3.1% among training questions. Diagnosis K1 made arts coverage the focus of the next experiment. The asset records preserved the selected groups, configuration, and parent model alongside this finding. 
+
+(3) Revise the mixture and compare. P2 tested knowledge-only and balanced knowledge–arts supple-ments from the same M0, with shared replay groups, learning rate, and seed. Complete-group selection preserved native supervision: recipe shares count groups, tag shares count questions, and group compo-sition determines question and token totals. Under the common development protocol, balanced model M3 outscored M2 by 0.30 points overall and 0.70 on arts. Memory K2 retained this comparison and the remaining arts gap to M0 for subsequent proposals. Model lineage records the shared parent; research lineage carries the diagnosis from P1 into P2 and its findings back into Rt.74 Performance and Model–Data Co-Evolution 
+
+Post-training is traditionally treated as optimizing a dynamic model over a static data recipe. Piccolo reframes data-model development as a coupled dynamical system: as the model’s capability boundary shifts, the optimal data distribution and recipe must shift with it. A recipe that accelerates learning in an early checkpoint or on one backbone generation can induce regressions in another. 
+
+4.1 Overall Performance 
+
+Table 3: Vision and application scores for the same model families: (a) Decision Index Vision; (b) HarnessJevBench, DataJevBench, and JevBench. Bold/underlined scores mark the best/second-best per column. Full averages Public and Private; Harness uses hard targets. “—” denotes a pending submission. 
+
+(a) Decision Index Vision Model Full Private Public Piccolo-27B 75.59 70.97 80.22 JDI-Decision V1 75.05 70.52 79.58 WeMM-JEV-27B 73.81 69.70 77.93 Valen 1.5 27B 73.29 63.68 82.90 
+
+Sieve 31B v3 72.07 68.57 75.57 StartLux v1.1 27B 71.61 69.39 73.83 
+
+Piccolo-9B 68.35 65.04 71.67 Valen 1.5 9B 69.67 59.34 80.00 D3 Flash 9B 66.89 63.91 69.87 
+
+Piccolo-4B 67.46 63.49 71.42 Valen 1.5 4B 66.58 55.35 77.81 D3 Mini 4B 63.16 58.65 67.67 
+
+Piccolo-2B — — 66.64 
+
+Piccolo-0.8B — — 55.17 
+
+(b) Application evaluations Model Harness Data JevBench Piccolo-27B 84.41 82.60 92.21 JDI-Decision V1 82.71 84.40 90.48 WeMM-JEV-27B 82.03 82.40 92.21 Valen 1.5 27B 79.15 80.20 91.34 Sieve 31B v3 83.05 80.00 90.48 StartLux v1.1 27B 82.03 79.60 93.94 Piccolo-9B 71.53 72.40 88.74 Valen 1.5 9B 64.58 66.40 86.15 D3 Flash 9B 65.42 68.20 82.25 
+
+Piccolo-4B 66.10 70.20 87.01 Valen 1.5 4B 62.03 65.40 83.55 D3 Mini 4B 65.93 65.80 81.82 
+
+Piccolo-2B 56.10 52.80 86.15 
+
+Piccolo-0.8B 51.19 52.20 75.32 
+
+Decision Index. Piccolo-27B ranks first on Vision Full (75.59) and Private (70.97) , with 80.22 Public (Table 3a). Its Public profile exceeds JDI-Decision V1 by 1.78 points on CV-Bench, 4.02 on BLINK, and 3.38 on MMMU-Pro Vision ; Appendix D.3 gives all eleven tasks. Piccolo-9B and 4B score 65.04 and 63.49 on Private, while 2B and 0.8B score 66.64 and 55.17 on Public. 
+
+Application evaluations. HarnessJevBench covers tool use, permissions, memory, and execution; DataJevBench covers filtering, processing plans, and output quality; JevBench covers general decisions. Piccolo-27B scores 84.41 on Harness, 82.60 on Data, and 92.21 on JevBench, outperforming the strongest external Harness baseline by 1.36 points in the completed batch. Piccolo-9B and 4B score 71.53/66.10 on Harness and 72.40/70.20 on Data , exceeding both size-matched D3 and Valen models. Their Private Vision scores also exceed both baselines. Appendix D.2 gives the full comparison. 
+
+Capability profiles. Piccolo-4B, 9B, and 27B all lie on the Private size–quality frontier 
+
+(Figure 6). The 4B model trades 1.55 Private points for fewer than half the served param-eters of 9B (63.49 vs. 65.04). With roughly one-third the parameters of 27B, the 9B model scores 5.93 points lower on Private (65.04 vs. 70.97). The largest model extends the frontier to 70.97. These operating points offer differ-ent capacity budgets for the same candidate-scoring interface; the task profiles identify which capabilities each deployment retains. 0.3 1 3 10 30 80 
+
+> Served parameters (B, log scale)
+> 020 40 60 80
+> Vision Private score  Piccolo-27B 70.97 Piccolo-9B 65.04 Piccolo-4B 63.49
+
+Figure 6: Vision Private size–quality frontier. Points use reported served parameters; the frontier follows the best score available within each parameter budget. 
+
+84.2 Data Evolution 
+
+Data evolution involves coverage (D1), allocation (D2), and joint recipes (D3). 70 75 80    
+
+> Input alignment
+> M1
+> Data + training
+> D1 · D2
+> Recipe integration
+> D3 · M2
+> 70.45
+> 72.35 73.41 76.12 77.75 79.97
+> 80.22
+> 50 60 70
+> Data
+> D1 · D2
+> Training
+> M1 · M2
+> Re fi nement
+> M2 · M3
+> 48.91
+> 56.68 60.92 63.84 66.65
+> 68.59
+
+(a) Vision Public score (b) Text Public score            
+
+> D1 Coverage & synthesis D2 Adaptive selection D3 Joint recipes M1 Training strategy M2 Model composition M3 Context & recurrence
+
+Figure 7: Public exploration milestones and research directions. Stage bands group the exploration periods; data directions (D1–D3) and model directions (M1–M3) connect the milestones to coverage, training, composition, and inference developments. D1–D3 index data evolution in Section 4.2; M1–M3 index model evolution in Section 4.3. 
+
+D1 Feedback-guided data revision restores coverage. Held-out feedback and semantic labels identify gaps for targeted replacement : replacing 10% of an early recipe outperforms matched random replacement by 2.11 development points (56.56 vs. 54.45). Later, restoring underrepresented preference coverage 
+
+raised the arts/preference component from 48.91 to 53.42. For sparse slices, proposals specify automated collection with deduplication and sensitive-information removal, or model-guided synthesis from verified seeds. The model’s pass rates on the new tasks—63.43% for state tracking and 15.38% for budget allocation—then identified where difficult examples remained. 
+
+D2 Training dynamics guide adaptive data allocation. The Structured Feedback interface in Section 3.2 supplies target–prediction KL and changes in decision correctness on held-out questions. These readouts guide Filter & Rebalance in Figure 4: rebalancing revises bucket shares as learning progresses, while 
+
+filtering selects examples using source-level loss and verification outcomes. Figure 8 aligns the resulting allocations with each branch’s scores. Rebalancing elevated Public Text to 67.93, versus 67.36 for the fixed recipe. Adding filtering reached 84.58 Harness and 82.20 Data , with Text at 66.98. Data allocation Final scores                               
+
+> Retrieval Pragmatics State / constraints Knowledge / science Many-choice Tools Data / work fl ows
+> Source coverage
+> Decision Index-Text Harness JevBench Data JevBench
+> Fixed recipe · initial allocation
+> 20.0% 18.0% 19.0% 13.0% 4.0% 6.0% 5.0% 15.0% 67.36 82.88 80.40
+> Rebalance
+> 19.8% 17.9% 19.1% 12.9% 4.0% 6.2% 5.1% 14.9% 67.93
+> +0.57
+> 82.20
+> −0.68
+> 81.00
+> +0.60
+> Filter + rebalance
+> 19.9% 17.9% 19.1% 12.8% 4.0% 5.9% 5.3% 15.0% 66.98
+> −0.38
+> 84.58
+> +1.69
+> 82.20
+> +1.80
+
+Figure 8: Data allocations and outcomes across a fixed recipe, feedback-guided rebalancing, and rebalancing with additional filtering. Blue/tan cells mark allocation increases/decreases from the fixed recipe. Right-hand cells report final scores and signed changes from that reference. Takeaway: Rebalancing gives the strongest Text result; adding filtering improves Harness and Data, producing distinct capability profiles from different data actions. 
+
+D3 Joint recipes consolidate gains from data evolution. Joint decision training combined general decisions, image-dependent tasks, and workflow additions, with replay material for established skills. 
+
+OCR-aware SFT aligned supervision with image-associated text available at inference. At one consolida-tion node, a Qwen3.6-27B descendant improved from 71.89 to 79.59 on Vision, 68.64 to 81.36 on Harness, and 73.20 to 81.40 on Data (Figure 9a). Crucially, newer backbones do not guarantee across-the-board superiority under a fixed recipe (Figure 9b). Trained on the exact same data order, the earlier Qwen3.5 960 70 80       
+
+> Score
+> Vision Harness Data
+> +7.70 +12.71 +8.20
+> (a) Joint-recipe training
+> Before After
+> 76 80 84 88
+> Score after the same recipe
+> Vision Harness Data
+> (b) Initialization comparison
+> Qwen3.5 Qwen3.6 Qwen3.8
+
+Figure 9: Recipe–model interaction. (a) Qwen3.6-27B before and after joint training. (b) Three 27B initializations trained with the same recipe and data order. Vision scores use the Public suite. Takeaway: Joint recipes deliver broad gains across tasks (a), while the optimal backbone depends heavily on the target deployment domain (b). 
+
+initialization (79.97) outperformed both Qwen3.6 and Qwen3.8 on Vision (79.59 and 77.86), whereas Qwen3.8 dominated agentic Harness tasks (85.93), versus 80.85 and 81.36 for Qwen3.5 and Qwen3.6. Model initialization and data recipes must therefore be co-adapted to match target deployment priorities. 
+
+4.3 Model Evolution 
+
+Model proposals reused these data assets to compare training strategies (M1), model composition and refinement (M2), and inference (M3), linking each choice to its measured capability response. 
+
+M1 Training choices benefit from matched supervision. Bidirectional attention benefited from matched training and inference: Text development scores reached 69.01 , versus 68.20 with causal attention and 68.14 when only inference became bidirectional. Staged SFT and RL paired broad supervision with targeted adaptation. Full-parameter and low-rank continuations tested how broadly to update the model. OCR-aware SFT established the input–decision correspondence before candidate-level RL and supervised replay addressed residual errors. Objective and data weighting then evolved together: from a shared parent and the same examples, fixed-weight GRPO reached 77.13 Public Vision, candidate CE 77.31, and confidence/progress-weighted GRPO 77.35 . These results made both the supervision format and the distribution of learning weight part of the training proposal. 
+
+M2 Model composition integrates complementary capabilities. Cross-modal merging combined branches strengthened by different data recipes. In one exploration, retaining the visual modules of an image–text model and blending its language parameters with a text-oriented branch boosted Public Text from 67.89 to 68.15 while trading off Vision from 77.29 to 75.70 (Table 4a). The mixture retained part of each branch’s advantage. Candidate-distribution integration explored a complementary route inspired by MOPD [17]. Reference predictions supplement the original targets on selected examples. Exact matching reached 82.80 Data , versus 82.20 for the original-target continuation, while Harness stayed at 84.92 and Vision remained near 77.07 (Table 4b). These branches provide distinct task profiles for subsequent composition. 
+
+Table 4: Capability integration through (a) language-weight interpolation with visual modules retained and (b) training with reference candidate distributions. Rows compare each parent with its merged or further-trained descendants across tasks. Text and Vision use Public scores. 
+
+(a) Cross-modal merging Model / text share Text Vision 
+
+Text-oriented parent 68.53 73.16 Image–text parent 67.89 77.29 
+
+Merge: 25% text 67.94 76.92 Merge: 50% text 68.15 75.70 
+
+(b) Candidate-distribution integration Training targets Vision Harness Data 
+
+Parent 77.38 84.24 82.60 Original targets 77.09 84.92 82.20 + exact matching 77.07 84.92 82.80 
+
++ sampled matching 77.07 84.92 82.40 
+
+10 Weight-space editing refined candidate combinations through module scaling and low-rank update directions [13]. One selected configuration combined (i) approximately 5% stronger visual attention projections in blocks 9–17, (ii) slight attenuation of feed-forward outputs in language layers 8–23, (iii) 
+
+log-decay offsets in selected late gated-attention blocks, and (iv) rank-8 updates to output projections in layers 30–31. The combined model elevated Public Vision to 70.75 (vs. 70.10 for the retained reference), with a 0.68-point Harness decrease. Earlier, merging five data-specialized descendants boosted Public Text to 63.11, surpassing the strongest individual branch at 62.78. 
+
+M3 Input organization and layer reuse offer distinct inference gains. Context evolving changed question previews, repeated context, and aggregation across candidate-label views (Figure 10a). Adaptive rereading reached 68.56 Public Text at 1.02 × input volume . Full rereading scored 68.64; two- and three-view aggregation reached 68.69 and 68.71 at 1.90 × and 2.08 × input volume. 
+
+Recurrent inference reused layer ranges within the forward pass (Figure 10b). Two half-step passes over each of two adjacent ranges raised Text development scores from 69.15 to 69.75 and Harness from 80.85 to 87.12 . Reusing a single range yielded 69.58 on Text, whereas reducing the two-range step to one quarter lowered the score to 67.41. A separate recurrent configuration raised 2B Public Vision from 65.85 to 66.64. P: preview S: state Q: question + choices                                                                 
+
+> Budgeted PSQPSQlength gate
+> Adaptive PSQPSQadaptive gate
+> Full rereading PSQPSQ
+> Two views 0+1 align + mean
+> Three views 0+1 +2 align + mean
+> 68.50 68.60 68.70
+> Public Text Tokens
+> 68.55 1.00×
+> 68.56 1.02×
+> 68.64 1.71× 68.69 1.90×
+> 68.71 2.08×
+> A: layers 24 –35 B: layers 36 –47
+> Original Early ABLate
+> Two-band · ½ step Early AABBLate
+> Single-band · ½ step Early AABLate
+> Two-band · ¼ step Early AABBLate
+> Text (dev.) Harness Data
+> 69.15 80.85 82.20
+> 69.75 87.12 83.00
+> 69.58 85.25 83.40 67.41 80.85 81.80
+
+(a) Context evolving (b) Layer reuse 
+
+Figure 10: Inference choices on fixed 27B models. (a) Context layouts: Public Text scores and input tokens relative to budgeted rereading. (b) Layer reuse: Text development, Harness, and Data scores. Colored blocks depict input arrangements or repeated layer bands. Takeaway: Input expansion yields small gains at higher token cost; layer reuse is sensitive to step size. 
+
+## 5 Discussion 
+
+5.1 Optimizing Single Benchmarks Masks Cross-Task Regressions 
+
+Isolated gains in one capability often mask severe regressions in another, even without weight updates. 
+
+Merely reorganizing the input layout at fixed weights boosted Public Text by +1.14 points while causing a 3.00-point drop on DataJevBench (Figure 11a). Semantic slices locate the affected capabilities; held-out task and source groups assess their transfer (Section 3.2). This profile identifies the skills to preserve or strengthen in subsequent data revisions. 
+
+5.2 More Compute on Fixed Data Degrades Generalization 
+
+Scaling training exposures on a static data pool skews the capability balance rather than uniformly improving the model. Over 1M sample exposures on a fixed pool, Data scores crept up by +0.60, but 11 −3 −2 −1 0 1        
+
+> Score change (points)
+> Case A Case B
+> +1.14 -3.00 +0.90 -2.00
+> (a) Input reorganization
+> Text Data
+> 00.25 0.50 0.75 1.00
+> Cumulative sample exposures (millions)
+> −2
+> −10
+> Score change (points)
+> -1.29
+> -1.69
+> +0.60
+> (b) Repeated exposure to a fi xed pool
+> Text Harness Data
+
+Figure 11: Cross-task responses to (a) input reorganization at fixed weights and (b) repeated training on a fixed pool. Zero marks the starting score; positive and negative values indicate gains and regressions. Takeaway: Gains and regressions coexist across tasks, making cross-task validation central to proposal selection and the choice between further training and revised data. 
+
+Text and Harness degraded significantly by −1.29 and −1.69 points (Figure 11b). This demonstrates that dynamic data curation is more compute-efficient than prolonged static training. In addition, the diverging trajectories motivate comparing longer training with revised coverage and allocation. Proposals from a shared retained model make these alternatives directly comparable. Inference introduces another allocation choice. Adaptive rereading achieved 68.56 Public Text; three-view aggregation further reached 68.71 with 2.04 × the input tokens of adaptive rereading. Structural changes were similarly sensitive to their setting: two-band half-step recurrence gained 0.60 Text development points, whereas quarter-step recurrence lost 1.74 (Figure 10). Head- and channel-level rescaling also entered the search; strong visual-branch attenuation failed to improve the retained development score. The useful computation depends on both the task and the current model. 
+
+5.3 Capability Integration and Research Reuse 
+
+Combining specialized branches changes which capabilities survive. The cross-modal merge in Table 4a gained 0.26 Public Text points over its image–text parent while losing 1.59 Vision points. Candidate-distribution matching produced a smaller redistribution: Data improved by 0.60 over training on the original targets, with Harness unchanged and Vision nearly unchanged (Table 4b). Branch selection can use complementary task strengths, with the retained gains measured after integration. Even “failed” training runs contain actionable gradient signals. In one notable lineage, a continuation branch regressed below its parent on the development set; however, extracting specific components of its parameter update and applying them with a negative coefficient yielded a winning weight-space merge. This underscores the value of preserving full experimental lineage: by connecting parent checkpoints, parameter deltas, and slice-level responses, the orchestrator converts apparent dead-ends into composable building blocks for future iterations (Appendix D.5). 
+
+5.4 Relation to Prior Work 
+
+Decision-model research explores complementary training and inference choices. Mammoth and Ele-phant combine data recipes and bidirectional attention [2]; Drex studies supervised and reinforcement learning [3]; StartLux adds confidence-guided deliberation [4]. Evolutionary merging and MOPD study capability integration [13, 17]. Agentic Data Engineering [11] and open-ended self-improvement [18] guide research through feedback and accumulated discoveries. Piccolo connects these ideas through candidate-level feedback, evolving data recipes, and reusable model branches. 12 6 Conclusion and Future Directions 
+
+Piccolo demonstrates that advancing frontier decision models requires more than scaling parameters or static datasets; it requires scaling the research loop itself. Through Agentic Data Engineering, Piccolo co-evolves data curricula and model weights across a 0.8B to 27B family, establishing state-of-the-art performance across visual judgment, agent harnesses, data workflows, and interactive control. Beyond the released weights, our development campaign exposes fundamental dynamics of post-training: surrogate loss optimization frequently decouples from discrete decision accuracy, static data pools inevitably induce cross-capability interference, and optimal data recipes are strictly contingent on backbone initialization. By embedding these diagnostics into an autonomous, memory-backed orchestration loop, we shift post-training from manual trial-and-error to systematic, self-correcting engineering. Looking forward, the convergence of fast System-1 decision models and deliberative System-2 reasoning points toward hybrid cognitive architectures. Future work will extend this recursive co-evolution to adaptive test-time deliberation, multi-turn environmental interaction, and automated synthesis for long-tail capability frontiers; ultimately advancing not just the models that make decisions, but the autonomous systems that build them. 
+
+## Piccolo Team 
+
+Model: Zhenqing Ling, Qirui Jiao, Daoyuan Chen; 
+
+Data: Cheng Chen, Xinji Mai, Haowen Gao; 
+
+Infra: Zhuo Zhang, Xuchen Pan, Mengsu Ding, Jiaji Deng, Yuexiang Xie, Xiaoming Qin, Weirui Kuang; 
+
+Project Steering: Zhaoyang Liu, Yaliang Li, Bolin Ding, Jingren Zhou. 13 References 
+
+[1] Decision Index Contributors. Decision Index: Vision and Text Leaderboards, 2026. URL https://huggingface. co/spaces/multimodalart/jev-decision-index. [2] Max Kirkby, Michael Psenka, Thomas Villeneuve, Aaryam Sharma, and Charles O’Neill. Mammoth-1 and Elephant-1: frontier decision models, 2026. URL https://labs.baseten.co/articles/ mammoth-1-and-elephant-1-frontier-decision-models. [3] Nischay Dhankhar, Alisher Amantay, Zhanibek Datbayev, Darkhan Akhmetov, Yash Shah, Nurmukhamed Ubaidullayev, Raman Saparkhan, Dos Baha, and Abulhair Saparov. Towards foundation decision models: Drex, 2026. URL https://arxiv.org/abs/2611.07854. [4] Xialie Zhuang, Zunhai Su, Jia Pan, Ngai Wong, Guanhua Chen, and Chuan-Wei Kuo. Startlux-decision: Autothink decision models with reinforcement learning for calibrated deliberative decisions, 2026. URL https://arxiv.org/abs/2610.17309. [5] Piccolo Team. Piccolo: Decision Models for Harnesses, Data Workflows, and Games, 2026. URL https: //decisionplayground.agentscope.io/piccolo.html. [6] Dawei Gao, Zitao Li, Yuexiang Xie, Weirui Kuang, Liuyi Yao, Bingchen Qian, Zhijian Ma, Yue Cui, Haohao Luo, Shen Li, Lu Yi, Yi Yu, Shiqi He, Zhiling Luo, Wenmeng Zhou, Zhicheng Zhang, Xuguang He, Ziqian Chen, Weikai Liao, Farruh Isakulovich Kushnazarov, Yaliang Li, Bolin Ding, and Jingren Zhou. Agentscope 1.0: A developer-centric framework for building agentic applications, 2025. URL https://arxiv.org/abs/2508.16279. [7] AgentScope Team. QwenPaw: Local Piccolo Decisions, 2026. URL https://github.com/agentscope-ai/ QwenPaw/blob/main/docs/local-piccolo.md. [8] Daoyuan Chen, Yilun Huang, Zhijian Ma, Hesen Chen, Xuchen Pan, Ce Ge, Dawei Gao, Yuexiang Xie, Zhaoyang Liu, Jinyang Gao, Yaliang Li, Bolin Ding, and Jingren Zhou. Data-juicer: A one-stop data processing system for large language models, 2023. URL https://arxiv.org/abs/2309.02033. [9] HarnessJevBench Contributors. HarnessJevBench: Benchmarking Jev-style Models at Agent Harness Decision Points, 2026. URL https://github.com/agentscope-ai/HarnessJevBench. [10] DataJevBench Contributors. DataJevBench, 2026. URL https://github.com/datajuicer/DataJevBench. [11] Ruomeng Ding, Qianli Shen, Zhaoyang Han, Meixin Chen, Daoyuan Chen, and Yaliang Li. Agentic data engineering for llms: System design and a controlled empirical study. In NeurIPS 2026 Workshop on Automated Machine Learning Research (AutoMLR) , 2026. URL https://arxiv.org/abs/2610.14238. arXiv:2610.14238 [cs.CL]. [12] Tong Zhang. Statistical analysis of some multi-category large margin classification methods. Journal of Machine Learning Research , 5:1225–1251, 2004. URL https://jmlr.org/papers/v5/zhang04b.html. [13] Takuya Akiba, Makoto Shing, Yujin Tang, Qi Sun, and David Ha. Evolutionary optimization of model merging recipes, 2025. URL https://arxiv.org/abs/2403.13187. [14] Shinji Mai, Yunpeng Zhai, Ziqian Chen, Cheng Chen, Anni Zou, Shuchang Tao, Zhaoyang Liu, and Bolin Ding. Cues: A curiosity-driven and environment-grounded synthesis framework for agentic rl, 2025. URL https://arxiv.org/abs/2512.01311. [15] Ambuj Tewari and Peter L. Bartlett. On the consistency of multiclass classification methods. Journal of Machine Learning Research , 8(36):1007–1025, 2007. URL http://jmlr.org/papers/v8/tewari07a.html. [16] Daoyuan Chen, Haibin Wang, Yilun Huang, Ce Ge, Yaliang Li, Bolin Ding, and Jingren Zhou. Data-juicer sandbox: A feedback-driven suite for multimodal data-model co-development. In Proceedings of the 42nd International Conference on Machine Learning (ICML) , 2025. [17] Wenhan Ma, Jianyu Wei, Liang Zhao, Hailin Zhang, Bangjun Xiao, Lei Li, Qibin Yang, Bofei Gao, Yudong Wang, Rang Li, Jinhao Dong, Zhifang Sui, and Fuli Luo. Mopd: Multi-teacher on-policy distillation for capability integration in llm post-training, 2026. URL https://arxiv.org/abs/2606.30406. [18] Jenny Zhang, Shengran Hu, Cong Lu, Robert Lange, and Jeff Clune. Darwin godel machine: Open-ended evolution of self-improving agents, 2026. URL https://arxiv.org/abs/2505.22954. [19] Iñigo Casanueva, Tadas Temcinas, Daniela Gerz, Matthew Henderson, and Ivan Vulic. Efficient Intent Detection with Dual Sentence Encoders. In Proceedings of the 2nd Workshop on NLP for ConvAI - ACL 2020 , 2020. URL https://arxiv.org/abs/2003.04807. [20] Stefan Larson, Anish Mahendran, Joseph J. Peper, Christopher Clarke, Andrew Lee, Parker Hill, Jonathan K. Kummerfeld, Kevin Leach, Michael A. Laurenzano, Lingjia Tang, and Jason Mars. An Evaluation Dataset for Intent Classification and Out-of-Scope Prediction. In Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing and the 9th International Joint Conference on Natural Language Processing (EMNLP-IJCNLP) , 2019. URL https://www.aclweb.org/anthology/D19-1131. [21] Chandan K. Reddy, Lluís Màrquez, Fran Valero, Nikhil Rao, Hugo Zaragoza, Sambaran Bandyopadhyay, Arnab Biswas, Anlu Xing, and Karthik Subbian. Shopping Queries Dataset: A Large-Scale ESCI Benchmark for Improving Product Search, 2022. URL https://arxiv.org/abs/2206.06588. [22] Dorottya Demszky, Dana Movshovitz-Attias, Jeongwoo Ko, Alan Cowen, Gaurav Nemade, and Sujith Ravi. GoEmotions: A Dataset of Fine-Grained Emotions. In 58th Annual Meeting of the Association for Computational Linguistics (ACL) , 2020. URL https://huggingface.co/datasets/google-research-datasets/go_emotions. [23] Ibrahim Abu Farha, Silviu Vlad Oprea, Steven Wilson, and Walid Magdy. SemEval-2022 Task 6: iSarcas-mEval, Intended Sarcasm Detection in English and Arabic. In Proceedings of the 16th International Workshop on Semantic Evaluation (SemEval-2022) , pages 802–814, 2022. doi: 10.18653/v1/2022.semeval-1.111. URL 
+
+14 https://aclanthology.org/2022.semeval-1.111/. [24] Jack FitzGerald, Christopher Hench, Charith Peris, Scott Mackie, Kay Rottmann, Ana Sanchez, Aaron Nash, Liam Urbach, Vishesh Kakarala, Richa Singh, Swetha Ranganath, Laurie Crist, Misha Britan, Wouter Leeuwis, Gokhan Tur, and Prem Natarajan. MASSIVE: A 1M-Example Multilingual Natural Language Understanding Dataset with 51 Typologically-Diverse Languages, 2022. URL https://arxiv.org/abs/2204.08582. [25] Adina Williams, Nikita Nangia, and Samuel Bowman. A Broad-Coverage Challenge Corpus for Sentence Understanding through Inference. In Proceedings of the 2018 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies, Volume 1 (Long Papers) , pages 1112–1122. Association for Computational Linguistics, 2018. URL http://aclweb.org/anthology/N18-1101. [26] Abhinav Rastogi, Xiaoxue Zang, Srinivas Sunkara, Raghav Gupta, and Pranav Khaitan. Towards scalable multi-domain conversational agents: The schema-guided dialogue dataset. In Proceedings of the AAAI Conference on Artificial Intelligence , volume 34, pages 8689–8696, 2020. URL https://github.com/google-research-datasets/ dstc8-schema-guided-dialogue. [27] Samuel R. Bowman, Gabor Angeli, Christopher Potts, and Christopher D. Manning. A large annotated corpus for learning natural language inference. In Proceedings of the 2015 Conference on Empirical Methods in Natural Language Processing , pages 632–642. Association for Computational Linguistics, 2015. doi: 10.18653/v1/D15-1075. URL https://aclanthology.org/D15-1075. [28] Alisa Liu, Swabha Swayamdipta, Noah A. Smith, and Yejin Choi. WANLI: Worker and AI Collaboration for Natural Language Inference Dataset Creation, 2022. URL https://arxiv.org/pdf/2201.05955. [29] Wang Ling, Dani Yogatama, Chris Dyer, and Phil Blunsom. Program induction by rationale generation: Learning to solve and explain algebraic word problems. In ACL , 2017. URL https://huggingface.co/datasets/deepmind/ aqua_rat. [30] Peter Clark, Isaac Cowhey, Oren Etzioni, Tushar Khot, Ashish Sabharwal, Carissa Schoenick, and Oyvind Tafjord. Think you have Solved Question Answering? Try ARC, the AI2 Reasoning Challenge. arXiv:1803.05457v1 , 2018. URL https://huggingface.co/datasets/allenai/ai2_arc. [31] Christopher Clark, Kenton Lee, Ming-Wei Chang, Tom Kwiatkowski, Michael Collins, and Kristina Toutanova. BoolQ: Exploring the Surprising Difficulty of Natural Yes/No Questions. In NAACL , 2019. URL https: //huggingface.co/datasets/google/boolq. [32] Alon Talmor, Jonathan Herzig, Nicholas Lourie, and Jonathan Berant. CommonsenseQA: A Question Answering Challenge Targeting Commonsense Knowledge. In Proceedings of the 2019 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies, Volume 1 (Long and Short Papers) , pages 4149–4158. Association for Computational Linguistics, 2019. doi: 10.18653/v1/N19-1421. URL https://aclanthology.org/N19-1421. [33] Lifu Huang, Ronan Le Bras, Chandra Bhagavatula, and Yejin Choi. Cosmos QA: Machine Reading Compre-hension with Contextual Commonsense Reasoning. In Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing and the 9th International Joint Conference on Natural Language Processing (EMNLP-IJCNLP) , pages 2391–2401. Association for Computational Linguistics, 2019. doi: 10.18653/v1/D19-1243. URL https://www.aclweb.org/anthology/D19-1243. [34] Zhiyu Chen, Wenhu Chen, Charese Smiley, Sameena Shah, Iana Borova, Dylan Langdon, Reema Moussa, Matt Beane, Ting-Hao Huang, Bryan Routledge, and William Yang Wang. FinQA: A Dataset of Numerical Reasoning over Financial Data. In Proceedings of EMNLP 2021 , 2021. URL https://github.com/czyssrs/FinQA. [35] Rowan Zellers, Ari Holtzman, Yonatan Bisk, Ali Farhadi, and Yejin Choi. HellaSwag: Can a Machine Really Finish Your Sentence? In Proceedings of the 57th Annual Meeting of the Association for Computational Linguistics ,2019. URL https://huggingface.co/datasets/Rowan/hellaswag. [36] Harsh Trivedi, Niranjan Balasubramanian, Tushar Khot, and Ashish Sabharwal. MuSiQue: Multihop Questions via Single-hop Question Composition. Transactions of the Association for Computational Linguistics , 10:539–554, 2022. doi: 10.1162/tacl_a_00475. URL https://aclanthology.org/2022.tacl-1.31/. [37] Tushar Khot, Peter Clark, Michal Guerquin, Peter Jansen, and Ashish Sabharwal. QASC: A Dataset for Question Answering via Sentence Composition. arXiv:1910.11473v2 , 2020. URL https://huggingface.co/datasets/allenai/ qasc. [38] Keisuke Sakaguchi, Ronan Le Bras, Chandra Bhagavatula, and Yejin Choi. WinoGrande: An Adversarial Winograd Schema Challenge at Scale. arXiv preprint arXiv:1907.10641 , 2019. URL https://arxiv.org/abs/1907. 10641. [39] hotchpotch. Bekko System One Dataset v0. Hugging Face dataset repository, 2026. URL https://huggingface. co/datasets/hotchpotch/bekko-system-one-dataset-v0. Accessed November 18, 2026. [40] Zhilin Wang, Yi Dong, Olivier Delalleau, Jiaqi Zeng, Gerald Shen, Daniel Egert, Jimmy J. Zhang, Makesh Nar-simhan Sreedhar, and Oleksii Kuchaiev. HelpSteer2: Open-source dataset for training top-performing reward models, 2024. URL https://arxiv.org/abs/2406.08673. [41] Hunter Lightman, Vineet Kosaraju, Yura Burda, Harri Edwards, Bowen Baker, Teddy Lee, Jan Leike, John Schulman, Ilya Sutskever, and Karl Cobbe. Let’s Verify Step by Step, 2023. URL https://arxiv.org/abs/2305. 20050. [42] Seungone Kim, Jamin Shin, Yejin Cho, Joel Jang, Shayne Longpre, Hwaran Lee, Sangdoo Yun, Seongjin Shin, Sungdong Kim, James Thorne, and Minjoon Seo. Prometheus: Inducing Fine-grained Evaluation Capability in Language Models, 2023. URL https://arxiv.org/abs/2310.08491. 
+
+15 [43] Cheng Niu, Yuanhao Wu, Juno Zhu, Siliang Xu, Kashun Shum, Randy Zhong, Juntong Song, and Tong Zhang. RAGTruth: A Hallucination Corpus for Developing Trustworthy Retrieval-Augmented Language Models, 2024. URL https://arxiv.org/abs/2401.00396v2. [44] AndeyTait. JevForge-Mind2Web. Hugging Face dataset repository, 2026. URL https://huggingface.co/datasets/ AndeyTait/JevForge-Mind2Web. Accessed November 18, 2026. [45] Xiang Deng, Yu Gu, Boyuan Zheng, Shijie Chen, Samuel Stevens, Boshi Wang, Huan Sun, and Yu Su. Mind2Web: Towards a Generalist Agent for the Web, 2023. URL https://arxiv.org/abs/2306.06070. [46] tasksource. Procedural Typed Decisions. Hugging Face dataset repository, 2026. URL https://huggingface.co/ datasets/tasksource/procedural-typed-decisions. Accessed November 18, 2026. [47] Damien Sileo, Valentin Lacombe, and Dimitri Kachler. Reasoning Core: Designing Broad Procedural Data for Completion-Supervised Reasoning Training. arXiv preprint arXiv:2608.05148 , 2026. URL https://arxiv.org/abs/ 2608.05148. [48] NVIDIA. When2Call. Hugging Face dataset repository, 2025. URL https://huggingface.co/datasets/nvidia/ When2Call. Accessed November 18, 2026. [49] Caio Vicentino. Eikos Decisions: training data for open, calibrated, single-pass typed-decision models. Hugging Face dataset repository, 2026. URL https://huggingface.co/datasets/caiovicentino1/eikos-decisions. Accessed November 18, 2026. [50] helmo. Synthetic Typed Decisions (Helmo). Hugging Face dataset repository, 2026. URL https://huggingface. co/datasets/helmo/synthetic-typed-decisions. Accessed November 18, 2026. [51] samatv256. Jev Decisions v1. Hugging Face dataset repository, 2026. URL https://huggingface.co/datasets/ samatv256/jev-decisions-v1. Accessed November 18, 2026. [52] SargeDev. Jev Distill Corpus v3. Hugging Face dataset repository, 2026. URL https://huggingface.co/datasets/ SargeDev/jev-distill-corpus-v3. Accessed November 18, 2026. [53] zeredy879. MinoJev Data. Hugging Face dataset repository, 2026. URL https://huggingface.co/datasets/ zeredy879/minojev-data. Accessed November 18, 2026. [54] ZefanCai. Open-Jev. Hugging Face dataset repository, 2026. URL https://huggingface.co/datasets/ZefanCai/ Open-Jev. Accessed November 18, 2026. [55] ZefanCai. Open-Jev v1.1. Hugging Face dataset repository, 2026. URL https://huggingface.co/datasets/ ZefanCai/Open-Jev-v1.1. Accessed November 18, 2026. [56] crh225. Plumb Decisions. Hugging Face dataset repository, 2026. URL https://huggingface.co/datasets/ crh225/plumb-decisions. Accessed November 18, 2026. [57] tasksource. Synthetic Typed Decisions (tasksource). Hugging Face dataset repository, 2026. URL https: //huggingface.co/datasets/tasksource/synthetic-typed-decisions. Accessed November 18, 2026. [58] tasksource. Tasksource JEV Typed Decisions. Hugging Face dataset repository, 2026. URL https://huggingface. co/datasets/tasksource/tasksource-jev-typed-decisions. Accessed November 18, 2026. [59] Damien Sileo. tasksource: A Large Collection of NLP tasks with a Structured Dataset Preprocessing Framework. In Proceedings of the 2024 Joint International Conference on Computational Linguistics, Language Resources and Evaluation (LREC-COLING 2024) , pages 15655–15684. ELRA and ICCL, 2024. doi: 10.63317/2h4pkr685mkq. URL https://aclanthology.org/2024.lrec-main.1361. [60] LocalLLaMA. Typed Decisions. Hugging Face dataset repository, 2026. URL https://huggingface.co/datasets/ LocalLLaMA/typed-decisions. Accessed November 18, 2026. [61] hiroki-abe-58. Typed Decisions (Japanese): typed-decisions-ja v3. Hugging Face dataset repository, 2026. URL https://huggingface.co/datasets/GeneLab/typed-decisions-ja. Accessed November 18, 2026. [62] telepatia-ai. Typed Decisions (Portuguese and Spanish). Hugging Face dataset repository, 2026. URL https: //huggingface.co/datasets/telepatia-ai/typed-decisions-pt-es. Accessed November 18, 2026. [63] Muhammed Nazeem. Typed Decisions Synth. Hugging Face dataset repository, 2026. URL https://huggingface. co/datasets/n4ze3m/typed-decisions-synth. Accessed November 18, 2026. [64] Alibaba Cloud. PPU: Zhenwu 810E Product Specifications, 2026. URL https://help.aliyun.com/zh/cs/ user-guide/ppu/. Accessed November 13, 2026. 
+
+16 A Full and Public Vision Rankings 
+
+The Full-score view complements the Private comparison in Figure 1. The two panels retain the fifteen highest Full scores overall and among nominal parameter classes below 27B. Full is the equal-weight mean of Public and Private; dashed outlines show the difference to Public. Both views use the leaderboard snapshot specified in the opening footnote 1. Table 7 reports the three Piccolo score components. 0 20 40 60 80 100                                     
+
+> Full score
+> Piccolo-27B 75.59
+> JDI-Decision V1 75.05
+> WeMM-JEV-27B 73.81
+> RBDash v0.2 73.30
+> Valen 1.5 (27B) 73.29
+> H2O Lightning 31B v1.3 72.87
+> PPLX Decider v1.3 72.78
+> vLLM-SR d3-turbo v1.1 72.46
+> Amos 1 Large 72.40
+> Sieve-31B v3 72.07
+> AutoTrust-27B v1.1 71.89
+> PPLX Decider v1.2 71.72
+> StartLux-27B v1.1 71.61
+> vera-large-2o 71.48
+> Fastino GLiDE 1.2 71.46
+> 020 40 60 80 100
+> Full score
+> Valen 1.5 (9B) 69.67
+> Piccolo-9B 68.35
+> Piccolo-4B 67.46
+> vLLM-SR d3-fl ash (9B) 66.89
+> Valen 1.5 (4B) 66.58
+> PPLX Flash v1.2 (4B) 66.02
+> LingeeJevMulti-4B-v1 65.89
+> span-02 (26B-A4B) 65.77
+> Dexy-9B V2 65.53
+> PPLX Flash v1.3 (4B) 65.18
+> vev-4b-v2 64.80
+> OneJev1.5-9B 63.38
+> vLLM-SR d3-mini (4B) 63.16
+> VISTA-4B-A 61.94
+> JPT-9B 61.71
+> Overall Below 27B
+
+Figure 12: Decision Index Vision Full rankings: top fifteen overall (left) and below 27B (right). Filled bars and numerical labels report Full scores; dashed outlines span the difference between Public and Full. 
+
+## B Candidate Supervision and Input Organization 
+
+B.1 Supervision and Decision Error 
+
+Section 2.1 defines the shared decision format and candidate readout in Equation 1. Equation 2 gives the supervised objective and its decomposition into target entropy and distributional mismatch. Here we relate this loss to decision error and detail the input implementation. For hard-target decisions, loss also supplies a simple bound on the error indicator. With natural logarithms and ˆ y = arg max k pθ,k, an incorrect prediction implies pθ,y ≤ 1/2, hence 
+
+1[ ˆy̸ = y] ≤ − log pθ,y
+
+log 2 . (5) Averaging gives the same bound on empirical error by mean candidate loss divided by log 2. At the population level, expected cross-entropy equals conditional target entropy plus expected KL to the true conditional distribution; minimizing the latter recovers the Bayes decision rule [12, 15]. In finite experiments, mean loss tracks probability changes across examples while accuracy tracks which candidates cross the decision boundary. Reporting both retains the graded training response and the operational answer changes, as in Table 1. Hard-target correctness and target probability accompany this distributional measure. Slice comparisons retain supervision form, candidate count, source, and semantic labels. A repeated fixed-question measure-ment retains its input and target, while a training-window summary follows the examples encountered in that window. Candidate scoring uses the native language-model head at the readout position. The compiler maps op-tion order to the tokenizer’s valid candidate labels, checks the mapping, and stores the target distribution separately from the visible prompt. Packed examples retain isolated boundaries. Bidirectional prompt masks apply to full-attention blocks; linear-attention blocks retain their original causal computation in the hybrid backbones. 17 Context evolving studies question-list prefixes, focused-question presentation, and length-aware layouts. Multimodal inputs preserve image order and question-to-image alignment. OCR text is supplied as an image-associated observation alongside the original image. A fixed recognizer prepares the training cache; evaluation extracts text from the input image using the corresponding preparation policy. 
+
+## C Data Sources and Training Overview 
+
+C.1 Source Inventory 
+
+The initial text inventory contains 6.65M records and 8.93M questions from 43 source collections. A record can contain several questions. Table 5 lists all 43 collections, grouped here by their primary use. Source conversion retains the original supervision and associates each question with its parent record. The visual inventory shown in Figure 3 includes SAT-v2, Geo170K, TallyQA, NLVR2, TQA, and ArxivQA, covering spatial relations, geometry, counting, visual reasoning, diagrams, and scientific figures.    
+
+> Table 5: The 43 collections in the initial text source inventory. Collection names retain their source identities; the groupings summarize their roles in data preparation.
+> Primary use Source collections
+> Language understanding, retrieval, and dialogue (10) Banking77 [19], CLINC150 [20], ESCI [21], GoEmotions [22], iSarcasmEval [23], MASSIVE [24], MNLI [25], SGD [26], SNLI [27], WANLI [28] Knowledge and reasoning (10) AQuA-RAT [29], ARC [30], BoolQ [31], CommonsenseQA [32], Cosmos QA [33], FinQA [34], HellaSwag [35], MuSiQue Train [36], QASC [37], WinoGrande [38] Preferences and quality judgments (5) Bekko Selected [39], HelpSteer2 [40], PRM800K [41], Prometheus [42], RAGTruth [43] Actions and workflows (4) JevForge Mind2Web [44, 45], Procedural Typed Decisions [46, 47], ToolJudge Local, When2Call [48] Converted and synthesized decision collections (14) Eikos Decisions [49], Helmo Synthetic [50], JEV Decisions Clean50K [51], JEV Distill v3 [52], MinoJev Data [53], Open JEV [54], Open JEV v1.1 [55], Plumb Decisions [56], Synthetic Typed Decisions [57], TaskSource JEV [58, 59], Typed Decisions [60], Typed Decisions JA [60, 61], Typed Decisions PT/ES [60, 62], Typed Decisions Synth [63]
+
+C.2 Data Composition 
+
+Training curricula combine general text decisions, visual tasks, targeted synthesis, and replay of estab-lished skills. Figure 3 shows a joint-pool snapshot of 663K examples: 311K text and 352K image–text decisions. Representative curricula draw on approximately 380K or 700K examples, with different balances of visual material and text coverage. Source and task-form metadata support sampling while preserving the original supervision distributions. Held-out feedback guides subsequent additions and allocation changes, as described in Section 4.2. 
+
+C.3 Annotation Taxonomy and Semantic Buckets 
+
+The annotation schema separates the subject of a decision from its required capability, task function, input quality, and estimated learning demands. Table 6 lists its 13 axes and 551 selectable values. Domain has 334 leaf categories under 26 parent groups; capability has 144 leaf labels under 14 parent groups. The 40 parent groups organize the hierarchy, while the three native response interfaces—Choice, Noul, and Score—are stored separately as task-format metadata. Multiple labels can apply on axes such as decision basis or challenge factors. Annotations describe the input and requested decision. Supervision targets and measured outcomes remain separate fields joined by example identity. This supports comparisons within a domain, across capabilities, or under a fixed supervision form. The semantic view in Figure 3 covers approximately 210K annotated examples. Its 26 domain groups are summarized into everyday life (54.7%), computing and technology (13.6%), mathematics and science (12.7%), humanities, arts, and society (5.8%), and other domains (13.2%). Choice, Noul, and Score account 18 Table 6: Semantic annotation vocabulary. Counts describe selectable values on each axis. 
+
+Axis Values What it describes 
+
+Domain 334 Subject area, with 26 parent groups. Capability 144 Required skill, with 14 parent groups. Task function 20 The requested judgment, such as routing or tool-call validity. Input quality 3 Usable input, missing information, or conflicting rules. Verification method 4 Programmatic, semantic-model, hybrid, or manual checking. Decision relation 4 Direct decision, evaluative judgment, decision support, or standalone solution. Challenge factors 11 Structural demands such as interacting constraints or order sensitivity. Input issues 7 Specific defects such as ambiguous targets or equivalent candidates. Decision basis 6 Cost, time, benefit, risk, information gain, or rule compliance. Objective structure 5 Feasibility, single objective, trade-off, inapplicable, or undefined criterion. Knowledge requirement 3 Self-contained input, external knowledge, or insufficient input. Difficulty 5 Levels 1–5 for the demands of answering the current question. Learning value 5 Levels 1–5 for the learning signal suggested by the example’s content. 
+
+Total 551 13 annotation axes. 
+
+for roughly 59%, 25%, and 16%; difficulty levels 2–3 account for about 77%. These views describe the coverage available to feedback-guided selection. 
+
+C.4 Training and Refinement Objectives 
+
+Supervised stages optimize candidate cross-entropy using BF16 training, Adam, and a learning-rate schedule with warmup and decay. Proposals vary the data allocation and the trainable language, connector, and visual components. The comparisons in Figure 9 evaluate how a shared recipe interacts with backbone initialization. Candidate-level reinforcement learning samples actions from the current candidate distribution and as-signs correctness rewards. Group-normalized advantages Ag guide the update, together with supervised anchoring and a frozen-reference distribution: 
+
+ℓtarget = − 1
+
+G
+
+> G
+
+# ∑
+
+> g=1
+
+stopgrad (Ag) log pθ (ag) + λℓCE + βDKL (pθ ∥pref ). (6) Here G is the number of sampled candidate actions, and λ and β control the supervised and reference terms. Supervised replay accompanies targeted updates. Weight-space proposals explore checkpoint in-terpolation, module rescaling, and low-rank update directions; held-out comparisons assess the resulting task profiles. 
+
+## D Evaluation Details and Supporting Results 
+
+D.1 Evaluation Metrics and Protocols 
+
+For Public Vision, let sj denote the benchmark’s chance-adjusted score on task j and ωj its relative weight. The aggregate is 
+
+SPublic = ∑j ωjsj
+
+∑j ωj
+
+. (7) The nine core tasks have unit weight; R-Bench-M and MMMU-Pro Vision have relative weights 0.5 and 0.25. Full is the equal-weight mean of Public and Private. All official Vision results use the snapshot specified in the opening footnote 1. Appendix A gives the expanded Full rankings; Table 7 summarizes Piccolo’s score components. 19 Table 7: Official Vision score components. Difference is Public minus Full, in points. 
+
+Model Full Private Public Difference Piccolo-27B 75.59 70.97 80.22 4.63 
+
+Piccolo-9B 68.35 65.04 71.67 3.32 
+
+Piccolo-4B 67.46 63.49 71.42 3.96 
+
+D.2 Application Comparisons 
+
+The application evaluations cover the hard-target subset of HarnessJevBench v0.5 (295 tasks, 303 ques-tions), 500 DataJevBench questions, and 231 JevBench questions. Table 8 extends the main comparison to all evaluated baselines. Each external model uses its published input format, classification head, attention mechanism, and temperature, together with the official scoring scripts. Figure 13 illustrates the full Harness and Data capability sets. 
+
+Table 8: Application scores on HarnessJevBench, DataJevBench, and JevBench-231. Bold and underlined values mark the best and second-best scores per column. 
+
+Model HarnessJevBench DataJevBench JevBench Piccolo-27B 84.41 82.60 92.21 JDI-Decision-V1 82.71 84.40 90.48 WeMM-JEV-27B 82.03 82.40 92.21 RBDash-Decision v0.2 72.37 79.60 88.31 Valen-Decision 1.5 27B 79.15 80.20 91.34 Perplexity Decider v1.3 (27B) 82.03 83.00 90.91 Amos 1 Large (27B) 80.68 81.80 93.07 Sieve 31B v3 83.05 80.00 90.48 StartLux-Decision v1.1 27B 82.03 79.60 93.94 
+
+Valen-Decision 1.5 9B 64.58 66.40 86.15 D3 Flash 9B 65.42 68.20 82.25 
+
+Piccolo-9B 71.53 72.40 88.74 
+
+Piccolo-4B 66.10 70.20 87.01 Valen-Decision 1.5 4B 62.03 65.40 83.55 D3 Mini 4B 65.93 65.80 81.82 
+
+Piccolo-2B 56.10 52.80 86.15 
+
+Piccolo-0.8B 51.19 52.20 75.32 H1 Tool execution & selection                   
+
+> #1842
+> Web
+> Orders
+> Email
+> Query orders
+> H2 Resource allocation
+> Budget $1 $0.20 $4
+> Both quali fi ed
+> Route to small model
+> H3 Context & memory
+> Greeting
+> Allergy
+> Retain
+> Keep relevant facts
+> H4 Permissions & trust
+> Draft
+> Draft-only access
+> Save the draft
+> H5 Progress veri fi cation
+> 2 left
+> 8 ready · 2 pending
+> Verify remaining fi les
+> H6 Uncertainty & recovery
+> 503: busy
+> Retry → 200
+> Retry transient failure
+> D1 Data
+> fi ltering
+> ∅
+> Drop empty records
+> D2 Processing plans
+> <p>Hi</p> /Hi
+> Clean Dedup
+> Clean before dedup
+> D3 Output quality
+> 30 days + receipt
+> A: both B: 30d
+> Preserve both conditions
+> D4 Information su ffi ciency
+> Sales 120 Costs 80 Tax ?
+
+?    
+
+> Request the tax value
+> D5 Evidence & privacy
+> Review + email
+> Text [email]
+> Mask the email
+> D6 Work fl ow control
+> v1 v2 Validate
+> Validate current version
+
+Harness 
+
+> Decisions that control agent execution
+
+Data Processing 
+
+> Decisions that improve data work fl ows
+
+Figure 13: Full Harness and Data capability illustrations. The twelve authored scenes show representative decisions about execution and data state, adapted from the project website. 
+
+20 D.3 Public Vision Task Profiles 
+
+Table 9 reports all eleven Public task scores. The first group follows the six leading Full-score entries; the remaining groups compare smaller models. Piccolo-27B exceeds JDI-Decision V1 by 1.78 points on CV-Bench, 4.02 on BLINK, and 3.38 on MMMU-Pro Vision, as highlighted in Section 4.1.                                                                                                                                              
+
+> Table 9: Public Vision task scores for leading models and smaller-model peers. Both panels use the official snapshot of Figure 1; higher scores are better. Bold and underlined values mark the best and second-best scores per task among the displayed models. KIE combines CORD and FUNSD; Moderation uses Hateful Memes.
+> Model CV-Bench BLINK RealWorld QA CharXiv Infographic VQA Mind2Web
+> Piccolo-27B 83.41 82.76 72.53 80.95 98.91 90.96 JDI-Decision V1 81.63 78.74 74.75 81.95 98.36 88.90 WeMM-JEV-27B 81.38 74.22 74.20 81.70 98.36 85.89 RBDash v0.2 77.82 75.35 73.36 79.20 97.81 87.67 Valen 1.5 (27B) 78.14 85.82 70.87 80.95 97.81 93.29
+> H2O Lightning 31B v1.3 80.82 57.79 66.98 86.97 97.27 86.98
+> Piccolo-9B 80.65 58.60 67.54 76.44 93.44 85.75 Valen 1.5 (9B) 77.09 77.45 68.65 77.19 93.99 93.29
+> D3 Flash 9B 75.39 56.02 62.27 73.93 96.17 80.82
+> Piccolo-4B 81.22 66.33 62.54 72.43 92.90 83.01 PPLX Flash v1.2 (4B) 75.64 55.54 63.10 76.94 93.99 92.87 D3 Mini 4B 73.94 53.44 57.83 73.93 94.54 77.53
+> Model Winoground KIE Moderation R-Bench-M MMMU-Pro Vision
+> Piccolo-27B 88.50 93.79 53.01 47.30 54.59
+> JDI-Decision V1 86.75 93.66 56.80 43.15 51.21 WeMM-JEV-27B 87.00 93.79 52.51 38.46 46.23 RBDash v0.2 87.00 92.99 57.63 35.21 44.44 Valen 1.5 (27B) 86.00 96.59 74.44 67.33 42.65 H2O Lightning 31B v1.3 86.25 91.85 58.45 41.34 51.01
+> Piccolo-9B 83.75 92.79 33.22 31.42 43.58 Valen 1.5 (9B) 82.00 96.59 72.30 64.99 35.69 D3 Flash 9B 82.75 92.92 40.97 20.77 38.28
+> Piccolo-4B 83.50 92.65 34.87 33.58 40.46 PPLX Flash v1.2 (4B) 83.50 91.72 54.49 23.48 31.51 D3 Mini 4B 81.50 92.19 37.35 18.78 32.71
+
+D.4 Development Feedback and Validation 
+
+The data-allocation study uses about 4,000 tuning questions and 2,000 disjoint confirmation questions. The tuning set supports repeated allocation decisions; confirmation readouts assess transfer to other questions before broad benchmark evaluation. Source, group, and construction identifiers define split membership and keep related variants together. Fixed-question readouts retain their inputs and targets, while training-window summaries describe the examples encountered during training. The branches in Figure 8 have comparable sample-exposure budgets. Their recorded trajectories include differences in starting parameter states and concurrent changes to several data allocations. The displayed outcomes characterize those complete research paths. On the 341 fixed workflow questions in Table 1, target–prediction KL and net correctness changes jointly inform the subsequent mixture update. 
+
+D.5 Selected Comparison Protocols 
+
+The joint-training comparison in Figure 9a holds input and inference adaptation fixed, including the prompt attention mask and image-associated OCR. The backbone comparison in panel (b) uses a shared recipe and data order. The attention comparison in Section 4.3 uses the same Text development questions 21 across mask combinations; the objective comparison starts from a shared model with the same examples and update budget. For synthesized tasks, quality verification checks the target, while model pass rate measures current difficulty (Table 10). Family identifiers keep related constructions together when splitting examples. These measurements guide seed revision and the admission of further synthesized data.          
+
+> Table 10: Model pass rates on quality-verified synthetic tasks. Pass rate measures the model’s current success on each task family.
+> Task family Decision focus Pass rate
+> State tracking Track changes to a described state 63.43% Argument validation Check tool-call argument constraints 100.00% Budget allocation Allocate limited resources under constraints 15.38%
+
+The input-transfer comparisons in Figure 11a preserve model weights within each pair. Panel (b) follows eleven checkpoints on a fixed pool through 1.024 million sample exposures, counting repeated presentations. The archive also retains unsuccessful continuations and their parameter differences; selected update components can be reused in later combinations, as discussed in Section 5. 
+
+## E Compute Accounting 
+
+The archived 27B campaign comprises 647 training attempts and approximately 6,300 accelerator-hours on Alibaba PPU Zhenwu 810E devices ( PPU-ZW810E ) [64]. Accelerator-hours sum occupied devices multiplied by training duration across attempts. This accounting covers the archived 27B training campaign; subsequent multimodal and smaller-model training, evaluation, synthesis, and candidate-search workloads are recorded separately. To estimate peak-equivalent compute, we use a reference BF16 rate of pref = 123 TFLOP/s per device. 3
+
+For H ≈ 6,300 accelerator-hours, 
+
+Cpeak = H × 3,600 × pref × 10 12 ≃ 2.8 × 10 21 FLOP, (8) corresponding to approximately 32 PFLOP/s-days. This estimate expresses accelerator time at the refer-ence peak rate; executed FLOPs depend on achieved throughput. The training volumes in Appendix C describe individual curricula, while this compute total aggregates the exploration attempts. 
+
+Training scales in related work. Table 11 summarizes reported training scales for decision models. Piccolo’s representative multimodal curricula use approximately 380K or 700K examples (Appendix C), supporting iterative refinement with fewer than one million examples per recipe.           
+
+> Table 11: Reported training scales and resource accounting. Each row retains the scope and units of its source.
+> Project Reported scope Data and resources Piccolo Archived 27B exploration 647 attempts; approximately 6,300 PPU-ZW810E accelerator-hours. Mammoth-1 / Elephant-1 [2] Released 27B / 9B SFT recipes 6.21M examples, one epoch; 72 GB300 / 128 H100 accelerators; 9,859 / 5,546 updates. StartLux-Decision [4] Full SFT and adapter stages Stage 1: 0.8M examples for 27B, 2.7M for 0.8B–9B; Stage 2: 1.7M records. Drex Max [3] SFT, low-rank RLAF, vision SFT 1.15M, 180K, and 95K records; 9,000, 1,200, and 1,500 updates, respectively.
+> 3The reference rate is listed in the ZW810E specification table of a publicly reposted presentation. It is the throughput assumption for this estimate.
+
+22

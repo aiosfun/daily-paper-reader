@@ -1,0 +1,765 @@
+Title: Think Once, Act Fast: Cost-Effective Recursive Self-Improvement for Decision Model Harness
+
+URL Source: https://arxiv.org/pdf/2611.22432v3
+
+Published Time: Fri, 20 Nov 2026 01:51:56 GMT
+
+Number of Pages: 18
+
+Markdown Content:
+# Think Once, Act Fast: Cost-Effective Recursive Self-Improvement for Decision Model Harness 
+
+Siqi Lai 1 * Haitao Li 2 † Hao Liu 1 †
+
+## Abstract 
+
+Fast System-1 models enable responsive actions but struggle with complex or unfamiliar tasks. Large language model (LLM)-based System-2 provides strong reasoning capabilities, yet re-peated invocation incurs substantial latency and computational costs. To bridge this gap, we pro-pose JevRSI , a System-1/System-2 collabora-tion framework that transforms LLM reasoning into transferable decision support through recur-sive harness improvement. A Jev-style System-1 model enables low-latency action selection, while an asynchronous System-2 LLM develops a modular harness. The harness integrates pro-cedures, state memory, and world models to pro-vide decision contexts spanning the past, present, and future. Utility-driven retrieval selects mod-ules based on both contextual relevance and its utility on previous tasks. Environmental feed-back guides targeted revisions and enables recur-sive self-improvement. Experiments across three datasets show that JevRSI consistently improves decision quality, matching or surpassing LLM agents in several settings. It preserves low-latency execution with favorable performance–cost trade-offs. Moreover, System-2 development interven-tions decrease as the harness evolves, amortizing System-2 costs through continuous improvement. Our project is available at https://github. com/usail-hkust/JevRSI .
+
+## 1. Introduction 
+
+Developing agents that act efficiently and accurately across diverse environments remains a fundamental challenge in artificial intelligence. Large language models (LLMs) of-
+
+> *
+
+This work was done during an internship at LIGHTSPEED. 
+
+> †
+
+Corresponding authors. 1AI Thrust, Hong Kong University of Science and Technology (Guangzhou) 2LIGHTSPEED. Correspon-dence to: Siqi Lai <slai125@connect.hkust-gz.edu.cn>, Haitao Li <loganli@lightspeed-studios.com>, Hao Liu <liuh@ust.hk>. 
+
+Preprint. November 20, 2026. 
+
+fer broad knowledge and powerful reasoning capabilities, but their computational overhead and latency hinder time-sensitive applications and tasks ( e.g. embodied agents, traffic signal control (Lai et al., 2025)). Existing approaches fol-low three paradigms. System-1 agents employ lightweight models, including rule-based systems, small LLMs, and vision-language-action (VLA) models (Kim et al., 2024). They successfully enable fast decision-making but often struggle with complex or unfamiliar tasks. System-2 agents leverage larger LLMs for deliberate reasoning, offering great flexibility with extensive inference cost (Yao et al., 2022; Prasad et al., 2023). System-1/System-2 cooperative methods combine these strengths by selectively invoking sophisticated reasoning while delegating routine decisions to fast executors, aiming to balance decision quality and execution efficiency (Lin et al., 2023; NVIDIA et al., 2025). However, existing System-1/System-2 collaboration meth-ods primarily focus on allocating computation by selecting when to invoke System-1 or System-2 (Lin et al., 2023). Each System-2 invocation still incurs substantially greater la-tency. This motivates distilling LLM reasoning into reusable support for System-1 while preserving its responsiveness. Jev-style (Almeida, 2026) decision models offer a promising paradigm for this goal. Its structured probabilistic decision interface supports fast, high-quality decision-making and strong generalization, making it well suited to System-1 execution. To equip decision models with LLM reason-ing capabilities, we propose recursively improving its har-ness, constructing informative decision context and guide action selection. LLM-based System-2 leverages interac-tion feedback to revise the harness, allowing recursive self-improvement to support subsequent decisions. Through this cycle, we aim to continually improve decision quality while preserving the responsiveness of System-1 execution. Achieving this goal requires addressing two coupled chal-lenges. First, the agent need to accurately identify System-1 failures and determine when to invoke LLM reasoning for harness revision. Delayed intervention may compromise decision quality, while excessive intervention introduces substantial computational overhead. Second, the agent need to leverage real-time environmental feedback to drive con-tinual harness improvement. This requires to accurately identify the underlying harness deficiencies and making 1arXiv:2611.22432v3 [cs.AI] 19 Nov 2026 Think Once, Act Fast 
+
+targeted improvements to address them. As the harness evolves, the agent continuously diagnoses emerging limita-tions and refine its decision context accordingly. Together, timely intervention and feedback-driven improvement en-able the harness to progressively improve decision quality while preserving the responsiveness of System-1 execution. To address these challenges, we propose JevRSI , a System-1/System-2 collaboration framework that enables fast execu-tion with recursive harness improvement. During execution, a Jev-style decision model serves as System-1, support-ing low-latency decisions across tasks and environments. Utility-driven retrieval selects most suitable harness mod-ules to provide informative decision context. Meanwhile, System-2 develops three complementary harness modules that provide System-1 with decision contexts spanning the past, present, and future. (1) State memory retains explo-ration history and observed transitions. It is constructed by a task-specific memory-building program for different objec-tives. (2) Procedure encodes experience to guide the current action under applicable environmental conditions and task goals. (3) World model is a predictive model to anticipate future environmental states and action outcomes, enabling counterfactual evaluation of candidate actions. System-2 uses feedback from ongoing execution to diagnose gaps in these modules and make targeted revisions. Through this recursive development process, JevRSI progressively en-hances decision quality and reduces dependence on System-2 with the responsiveness of System-1 execution. Our contributions are threefold: (1) We propose JevRSI, the first framework that enables recursive self-improvement of decision-model harnesses during execution, supporting efficient and generalizable decision-making across diverse tasks and environments. (2) We design a modular harness that integrates exploration history, action guidance, and counterfactual predictions to provide System-1 with infor-mative past, present, and future decision contexts. Feedback-driven harness development further enables continual self-improvement and transfer across execution episodes. (3) Extensive experiments demonstrate that JevRSI consistently improves decision quality and reduces reliance on System-2 reasoning while preserving real-time responsiveness of System-1 execution. Notably, stronger standalone LLM rea-soning capabilities do not necessarily translate into more ef-fective harness development. This finding suggests a promis-ing direction for improving harness development and collab-oration mechanisms between LLMs and decision models. 
+
+## 2. Preliminaries 
+
+Problem 1 (Decision-Model Recursive Self-Improvement) .
+
+We formulate Decision-Model Recursive Self-Improvement as the continual evolution of an external harness through agent–environment interaction. Let pθ be a decision model and pψ an harness developer. After k interaction episodes, 
+
+Hk denotes the current harness. During episode k, the agent executes task τk. At step t, the harness Mk builds context from the available interaction history hk,t , and the decision model selects an action: 
+
+ak,t ∼ pθ (· | FMk (hk,t ), A) , (1) where FMk constructs context from the available interaction history hk,t and A is the action space. Execution produces evidence ek (e.g. , trajectory, environmental feedback, task outcome). The developer uses this evidence to identify deficiencies and revise the harness: 
+
+Mk+1 = pψ (Mk, τ k, e k). (2) The updated harness guides subsequent actions, whose out-comes inform the next revision. Over a horizon of B
+
+episodes, our objective is to recursively refine the harness to maximize the final task success rate while progressively reducing the effort required for harness development: 
+
+Rtask (MB ) = 1
+
+N
+
+> N
+
+X
+
+> i=1
+
+bi(MB ) −
+
+> B−1
+
+X
+
+> k=0
+
+ck. (3) Here, bi(·) ∈ 0, 1 indicates success on task i, N denotes the number of evaluation tasks, and ck represents the harness development cost of episode k.
+
+## 3. Method 
+
+3.1. Dual System Collaboration 
+
+3.1.1. R EAL -TIME DECISION MAKING 
+
+At step t, a query qt summarizes the task and environmental conditions, including the task goal g, observation ot, and candidate actions At. Let Mt denote the latest library of harness modules. We retrieve a set of harness Mt and use them to construct the decision context. System-1 selects the action with the highest confidence score based on received context xt, and the runtime executes it in the environment: 
+
+Mt = Retrieve  qt, Mt , (4) 
+
+xt = FMt (qt, ·) , (5) 
+
+at = arg max 
+
+> a∈A t
+
+cθ (a | xt, At), (6) where cθ (a | xt, At) denotes the confidence score produced by the decision model. After execution, the runtime records the observation, selected modules, action, environmental feedback, and harness. These records provide System-2 with the context to interpret execution outcomes. 3.1.2. A SYNCHRONOUS HARNESS DEVELOPMENT 
+
+System-2 develops harness asynchronously while System-1 continues to interact with the environment. We maintain an 2Think Once, Act Fast Action 
+
+Reuse Feedback 
+
+Fast execution 
+
+Asynchronous development 
+
+Environment 
+
+> Goal
+> Observation
+> History
+
+Harness retrieval     
+
+> Procedures /
+> State memory
+> World
+> model
+> Scope +
+> relevance
+> Failure
+> filter
+> Top -K /
+> Top -1
+> Prediction
+> accuracy Top -1
+> Procedures: each step Programs: episode start
+
+Decision 
+
+context 
+
+> Past
+> Present
+> Future
+
+System -1
+
+> Decision model
+> Action + confidence
+
+Trace buffer 
+
+> Low confidence
+> Action / result / next state
+
+System -2 Publish 
+
+> LLM developer
+> Diagnose gaps
+> Revise / create
+
+Shared harness library        
+
+> PAST PRESENT FUTURE State memory Procedure World model
+> Recording
+> program
+> Textual
+> experience
+> Predictive
+> program
+> unseen
+> visible carried
+> IF key required
+> THEN collect key
+> Action A
+> Action B
+> Next state /
+> reward
+
+Figure 1. The overview of JevRSI framework. 
+
+evidence buffer Bt to collect interactions associated with low-confidence decisions. After receiving environmental feedback, the runtime updates the buffer according to: 
+
+Bt+1 =
+
+(
+
+Bt ∪ { et}, ct < η, 
+
+Bt, ct ≥ η, (7) where ct denotes the confidence score produced by the deci-sion model, et contains the decision context, selected action, observed outcome, and a bounded recent execution trace. System-2 examines buffered traces with recurring difficul-ties ( e.g. repeated failures or stalled task progress). A LLM-based judge reviews the evidence and diagnoses the uncer-tain decisions. When the potential weakness of current har-ness modules is identified, System-2 selectively develops or improves a harness module. The newly developed module is published to the shared library Mt+1 . This design keeps har-ness development off the real-time decision-making while recursively improving System-1’s performance. 
+
+3.2. Decision Model Recursive Self-Improvement 
+
+3.2.1. D ECISION MODEL HARNESS 
+
+The harness provides three complementary forms of deci-sion support. Procedures supply guidance for the current action. State memory identifies situations that the frame-work records in exploration graphs. World model predicts future outcomes under alternative actions. Together, they construct past, present, and future context for System-1. At step t, the shared library Mt contains a finite set of harness modules. Each module is represented by a triple 
+
+m = ( κm, μ m, b m), m ∈ M t, (8) where κm ∈ {PROC , STATE , WM } identifies its type (i.e. procedure, state memory, or world model), μm con-tains metadata, and bm is its body. The metadata records a name, applicable conditions, keywords, and goals. These descriptions form the applicability tag used for retrieval. The metadata also maintains the usage and success counts 
+
+nt(m) and n∗ 
+
+> t
+
+(m) used to estimate execution utility in Equa-tion (19). The body contains the module’s content, such as the textual guidance and excecutable code, to construct the decision context for System-1. The retrieval mechanism selects applicable modules Mt ⊆Mt. Their outputs are assembled into the decision context: 
+
+xt = FMt
+
+ qt, c past  
+
+> t
+
+, c now  
+
+> t
+
+, c future 
+
+> t
+
+ , (9) where the three contextual terms summarize exploration history, current-action guidance, and counterfactual future predictions, respectively. 
+
+Procedure A procedure encodes textual experience dis-tilled by System-2 from earlier interactions. It provides an action recommendation as guidance for the current decision. For a module m with κm = PROC , its body is: 
+
+bm = ⟨sm → ˆam⟩, (10) where sm describes the relevant environmental states and task prerequisites, and ˆam is an action recommendation. 3Think Once, Act Fast 
+
+State memory For state memory, the body bm contains a state-memory update program σm written by System-2. The program specifies a task-dependent state representation and how observed transitions update memory. The framework stores state-action transitions as a directed graph Gt:
+
+Gt = ( Nt, E t), Et ⊆ Nt × A × Nt, (11) Each node is a state representation and edge is a state-action transition. After executing at, the runtime compacts the resulting observation into a new state representation vt+1 .It then updates the state-action transition graph: 
+
+Nt+1 = Nt ∪ { vt+1 },Et+1 = Et ∪ { (vt, a t, v t+1 )},Gt+1 = ( Nt+1 , E t+1 ).
+
+(12) The framework tracks the visit count and most recent visit step for each node, as well as the traversal count for each edge. During System-1 decision making, the runtime ex-tracts a compact summary from the graph. Summaries from retrieved state-memory modules form cpast  
+
+> t
+
+, providing System-1 with relevant exploration history and observed state transitions. This context helps System-1 recognize previously visited states and avoid redundant exploration. 
+
+World model For world model, the body bm contains a one-step action-state prediction program ωm written by System-2. The program predicts the possible next states after taking different actions: 
+
+bYt+1 = ωm(st, G t, At), (13) 
+
+bYt+1 = ( sat+1 , R (st|a), DONE (st|a) 
+
+> t+1
+
+)a∈A t , (14) where sat+1 is the predicted next state after taking action 
+
+a, R(st|a) is the predicted reward after taking action a,and DONE (st|a) 
+
+> t+1
+
+is a boolean indicating whether the task is done after taking action a. This context enables System-1 to compare anticipated action effects before acting. 3.2.2. U TILITY -D RIVEN HARNESS RETRIEVAL 
+
+Our retrieval mechanism combines contextual relevance with utility constraints derived from execution feedback. It retrieves three types of harness modules with distinct strate-gies. State-memory programs are selected at the beginning of each episode to maintain exploration history. Procedures are retrieved at each decision step to guide current actions. World models are selected based on their predictive accuracy of action consequences. Together, these modules provide System-1 with past, present, and future decision contexts. For procedures and state memory modules, retrieval con-siders both contextual relevance and execution history. The query qt includes the task goal, current observation and in-teraction context. Each module is indexed by its description and applicability metadata. Let cMt ⊆ M t denote the mod-ules whose declared scope matches the current context. We compute relevance scores and select candidates as: 
+
+st(m) = Rel( qt, tag( m)) , (15) 
+
+Ct = m ∈ cMt : st(m) > 0, f t(m) < L, (16) where Rel measures textual relevance, ft(m) counts con-secutive failed episodes associated with the module m, and 
+
+L is the failure limit. Modules exceeding this limit remain excluded until revised by System-2. We retrieve K most relevant procedures at each step: 
+
+M proc  
+
+> t
+
+= TopK m∈C proc  
+
+> t
+
+st(m), (17) where Cproc  
+
+> t
+
+denotes the eligible procedure subset. For state memory, the runtime selects the most relevant program at the beginning of each episode. World models follow a sepa-rate selection criterion based on prediction accuracy. The selected modules collectively form Mt, providing System-1 with compact decision support. 3.2.3. R ECURSIVE HARNESS IMPROVEMENT 
+
+Recursive harness improvement is driven by feedback from environmental interactions. After System-1 executes at,the environment transitions to st+1 . These reveal action outcomes and observed state changes. The runtime records: 
+
+eenv  
+
+> t
+
+= ( Mt, U t, a t, R (st|at), s t+1 ), (18) where Ut = {ut(m)}m∈Mt is the utility of the harness modules used during execution. The runtime attributes each episode’s outcome to the modules used during execution. Their utility score is defined as: 
+
+ut(m) = 
+
+(
+
+n∗ 
+
+> t
+
+(m)/n t(m), nt(m) > 0,
+
+0, nt(m) = 0 , (19) where nt(m) and n∗ 
+
+> t
+
+(m) denote the numbers of executed episodes and successful episodes, respectively. This utility informs subsequent System-2 development and revisions. The runtime combines interaction feedback with decision context to construct evidence records et. Low-confidence decisions are added to the development buffer Bt, trig-gering reviews of procedures and state-memory modules. Separately, world-model development is triggered after an episode when an executed future state contradicts a model prediction. Based on the collected feedback, System-2 diag-noses incorrect guidance, inaccurate predictions, and miss-ing module coverage. It then proposes targeted updates: 
+
+(M new  
+
+> t
+
+, M rev  
+
+> t
+
+) = pψ (Mt, Bt), (20) where M new  
+
+> t
+
+and M rev  
+
+> t
+
+is newly proposed and revised mod-ules, respectively. Revisions address observed deficiencies, 4Think Once, Act Fast 
+
+Table 1. Statistics of the datasets. 
+
+ALFWorld BabyAI TextCraft Training size 200 200 200 ID size 140 150 150 OOD size 134 150 150 while new modules extend coverage to previously unsup-ported environmental conditions or task requirements. The resulting modules are incorporated into the shared library 
+
+Mt+1 and become available for retrieval in subsequent de-cisions. This process establishes a recursive improvement loop that continuously guides harness development. 
+
+## 4. Experiments 
+
+4.1. Experiment Settings Benchmarks and splits. We evaluate JevRSI on ALF-World (Shridhar et al., 2020), BabyAI (Chevalier-Boisvert et al., 2018), and TextCraft (Prasad et al., 2023). Each benchmark is divided into three disjoint splits: training, in-distribution evaluation (ID), and out-of-distribution eval-uation (OOD). The training split supplies interaction tra-jectories for initial harness development. ID tasks assess performance on unseen instances from the training distri-bution. OOD tasks assess generalization under distribution shifts. The statistics of the datasets are shown in Table 1. 
+
+Comparison methods. We compare JevRSI against three groups: vanilla decision models, system-1/2 cooperative agents, and LLM agents. For vanilla decision models, we directly use the decision models with environment interac-tion histories for evaluation. For system-1/2 cooperative agents, we use JevHarness (Chen, 2026) and JevAgentHar-ness (Zhu et al., 2026) as the baselines. JevHarness employs an LLM agent to develop the harness before deployment, which remains fixed throughout evaluation. JevAgentHar-ness cooperates a decision model with an LLM agent in a cost-effective way, invoking the LLM to take over decision-making when the decision model’s confidence falls below 0.8. For LLM agents, we adopt the same framework as JevRSI but replace the System-1 with the evaluated LLM. 
+
+Backbone models. The evaluated LLMs are GPT-6.1 Sol (OpenAI, 2026), DeepSeek-V4.1-Flash (DeepSeek-AI, 2026), and Qwen3.8-27B (Qwen Team, 2026). The decision models are Jev-1.14 (TypeSafe AI, 2026) and StartLux (9B and 27B) (Zhuang et al., 2026). We uniformly set JevHar-ness and JevAgentHarness to use DeepSeek-V4.1-Flash and StartLux-27B as the LLM and decision model, respectively. Task observation, action access, and interaction limits are held consistent within each dataset. 
+
+4.2. Overall Comparison 
+
+Table 2 presents the overall results across three datasets. Vanilla decision models often achieve success rates below 
+
+Table 2. Overall comparison results. We use Success Rate@1 (SR@1) to measure the performance of agents. Parentheses indi-cate relative improvement over the vanilla decision model.                                                            
+
+> Baselines
+> ALFWorld BabyAI TextCraft ID OOD ID OOD ID OOD LLM Agents GPT-6.1 Sol 93.57% 96.26% 99.33% 100.0% 100.0% 82.00%
+> DeepSeek-V4.1-Flash 80.71% 82.83% 72.66% 92.00% 100.0% 62.00% Qwen3.8-27B 82.85% 76.11% 78.66% 64.00% 100.0% 55.33% Decision Models Jev 46.42% 36.56% 28.66% 34.00% 94.66% 22.00% StartLux-9B 46.42% 44.77% 22.00% 25.33% 86.00% 4.66% StartLux-27B 45.71% 45.52% 36.00% 40.00% 100.0% 62.66% System-1/2 Cooperative Agents JevHarness 60.71% 59.70% 20.00% 21.33% 52.66% 1.33% JevAgentHarness 68.57% 81.34% 58.00% 50.00% 86.00% 4.00% JevRSI (Decision-model / LLM) Jev / GPT 52.14%
+> (+12.32%)
+> 39.55%
+> (+8.18%)
+> 26.00%
+> (−9.28%)
+> 37.33%
+> (+9.79%)
+> 96.66%
+> (+2.11%)
+> 20.66%
+> (−6.09%)
+> Jev / DeepSeek 62.14%
+> (+33.86%)
+> 61.19%
+> (+67.37%)
+> 39.33%
+> (+37.23%)
+> 40.00%
+> (+17.65%)
+> 97.33%
+> (+2.82%)
+> 23.33%
+> (+6.05%)
+> Jev / Qwen 63.57%
+> (+36.95%)
+> 52.23%
+> (+42.86%)
+> 31.33%
+> (+9.32%)
+> 38.00%
+> (+11.76%)
+> 94.66%
+> (0.00%)
+> 20.00%
+> (−9.09%)
+> StartLux-9B / GPT 55.71%
+> (+20.01%)
+> 52.98%
+> (+18.34%)
+> 23.33%
+> (+6.05%)
+> 24.00%
+> (−5.25%)
+> 86.66%
+> (+0.77%)
+> 6.00%
+> (+28.76%)
+> StartLux-9B / DeepSeek 56.42%
+> (+21.54%)
+> 51.49%
+> (+15.01%)
+> 20.00%
+> (−9.09%)
+> 23.33%
+> (−7.90%)
+> 88.66%
+> (+3.09%)
+> 4.00%
+> (−14.16%)
+> StartLux-9B / Qwen 73.57%
+> (+58.49%)
+> 76.11%
+> (+70.00%)
+> 27.33%
+> (+24.23%)
+> 27.33%
+> (+7.90%)
+> 94.66%
+> (+10.07%)
+> 6.00%
+> (+28.76%)
+> StartLux-27B / GPT 55.00%
+> (+20.32%)
+> 58.20%
+> (+27.86%)
+> 50.66%
+> (+40.72%)
+> 55.33%
+> (+38.33%)
+> 100.0%
+> (0.00%)
+> 70.00%
+> (+11.71%)
+> StartLux-27B / DeepSeek 86.42%
+> (+89.06%)
+> 85.82%
+> (+88.53%)
+> 65.33%
+> (+81.47%)
+> 68.66%
+> (+71.65%)
+> 100.0%
+> (0.00%)
+> 64.00%
+> (+2.14%)
+> StartLux-27B / Qwen 84.28%
+> (+84.38%)
+> 82.83%
+> (+81.96%)
+> 64.00%
+> (+77.78%)
+> 64.00%
+> (+60.00%)
+> 100.0%
+> (0.00%)
+> 70.66%
+> (+12.77%)
+
+50%, and larger models generally perform better. LLM agents achieve higher success rates, with GPT-6.1 Sol ex-ceeding 90% in most settings. These results highlight the benefits of LLM reasoning for long-horizon interactions. However, existing System-1/System-2 cooperative frame-works show inconsistent improvements. JevHarness im-proves ALFWorld but underperforms vanilla models on BabyAI and TextCraft, suggesting limitations of static har-ness without recursive improvement in dynamic environ-ments and unseen tasks. JevAgentHarness achieves 81.34% and 50.00% OOD success on ALFWorld and BabyAI, re-spectively, but only 4.00% on TextCraft. This suggests that confidence-based LLM intervention may fail to prevent harmful decisions made by System-1 in challenging tasks. In contrast, JevRSI consistently improves decision-model performance, matching or surpassing LLM agents in several settings. With Qwen as System-2, StartLux-9B improves from 44.77% to 76.11% on ALFWorld OOD, matching the Qwen LLM agent. On TextCraft OOD, StartLux-27B achieves 70.66%, outperforming both its vanilla counter-part (62.66%) and the Qwen agent (55.33%). Notably, strong LLM-agent performance does not necessarily trans-late into effective harness development. Although GPT-6.1 Sol achieves the highest standalone performance, it provides weaker harness support in some settings. On BabyAI with 5Think Once, Act Fast 0 1 2 3020 40 60 80 100                
+
+> Lower cost Higher success
+> (a) ALFWorld · ID
+> 05
+> Lower cost Higher success
+> (b) BabyAI · ID
+> 0246
+> Lower cost Higher success
+> (c) TextCraft · ID
+> 0123020 40 60 80 100
+> Lower cost Higher success
+> (d) ALFWorld · OOD
+> 05
+> Lower cost Higher success
+> (e) BabyAI · OOD
+> 020 40
+> Lower cost Higher success
+> (f) TextCraft · OOD
+> Success rate (%) Evaluation cost (USD)
+> JevRSI (DeepSeek) JevRSI (Qwen) GPT-6.1-sol Qwen3.8-27B JevAgentHarness JevHarness
+
+Figure 2. Cost-effectiveness comparison results. All decision-model calls are uniformly priced using the TypeSafe Jev API. 
+
+StartLux-27B, GPT initiates only 10 development steps and achieves lower success rates. Compared with Qwen and DeepSeek, they initiate 67 and 49 steps, respectively. These findings highlight that effective System-2 development re-quires both strong reasoning and accurate identification of opportunities for harness improvement. 
+
+4.3. Cost-Effectiveness Comparison 
+
+We evaluate cost-effectiveness along three dimensions: token-based expenditure, decision-model inference time, and System-2 development frequency. The Figures 2 to 4 show that JevRSI achieves strong task performance with lower inference costs and requires fewer development inter-ventions as the harness modules are gradually improved. Figure 2 shows the success rate and token-based expendi-ture of JevRSI and LLM agents during two evaluation splits. It demonstrates a favorable trade-off between task success and token-based expenditure. For example, JevRSI with DeepSeek achieves the same 100% success rate as the GPT agent at approximately $0.36 versus $5.38, reducing evalua-tion cost by about 93% on TextCraft ID. This result shows that reusable harness modules preserve task performance while reducing expenditure on LLM reasoning. Figure 3 illustrates the inference time of vanilla decision models, JevRSI and LLM agents during two evaluation splits. It shows that JevRSI preserves the low inference regime as vanilla decision models. Its mean System-1 infer-ence time ranges from 0.08 to 0.58 seconds across the three benchmarks. LLM agents require 2.14–15.58 seconds on av-erage. Thus, harness-supported action selection retains fast model responses while improving decision quality. Asyn-chronous development allows System-1 to implement the harness modules without waiting for System-2 development. These results demonstrate that JevRSI achieves real-time decision-making while maintaining high task performance. Figure 4 shows the number of System-2 harness develop-10 100 1000 10000            
+
+> Inference time (ms, log 10  scale)
+> Decision models JevRSI LLM agent
+> (a) ALFWorld
+> Decision models JevRSI LLM agent
+> (b) BabyAI
+> Decision models JevRSI LLM agent
+> (c) TextCraft
+> Jev StartLux-27B StartLux-9B GPT-6.1-sol Qwen3.8-27B DeepSeek-V4.1-Flash
+
+Figure 3. Inference time comparison results. 1 50 100 150 200          
+
+> 0369
+> (a) ALFWorld
+> 150 100 150 200
+> 010 20 30
+> (b) BabyAI
+> 150 100 150 200
+> 024
+> (c) TextCraft
+> S2 triggers per 20 episodes
+> Episode
+> 20-episode count Smoothed trend
+
+Figure 4. Harness development step distribution in training split. 
+
+ment steps in the training split. It shows that System-2 development becomes less frequent as the harness modules are gradually improved. Between the first and second halves of training, System-2 triggers fall from 22 to 3 on ALF-World and from 126 to 75 on BabyAI. TextCraft requires six triggers in the first half and none in the second. Although activity fluctuates locally, later episodes require fewer de-velopment interventions overall. This trend suggests that reusable modules reduce recurring development needs and create opportunities to amortize System-2 costs over contin-ued interaction after recursive harness improvement. 
+
+4.4. Ablation Studies 
+
+Figure 5 evaluates the contributions of each harness module and utility-driven retrieval using StartLux-27B and Qwen. Removing any module reduces success across all six set-tings, but their impact varies by task. State memory con-tributes most on ALFWorld, where its removal reduces ID and OOD success by 15.7 and 17.9 percentage points, re-spectively. This highlights the importance of preserving exploration history and task progress during long-horizon interactions. Procedures provide reusable action guidance, particularly on BabyAI, where their removal reduces ID suc-cess by 17.3 points. Their impact is smaller on TextCraft, where ID performance is near saturation, but remains ev-ident on OOD tasks. World models contribute most on BabyAI, where their removal reduces ID success from 64.0% to 37.3%. This suggests that anticipating action consequences is particularly valuable for sequential naviga-tion and long-term planning. Finally, utility-driven retrieval improves BabyAI and TextCraft performance by filtering unreliable modules, but slightly reduces ALFWorld OOD success. Overall, these results demonstrate complemen-6Think Once, Act Fast 020 40 60 80 100 84.3                    
+
+> 73.6 68.6 75.7 81.4
+> (a) ALFWorld · ID
+> 64
+> 46.7 58.7 37.3 58
+> (b) BabyAI · ID
+> 100 99.3 99.3 98.7 100
+> (c) TextCraft · ID
+> 020 40 60 80 100 82.8 82.1 64.9 75.4 84.3
+> (d) ALFWorld · OOD
+> 64
+> 54.7 62 36 58.7
+> (e) BabyAI · OOD
+> 70.7 65.3 68.7 69.3 64
+> (f) TextCraft · OOD
+> Success rate (%)
+> JevRSI (StartLux-27B / Qwen) w/o procedure w/o state memory w/o world model Relevance only
+
+Figure 5. Ablation study results over four JevRSI variants. 
+
+tary benefits from the three modules, while highlighting the environment-dependent effectiveness in different tasks. 
+
+4.5. Case Studies 
+
+Figure 6 illustrates how the three harness modules support System-1 during task execution. 
+
+Procedure: Supplying Current-Action Prerequisites. 
+
+In the first ALFWorld training episode, System-1 attempts to examine an alarm clock without first satisfying the re-quired lighting condition. To address this failure, System-2 develops the look-object-under-light procedure, which explicitly encodes the lighting prerequisite. In ID episode 5, System-1 encounters a similar task requiring it to examine a CD under a desk lamp. The retrieved proce-dure provides the necessary guidance, prompting System-1 to select use desklamp 1. After confirming that the lamp is on, System-1 retrieves the CD and returns to the illuminated desk, completing the task in 15 steps. This case demonstrates how previously developed procedure mod-ules transfer experience across different objects and provide actionable guidance for subsequent decisions. 
+
+State Memory: Preserving Completed Subgoals. In BabyAI, repeated search cycles motivate System-2 to de-velop a state memory that tracks task progress. In OOD episode 14, System-1 needs to collect a red key before ap-proaching a yellow box. The resulting state graph tracks the key’s status as unseen, visible, or carried. After System-1 picks up the key at step 7, the goalCarried flag becomes true and remains available throughout subsequent naviga-tion. The graph summary preserves this completed subgoal in System-1’s context, allowing it to proceed toward the box without repeatedly inferring its progress from local ob-servations. System-1 completes the task at step 27. This case demonstrates how persistent state memory preserves completed subgoals and supports robust decision-making across successive local observation changes. 
+
+World Model: Anticipating Action Effects. In TextCraft, the world model textcraft-synth-crafting , de-veloped in training episode 0, is reused in OOD episode 0. At step 7, the inventory contains three units each of A
+
+and B, but no C. During historical interaction, the early developed world model has learned that crafting one unit of C consumes two units of A and one unit of B, leaving 
+
+A = 1 , B = 2 , and C = 1 . These predicted outcomes are incorporated into System-1’s context, providing it with resource requirements and expected action outcomes be-fore execution. System-1 selects the crafting action, and the resulting inventory confirms the prediction. The crafted product then supports a subsequent step toward the target. This case demonstrates how counterfactual predictions pro-vide System-1 with resource requirements and expected action outcomes before execution. 
+
+## 5. Related Work 
+
+Decision Models: Decision models enable efficient ac-tion selection through learned policies and structured pre-diction interfaces. Decision Transformer formulates rein-forcement learning as return-conditioned sequence mod-eling (Chen et al., 2021), while Gato employs a shared sequence model across tasks and modalities (Reed et al., 2022). OpenVLA extends this paradigm to robotic control by predicting actions from visual observations and language instructions (Kim et al., 2024). More recently, Jev intro-duces a probabilistic decision framework with confidence estimates (Almeida, 2026). System1-Arena evaluates when fast decision models can replace generative reasoning across static and interactive tasks (Chen et al., 2026). Despite their efficiency, these models struggle with complex or unfamiliar tasks that require additional adequate reasoning. 
+
+LLM Agents: LLM agents leverage reasoning and en-vironmental feedback to solve complex tasks. ReAct in-terleaves reasoning with actions (Yao et al., 2022), while Reflexion and Voyager reuse experience through reflections and executable skills (Shinn et al., 2023; Wang et al., 2023). TrafficClaw extends memory-driven self-improvement to urban traffic control (Lai et al., 2027). USTBench eval-uates LLMs’ spatiotemporal reasoning in urban physical environments (Lai et al., 2026). AutoHarness synthesizes executable harnesses through environment-guided refine-ment (Lou et al., 2026). Adaptive Auto-Harness separates persistent development workspaces from deployable har-nesses (Liu et al., 2026). Self-evolving harness methods revise agent programs using execution feedback, supporting adaptation in long-horizon interactions (Xu, 2026). 
+
+System-1/2 Cooperative Agents: System-1/System-2 agents combine fast execution with deliberate reasoning. SwiftSage coordinates a behavior-cloned action model and an LLM planner through a heuristic controller (Lin et al., 2023). GR00T N1 integrates vision-language reasoning with diffusion-based action generation (NVIDIA et al., 7Think Once, Act Fast (a) Procedure: turn a task condition into action guidance  
+
+> ALFWorld | Developed: train ep. 1 (alarmclock) → Reused: ID ep. 5 (CD)
+> PROCEDURE SHOWN TO S1 S1 DECISION AND FEEDBACK
+> Goal: CD under desklamp
+
+IF: task requires a named light AND: that light source is found 
+
+THEN: turn the light on 
+
+> Examining an object before the light is on does not satisfy the goal. t=1 desk lamp visible in observation
+
+S1 selects use desklamp 1 
+
+Feedback: desk lamp turns on 
+
+> t=14 take CD; t=15 return to desk Observed: reward 1, task complete
+
+(b) State memory: use observed transitions to track progress   
+
+> BabyAI | Developed: train ep. 196 → Reused: OOD ep. 14
+> OBSERVED STATE-GRAPH EXCERPT S1 DECISION AND FEEDBACK
+> Goal: red key → yellow box
+> Key unseen carried = false Key visible carried = false Key acquired carried = true
+> turn left pick up
+> CURRENT (t=8)
+> forward / turn
+
+At t=8, S1 receives current state: red key already carried. 
+
+t=8 selects turn right 
+
+> Navigates to the yellow box. Key still carried; success at t=27.
+
+(c) World model: show S1 what a candidate action will do      
+
+> TextCraft | Developed: train ep. 0 → Reused: OOD ep. 0 (di ff erent split)
+> PREDICTED EFFECT BEFORE ACTING S1 DECISION AND FEEDBACK
+> Recipe: 2 A+B→C
+
+Candidate action: craft 1 C   
+
+> Item Now Predicted
+
+Material A: a1_i2 3 1 (−2) Material B: a0_i1 3 2 (−1) Product C: a3_i3 0 1 (+1) 
+
+S1 sees the predicted e ff ect beside this candidate action. 
+
+t=7 selects craft C (2A + B) 
+
+Observed: −2A, −1B, +1C Matches the predicted changes 
+
+Figure 6. Three cases of harness module support in task success. 
+
+2025). Recent Jev-based approaches explore harness de-velopment and selective delegation. JevHarness employs an LLM to develop executable harnesses, which remain frozen during evaluation (Chen, 2026). JevAgentHarness delegates low-confidence decisions to an LLM and trains decision models on agent-visited states (Zhu et al., 2026). 
+
+## 6. Conclusion 
+
+We present JevRSI, a new System-1/System-2 collabora-tion framework that enables low-latency decision-making with asynchronous, LLM-driven harness recursive self-improvement. A Jev-style decision model executes System-1 fast actions, while a LLM-based System-2 develops a modular harness that integrates state memory, procedures, and world models to provide decision contexts spanning the past, present, and future. Environmental feedback recur-sively guides targeted harness module improvements. Ex-periments across three agent task datasets demonstrate favor-able performance–cost trade-offs and low-latency System-1 execution. Declining development activity further suggests that continually improved harness modules reduce repeated System-2 harness development. Our findings suggest that stronger LLM reasoning does not necessarily translate into more effective harness develop-ment. Future work will further investigate improved harness development strategies and System-1/System-2 collabora-tion mechanisms to simulate LLM reasoning capabilities for System-1 improvement. Moreover, the robustness of JevRSI remains untested in real-world settings ( e.g. embodied and autonomous driving tasks). Extending JevRSI to these envi-ronments requires richer harness representations to handle noisy observations, continuous interactions, and uncertain dynamics, while ensuring reliable decision-making. 8Think Once, Act Fast 
+
+## References 
+
+Almeida, D. Introducing System One Models & Jev. Type-Safe AI Blog, September 2026. Chen, L., Lu, K., Rajeswaran, A., Lee, K., Grover, A., Laskin, M., Abbeel, P., Srinivas, A., and Mordatch, I. De-cision Transformer: Reinforcement learning via sequence modeling. arXiv preprint arXiv:2106.01345 , 2021. Chen, T. JevHarness. GitHub repository, 2026. Chen, T., Liu, X., An, R., Wang, Z., and Zhou, M. System1-Arena: Which decisions can be left to System 1? arXiv preprint arXiv:2610.21244 , 2026. Chevalier-Boisvert, M., Bahdanau, D., Lahlou, S., Willems, L., Saharia, C., Nguyen, T. H., and Bengio, Y. BabyAI: A platform to study the sample efficiency of grounded lan-guage learning. arXiv preprint arXiv:1810.08272 , 2018. Chevalier-Boisvert, M., Dai, B., Towers, M., de Lazcano, R., Willems, L., Lahlou, S., Pal, S., Castro, P. S., and Terry, J. Minigrid & Miniworld: Modular & customizable reinforcement learning environments for goal-oriented tasks. arXiv preprint arXiv:2306.13831 , 2023. DeepSeek-AI. DeepSeek-V4.1-Flash: Pushing the limits of KV cache compression. Model card, 2026. Gandhi, A. TextCraft-Synth. Hugging Face dataset, 2026. Gandhi, A., Chakraborty, S., Wang, X., Kumar, A., and Neubig, G. Recursive agent optimization. arXiv preprint arXiv:2605.06639 , 2026. Kim, M. J., Pertsch, K., Karamcheti, S., Xiao, T., Balakr-ishna, A., Nair, S., Rafailov, R., Foster, E., Lam, G., San-keti, P., Vuong, Q., Kollar, T., Burchfiel, B., Tedrake, R., Sadigh, D., Levine, S., Liang, P., and Finn, C. OpenVLA: An open-source vision-language-action model. arXiv preprint arXiv:2406.09246 , 2024. Lai, S., Xu, Z., Zhang, W., Liu, H., and Xiong, H. LLM-Light: Large language models as traffic signal control agents. In Proceedings of the 31st ACM SIGKDD Con-ference on Knowledge Discovery and Data Mining , 2025. doi: 10.1145/3690624.3709379. Lai, S., Ning, Y., Yuan, Z., Chen, Z., and Liu, H. USTBench: Benchmarking and dissecting spatiotemporal reasoning capabilities of LLMs as urban agents. In International Conference on Learning Representations , 2026. Lai, S., Zhang, P., Zhou, Y., Han, J., Ning, Y., and Liu, H. TrafficClaw: Generalizable urban traffic control via unified physical environment modeling. In Proceedings of the 33rd ACM SIGKDD Conference on Knowledge Discovery and Data Mining , 2027. Lin, B. Y., Fu, Y., Yang, K., Brahman, F., Huang, S., Bhagavatula, C., Ammanabrolu, P., Choi, Y., and Ren, X. SwiftSage: A generative agent with fast and slow thinking for complex interactive tasks. arXiv preprint arXiv:2305.17390 , 2023. Liu, Z., Shi, Z., Sang, Y., He, B., Lin, M., Wei, T., Wang, D., Dumoulin, B., Jin, W., and Lu, H. Adaptive Auto-Harness: Sustained self-improvement for agentic system deployment on open-ended task streams. arXiv preprint arXiv:2606.01770 , 2026. Lou, X., Lázaro-Gredilla, M., Dedieu, A., Wendelken, C., Lehrach, W., and Murphy, K. P. AutoHarness: improving LLM agents by automatically synthesizing a code harness. 
+
+arXiv preprint arXiv:2603.03329 , 2026. NVIDIA, Bjorck, J., Castañeda, F., Cherniadev, N., Da, X., Ding, R., Fan, L. J., Fang, Y., Fox, D., Hu, F., Huang, S., Jang, J., Jiang, Z., Kautz, J., Kundalia, K., Lao, L., Li, Z., Lin, Z., Lin, K., Liu, G., Llontop, E., Magne, L., Mandlekar, A., Narayan, A., Nasiriany, S., Reed, S., Tan, Y. L., Wang, G., Wang, Z., Wang, J., Wang, Q., Xiang, J., Xie, Y., Xu, Y., Xu, Z., Ye, S., Yu, Z., Zhang, A., Zhang, H., Zhao, Y., Zheng, R., and Zhu, Y. GR00T N1: An open foundation model for generalist humanoid robots. 
+
+arXiv preprint arXiv:2503.14734 , 2025. OpenAI. GPT-6.1 Sol. Model documentation, 2026. Prasad, A., Koller, A., Hartmann, M., Clark, P., Sabharwal, A., Bansal, M., and Khot, T. ADaPT: As-needed de-composition and planning with language models. arXiv preprint arXiv:2311.05772 , 2023. Qwen Team. Qwen3.8-27B. Model card, 2026. Reed, S., ˙ Zołna, K., Parisotto, E., Gómez Colmenarejo, S., Novikov, A., Barth-Maron, G., Giménez, M., Sulsky, Y., Kay, J., Springenberg, J. T., Eccles, T., Bruce, J., Razavi, A., Edwards, A., Heess, N., Chen, Y., Hadsell, R., Vinyals, O., Bordbar, M., and de Freitas, N. A generalist agent. 
+
+arXiv preprint arXiv:2205.06175 , 2022. Shinn, N., Cassano, F., Berman, E., Gopinath, A., Narasimhan, K., and Yao, S. Reflexion: Language agents with verbal reinforcement learning. arXiv preprint arXiv:2303.11366 , 2023. Shridhar, M., Yuan, X., Côté, M.-A., Bisk, Y., Trischler, A., and Hausknecht, M. ALFWorld: Aligning text and embodied environments for interactive learning. arXiv preprint arXiv:2010.03768 , 2020. TypeSafe AI. Jev: For the builders AND dreamers. Type-Safe AI Blog, October 2026. 9Think Once, Act Fast 
+
+Wang, G., Xie, Y., Jiang, Y., Mandlekar, A., Xiao, C., Zhu, Y., Fan, L., and Anandkumar, A. Voyager: An open-ended embodied agent with large language models. arXiv preprint arXiv:2305.16291 , 2023. Xu, Q. Self-evolving harness on multiple tasks with the agent as its own optimizer. arXiv preprint arXiv:2609.38372 , 2026. Yao, S., Zhao, J., Yu, D., Du, N., Shafran, I., Narasimhan, K., and Cao, Y. ReAct: Synergizing reasoning and acting in language models. arXiv preprint arXiv:2210.03629 ,2022. Zhu, K., Feng, T., Han, X., Wang, H., Yang, L., Tang, X., You, J., and Ji, H. JevAgentHarness: Benchmarking, deploying and training decision models that share control with LLMs. arXiv preprint arXiv:2610.21412 , 2026. Zhuang, X., Su, Z., Pan, J., Wong, N., Chen, G., and Kuo, C.-W. StartLux-Decision: AutoThink decision models with reinforcement learning for calibrated deliberative decisions. arXiv preprint arXiv:2610.17309 , 2026. 10 Think Once, Act Fast 
+
+## A. Dataset Details 
+
+We evaluate three text-based interaction benchmarks. Train-ing episodes support harness development. In-distribution (ID) evaluation measures performance on new instances from familiar task distributions. Out-of-distribution (OOD) evaluation tests transfer to unfamiliar environments or task compositions. All splits are disjoint and fixed across runs. 
+
+A.1. ALFWorld 
+
+ALFWorld provides text-based household tasks aligned with embodied environments (Shridhar et al., 2020). Agents fol-low natural-language goals to navigate rooms, locate objects, and perform ordered interactions. Its six task types involve placing, examining, cleaning, heating, cooling, or collect-ing objects. Following the official partition boundaries, we select 200 solvable training episodes with approximately balanced coverage across task types. ID evaluation con-tains 140 episodes in familiar scenes with different object configurations. OOD evaluation contains 134 episodes in unseen rooms and layouts. This split tests whether agents can reuse learned interaction strategies across changing en-vironments. Episodes are capped at 30 steps, and success requires completing the task goal. 
+
+A.2. MiniGrid 
+
+We use BabyAI instruction-following tasks in MiniGrid, accessed through a textual interface (Chevalier-Boisvert et al., 2018; 2023). Agents navigate partially observed grid-worlds, identify colored objects, and execute instructions involving object manipulation and ordered subgoals. We construct a custom split of 200 training, 150 ID, and 150 OOD episodes. Each split balances five task kinds, with 40 training episodes and 30 evaluation episodes per kind. ID introduces new maps while preserving the training task mixture. OOD introduces held-out color–object combina-tions and instruction sequences absent from training and ID. Duplicate map and agent configurations are excluded across splits. Episodes are capped at 150 steps. We call this benchmark BabyAI in the main results. 
+
+A.3. TextCraft 
+
+We use TextCraft with synthetic crafting recipes (Prasad et al., 2023; Gandhi et al., 2026; Gandhi, 2026). Agents inspect recipes, manage inventory, and craft intermediate products to obtain specified target items. These tasks re-quire planning over dependencies and tracking resource consumption. We construct a custom split from the pub-lished task pool. Training contains 200 tasks with recipe depths of 2–4. ID contains 150 distinct tasks from the same depth range. OOD contains 150 tasks with depths of 5–6, requiring longer prerequisite chains and unfamiliar goals. All splits share the same items and crafting rules, isolating generalization to deeper task dependencies. 
+
+## B. Compared Models and Methods 
+
+B.1. Decision Models 
+
+• Jev. Jev-1.14 is TypeSafe AI’s decision model (Type-Safe AI, 2026). It evaluates predefined choices and returns structured answers with confidence scores. In our experiments, it receives environment observations and interaction histories, then selects the candidate action with the highest confidence. • StartLux. StartLux-Decision is an open-weight model family that assigns probabilities to predefined choices (Zhuang et al., 2026). We evaluate its 9B and 27B variants as standalone decision models and System-1 backbones of JevRSI. Comparing these sizes reveals how model capacity affects task success and the benefits of harness improvement. 
+
+B.2. Large Language Models 
+
+Each LLM serves as an agent backbone and as a System-2 harness developer in JevRSI. For LLM-agent baselines, we use the same agent framework and replace the System-1 decision model with the corresponding LLM. • GPT-6.1 Sol. OpenAI’s general-purpose model sup-ports reasoning, coding, and tool use (OpenAI, 2026). We access it through an API. It generates environment actions in the LLM-agent baseline and develops har-ness modules from interaction evidence when serving as System-2. • DeepSeek-V4.1-Flash. DeepSeek’s open-weight mixture-of-experts model supports long-context rea-soning and tool use (DeepSeek-AI, 2026). We evaluate its ability to solve interactive tasks directly and to trans-late execution feedback into reusable harness modules for decision models. • Qwen3.8-27B. Qwen’s open-weight, 27-billion-parameter dense model supports reasoning, coding, and agentic tasks (Qwen Team, 2026). It provides a smaller LLM backbone for evaluating both direct action selection and harness development. Our experi-ments use textual observations and feedback. 
+
+B.3. System-1/2 Cooperative Methods 
+
+Both baselines use DeepSeek-V4.1-Flash as the LLM and StartLux-27B as the decision model in our implementation. • JevHarness. An LLM develops a task-specific harness that constructs decision inputs and combines model 11 Think Once, Act Fast 
+
+outputs into actions (Chen, 2026). Development can incorporate rewards and execution trajectories. In our evaluation, the selected harness remains fixed, and the decision model handles action selection without further LLM authoring. • JevAgentHarness. This method shares control between a decision model and an LLM through confidence-based delegation (Zhu et al., 2026). The decision model handles confident choices, while the LLM takes over uncertain decisions. Our implementa-tion invokes the LLM whenever decision confidence falls below 0.8.
+
+## C. Experimental Settings 
+
+C.1. Asynchronous Harness Development 
+
+We set the confidence threshold to η = 0 .5 in Equation (7). Each review collects three subsequent interaction steps, with remaining evidence released upon episode completion. Four asynchronous workers process a queue of up to 64 reviews, discarding the oldest when full. Each review considers up to eight relevant modules per type, alongside executed and blocked modules. System-1 continues execution during development. All LLM requests use temperature 0, with output limits of 8,192 tokens for diagnosis and 16,384 for module development. A reasoning budget of 1,024 tokens is enabled when supported. Failed admission checks per-mit one repair attempt for procedures and state-memory modules, and two for world models. 
+
+C.2. Retrieval and Decision Context 
+
+Retrieval selects applicable modules based on contextual relevance and execution history. At each decision step, we retrieve up to K = 3 procedures with positive relevance. At the beginning of each episode, we select the most relevant state memory program when available. Procedures and state memory modules are excluded from retrieval after 
+
+L = 3 consecutive failed episodes until revised by System-2. System-1 receives the actions and resulting observations from the eight most recent interaction steps. Meanwhile, the LLM agent baseline uses the same retrieval mechanism and decision context structure. 
+
+C.3. State Memory 
+
+The generated program for maintaining state memory σm
+
+is limited to 6,000 characters, with execution budgets of 50 milliseconds and 20,000 Python lines per call. Admission requires successful compilation and error-free replay of the recorded episode. The graph summary cpast  
+
+> t
+
+is capped at 1,200 characters and includes up to 12 recently visited states and 12 outgoing transitions from the current state. These constraints limit runtime overhead and decision-context length without restricting the underlying stored graph. 
+
+C.4. World Model 
+
+The generated program for predicting one-step outcomes in world models ωm is limited to 20,000 characters, 300 milliseconds, and 500,000 executed Python lines per call. Action-effect descriptions are capped at 160 characters. Each task stores up to 400 training transitions, while pre-diction memory retains 200 recent transitions. Admission evaluates approximately 150 historical transitions, with at least five per task when available, plus all current-episode transitions. Initial models require at least 50% checkable predictions and 60% accuracy. Revisions may reduce accu-racy by at most two percentage points on identical replay data. Execution errors cause rejection. System-2 receives up to eight prediction errors for revision. Selection uses ac-curacy smoothed with one prior success and failure, without episode-level blocking. 
+
+C.5. Model Deployment 
+
+We access GPT-6.1 Sol through OpenAI APIs and Jev-1.14 through TypeSafe API. DeepSeek-V4.1-Flash, Qwen3.8-27B, StartLux-9B, and StartLux-27B are deployed using vLLM. The LLM servers provide OpenAI-compatible inter-faces, while StartLux returns structured action choices and confidence scores. Both local servers support contexts of up to 128K tokens. Separate inference services allow System-1 to select actions while System-2 develops harness modules asynchronously. All model weights remain fixed throughout the experiments. 12 Think Once, Act Fast 
+
+## D. Prompt Templates 
+
+We provide the prompts used for action selection and harness development. Braced placeholders denote content inserted from the current interaction, module library, or admission feedback. Braces inside Python examples retain their usual meaning. The templates below follow the default configuration with world modeling enabled. Development and repair messages preserve the preceding conversation, including earlier proposals and feedback. 
+
+D.1. System-1 Action Selection 
+
+System-1 receives a serialized state and a typed choice question. The following layout summarizes their fields. Empty optional fields are omitted. Each neutral identifier, such as c0 , maps to a legal action. Its description includes the predicted effect when a world-model prediction is available. The decision model returns the selected choice and its confidence. 
+
+Decision context and candidate actions INPUT SCHEMA 
+
+> State fields: task: {task} goal: {goal} current_observation: {observation} step: {step} inventory: {inventory} state_memory: {graph_summary} history: {recent_action_observation_pairs} relevant_skills: {retrieved_procedure_blocks} Choice question: id: action type: choice instructions: {decision_instructions} criteria: c0: {first_action_and_predicted_effect} c1: {second_action_and_predicted_effect} ...
+
+The choice question uses the following instruction. Environment-specific notes and an optional hint are appended when present. 
+
+System-1 decision instruction CHOICE INSTRUCTION 
+
+You control an agent in a text game. Choose the next command that makes the most progress toward completing the task. Use history to remember what you have already seen and done, avoid revisiting places you already checked, and pick up / use objects as the task requires. 
+
+D.2. System-2 Diagnosis 
+
+The judge determines whether an uncertain interaction warrants a new procedure or state-memory program, a revision, or no development. 13 Think Once, Act Fast 
+
+Diagnose the need for harness development SYSTEM MESSAGE 
+
+You are System−2 of a dual−system agent. System−1 (S1) chooses actions; you never act. S1 was uncertain, and you decide whether one reusable component would help it in future episodes: − procedure: a short rule for know−how S1 lacks ("when X, do Y"), shown as advice. − state: a small Python function that names the current exploration state (room, region, event, ...). The framework turns those names into a persistent graph shown to S1. Choose at most one component. Decline with NONE when S1 recovered, an existing component already covers the situation, or no lesson generalizes beyond this episode. A component must stay valid across episodes and variations: no instance numbers, one−off layouts, or names unique to this episode. Prefer the smallest component that fixes the cause: missing know−how −> procedure; missing episode facts −> state. Reason in one sentence, then reply with exactly one decision line: REASON: <one sentence> DECISION: NONE | NEW procedure | NEW state | REVISE <name> S1 also sees, next to each legal action, the effect predicted by the environment's world model (the trajectory shows [predicted: ...] for the executed action). The world model is maintained separately from its checked predictions: do not write a component that only says what an action does. 
+
+The user message supplies the task, trajectory, state memory, and relevant module records. The trajectory marks uncertain steps with ». The status field reports whether execution is ongoing or has ended in success or failure. Module records include usage, empirical utility, and failure history. The blocked block is included only when blocked modules exist. 
+
+Interaction evidence and module records USER MESSAGE 
+
+> Environment: {env} Task: {task} Goal: {goal} Trajectory (" >>" marks the uncertain steps; step | action | S1 confidence | result): {trajectory} {status} State memory at the uncertain step: {state} Procedures shown at the uncertain step: {shown} Components retrieval ranks for this situation (name [kind] utility/uses/failure−streak; best first). If one of them already covers this situation, REVISE it or answer NONE −− do not write a variant of it: {existing} {blocked}
+
+14 Think Once, Act Fast 
+
+D.3. Procedure Development 
+
+When the judge selects a procedure, the following user message continues the diagnosis conversation. The target block contains the current module for revision and is omitted for a new module. The observation and inventory are clipped to 1,200 and 300 characters, respectively. The legal-action field lists up to 40 candidates and reports how many were omitted. 
+
+Develop or revise a procedure USER MESSAGE 
+
+Situation at step {step}: Observation: {observation} Inventory: {inventory} Legal actions: {actions} {target} Write one reusable procedure: ```markdown −−− name: short−kebab−case−name kind: procedure when: observable conditions under which this applies keywords: [k1, k2, k3] expected: observable result when followed −−− ## Procedure <condition −> decision, for every episode of this task> ``` Reply NONE if nothing reusable can be written. 
+
+D.4. State-Memory Development 
+
+State-memory development uses the same conversation and situation fields. The generated function names the current situation using observable inputs. The framework maintains the transition graph, keeping persistent memory separate from the generated program. 
+
+Develop or revise a state-memory program USER MESSAGE 
+
+Situation at step {step}: Observation: {observation} Inventory: {inventory} Legal actions: {actions} {target} Write one reusable state extractor: ```markdown −−− name: short−kebab−case−name kind: state when: observable conditions under which this applies keywords: [k1, k2, k3] −−− ## State <one line per returned field> ## Program ```python def state(goal, observation, inventory, history): # pure Python: no imports (re, json, math are available) # return one short string (e.g. the room) or a small dict return "unknown" 
+
+15 Think Once, Act Fast 
+
+Develop or revise a state-memory program USER MESSAGE / CONTINUED 
+
+> ``` ``` The function runs after every step. It must derive the state only from its arguments, tolerate unseen texts, and return a JSON−serializable value. Do not keep the graph yourself. Reply NONE if nothing reusable can be written.
+
+D.5. World-Model Development 
+
+World-model development starts a separate conversation without a judge turn. The framework requests development when the environment lacks a model or observed outcomes contradict its predictions. The system message defines the model’s role in constructing counterfactual action context. 
+
+Define the world model’s role SYSTEM MESSAGE 
+
+You are System−2 of a dual−system agent. System−1 (S1) chooses actions; you never act. You maintain the environment's world model: a Python program that predicts what each legal action would do right now. One world model serves every task of this environment; the goal tells which task an episode is. Before every decision the framework shows each prediction's effect text next to its action in S1's list of legal actions. After every step it checks the prediction for the executed action against what really happened. A wrong prediction misleads S1: it skips actions predicted to fail or end the episode, and takes actions predicted to succeed. 
+
+The user message includes the current model or a notice that none exists, observed prediction errors, available graph memory, and up to 40 recent execution steps. The prediction-error block contains up to eight examples. The graph block summarizes up to 30 observed transitions. The complete template specifies the program interface, checkable prediction fields, and a generic example supplied to System-2. 
+
+Develop or revise a one-step world model USER MESSAGE 
+
+> Environment: {env} Task: {task} Goal of the episode: {goal} {current} {misses}{state_memory} This episode's steps (step | action | reward | ends | next observation; [state: ...] is the state memory before the action, [predicted: ...] what the world model said): {trajectory} Write the complete world model: ```markdown −−− name: short−kebab−case−name kind: world_model when: the environment and situations this model covers keywords: [k1, k2, k3] −−− ## Rules − <one line per rule the program encodes> ## Program ```python
+
+16 Think Once, Act Fast 
+
+Develop or revise a one-step world model USER MESSAGE / CONTINUED 
+
+def predict(goal, observation, inventory, history, actions, outcomes): return {} ``` ``` Interface (pure Python; json, re and math are available without import; no other imports): − goal, observation, inventory: the current texts. − history: this episode's "action −> next observation" strings, oldest first. − actions: the legal actions of this step (exact strings, often more than a hundred). − outcomes: executed actions of this task, most recent first (this episode and earlier train episodes; every task's for a task never seen in training): a list of {"action", "before", "after", "same", " reward", "ends", "inventory", "episode"}. "before"/"after" are the observations before and after the action (whitespace−normalized, first 300 characters); "same" is whether the observation stayed identical; "reward" is the step reward; "ends" is whether the episode ended; "inventory" is the inventory after; "episode" is "this" or "earlier". Return {action: prediction} for the actions you can predict, where a prediction is a dict: − "effect": what the action does now, in plain words (at most 160 characters). This is the only text S1 reads. − at least one checkable field; the framework checks every field you give: "same": True/False −− the next observation is identical to the current one (nothing visible changes); "ends": True/False −− the episode ends right after this action; "reward": "+", "0" or "−" −− the sign of this step's reward; "see": [phrases] −− each phrase appears in the next observation; "carry": [phrases] −− each phrase appears in the next inventory. Every claim in "effect" must be backed by a checkable field. Omit an action rather than guess. The rules must hold for every task of the environment; when an action's effect depends on the task, decide it from the goal. Write rules that hold beyond the recorded steps: decide from the current observation and inventory what each action does, and use outcomes to learn and confirm those rules rather than only to look up a past result. Never return a dump of a state or of an outcome. A generic example to adapt (not specific to any environment): ```python def predict(goal, observation, inventory, history, actions, outcomes): now = " ".join(observation.split())[:300] last = {} # most recent outcome of each action for o in outcomes: last.setdefault(o["action"], o) out = {} for a in actions: o = last.get(a) if o is not None and o["before"] == now: # same action, same situation sign = "+" if o["reward"] > 0 else ("−" if o["reward"] < 0 else "0") text = "nothing changes" if o["same"] else "leads to: " + o["after"][:100] out[a] = {"effect": text, "same": o["same"], "ends": o["ends"], "reward": sign} return out ``` Reply NONE if no checkable rule can be written yet. 
+
+D.6. Admission Feedback and Repair 
+
+When a proposal fails an admission check, System-2 receives the following message in the same conversation. The 
+
+problem placeholder contains the actual validation error, such as an execution failure or insufficient prediction accuracy. System-2 must return the complete replacement module. Repair attempts follow the limits in Section C. 17 Think Once, Act Fast 
+
+Repair a rejected module USER MESSAGE 
+
+Your component failed the admission check: {problem} Fix it and reply with the complete component in the same markdown format. 
+
+D.7. LLM-Agent Action Selection 
+
+The LLM-agent baseline replaces the decision model with an LLM while retaining the harness context. Its system message requires one legal action and a confidence score. The user-message layout below follows the runtime field order. Optional notes, state memory, hints, and history are included only when available. If no procedure is retrieved, the learned-skills field states (none) .
+
+Select an action with the LLM-agent baseline SYSTEM MESSAGE 
+
+You control an agent in a text game, one action per turn. Choose the next command that makes the most progress toward completing the task. Use history to remember what you have already seen and done, avoid revisiting places you already checked, and pick up / use objects as the task requires. Each turn you see the task, the current environment state, the state memory maintained for this episode, the most relevant learned skills, your recent history, and the exact list of legal actions. The legal actions depend on the current environment state and change as it changes −− always choose from the list shown this turn. Reply with EXACTLY two lines: ACTION: <one action copied EXACTLY from the legal actions list> CONFIDENCE: <a number between 0.00 and 1.00: how sure you are this is the best action now> 
+
+LLM-agent decision context USER MESSAGE 
+
+> [Step {step}] Task: {task} Goal: {goal} Inventory: {inventory} Observation: {observation} Note: {environment_notes} State memory (maintained for this episode): {state_memory} Hint: {optional_hint} Relevant learned skills (matched to the current situation): {procedure_blocks} Recent history (command −> output): {history} Legal actions (choose exactly one): {legal_action_list}
+
+18

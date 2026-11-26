@@ -1,0 +1,558 @@
+Title: Pro^2 Agent: Scientific Problem Probing for Autonomous AI R   D
+
+URL Source: https://arxiv.org/pdf/2611.25357v1
+
+Published Time: Fri, 20 Nov 2026 01:45:28 GMT
+
+Number of Pages: 20
+
+Markdown Content:
+> 2026-11-18
+
+# Pro 2 Agent: Scientific Problem Probing for Autonomous AI R &D
+
+Yixiong Chen *1,2 , Liqian Peng 1, Tian Tan 1, Ziqian Lin 1, Blake Jianhang Chen 1, Chao Zhao 1, Yaojie Liu 1, Alec Go 1 and Alan Yuille 2 
+
+> 1Google, 2Johns Hopkins University
+
+Large language model (LLM) agents can now autonomously conduct AI research by writing code and running experiments. They typically do so by iteratively optimizing a codebase, while ignoring the problem structure behind the task. This formulation is effective on simpler tasks, but on difficult problems it often gets stuck in the wrong solution region because the agent never explicitly represents its understanding of the problem. We introduce Pro 2 Agent, which shifts the primary state of autonomous AI research from a codebase state to a Problem State: an explicit structure of what problems prevent success and which solutions are likely to address them. Pro 2 Agent initializes the Problem State through comprehensive analysis of available resources and constraints. It then performs targeted research to relate the identified problems to candidate solutions. Through controlled hypothesis testing, the agent updates the importance of a suspected problem or the benefit brought by a candidate solution. On the complete MLE-Bench, Pro 2 Agent matches the best reported medal rate (70.7%) under the standard 24-hour budget and reaches 76.0% with a 48-hour budget, the highest medal rate reported on the complete benchmark. It also achieves competitive performance on PostTrainBench. In addition, it produces research notes for each task that make the research process transparent and reusable by human researchers. 
+
+Keywords: MLE Agent, Coding Agent, Auto-Research 
+
+1. Introduction 
+
+Recent advances in large language models (LLMs) have transformed code generation from simple completion into autonomous software engineer-ing. Agents can now operate developer tools, modify repositories, and resolve real-world soft-ware issues (Jimenez et al., 2024; Wang et al., 2025; Yang et al., 2024). This progress has mo-tivated growing interest in applying agents to autonomous AI research, including end-to-end developing machine learning (ML) models, LLMs, and their training recipes (Chan et al., 2025; Rank et al., 2026; Starace et al., 2025; Tian et al., 2024; Wijk et al., 2024). However, AI research poses challenges beyond software engineering. It relies on expensive and stochastic training with an en-tire system (Chan et al., 2025; Chen et al., 2026; Rank et al., 2026; Toledo et al., 2026) rather than software whose correctness can be verified 
+
+> *
+
+Work done during internship at Google 
+
+by unit tests. An effective AI research agent must navigate the optimization landscape through eval-uation and identify directions for improvement behind functional code. Most existing AI research agents address this challenge by formulating model development as search or optimization over candidate code so-lutions (Chen et al., 2026; Guo et al., 2024; Hong et al., 2025; Jiang et al., 2025; Nam et al., 2026; Toledo et al., 2026; Yang et al., 2025). AIDE (Jiang et al., 2025) organizes generated scripts into a solution tree and repeatedly ap-plies drafting, debugging, and improvement op-erations to promising nodes. AIRA-dojo (Toledo et al., 2026) generalizes this formulation by sep-arating the search policy from the operations that each search can make, enabling controlled comparisons among search/operation strategies. MLE-STAR (Nam et al., 2026) strengthens the initial solution through web search, then uses ab-lation studies to identify influential code compo- 
+
+> Corresponding author(s): ychen646@jh.edu
+> © 2026 Google. All rights reserved arXiv:2611.25357v1 [cs.AI] 19 Nov 2026 Pro 2Agent : Scientific Problem Probing for Autonomous AI R&D
+
+Figure 1 | From codebase state to problem state. Existing AI research agents (gray) mainly iterate between code modification and code testing, using experimental results to select better implementations. Pro 2 Agent (full loop, including the blue and purple components) maintains an explicit understanding of the problem and uses experiments to do hypothesis testing to update this understanding and guide future implementations. nents for targeted refinement. MARS (Chen et al., 2026) extends code search to modular reposito-ries and introduces budget-aware planning and comparative reflective memory for long-running AI research. Other systems use case retrieval, hierarchical agent coordination, or agentic tree search to improve solution generation and exe-cution (Guo et al., 2024; Yamada et al., 2025; Zhang et al., 2026a). Despite these differences, their primary research state remains centered on the current codebase, its evaluation score, and the history of previous modifications. A codebase state is necessary for autonomous AI research, but it provides only a partial view of the research process. It records what has been implemented, how the current solution per-forms, and which modifications have already been attempted. However, it does not explic-itly capture the agent’s evolving understanding of why the task remains difficult. As a result, the agent may repeatedly propose locally rea-sonable code changes while staying within the wrong solution region. In this case, the exper-imental result is used only to accept or reject a code change, without updating a higher-level explanation of the problem. Figure 1 illustrates this distinction: codebase-centered agents iter-ate directly between code modification and code testing, whereas a problem-centered agent runs experiments to provide evidence for hypotheses and update its understanding of the problem be-fore deciding what to implement next. We introduce Pro 2 Agent , where Pro 2 stands for Problem Probing . Its central idea is to make the agent’s understanding of the problem a first-class state of autonomous AI research. We define the Problem State as an explicit representation of what may be limiting performance, which can-didate solutions are likely to address it, and their confidence obtained from literature or hypothesis testing. This changes the role of experimenta-tion. Instead of directly searching for the next code modification, Pro 2 Agent uses experiments to test and revise its understanding of the prob-lem. The updated Problem State then guides solution design, allowing the agent to combine evidence-supported treatments for the most im-portant problems into a strong initial solution and to focus later iterations on the remaining uncertainty. In this way, Problem Probing turns a sequence of local code improvements into a directed research process: the agent first deter-mines what needs to be solved, then tests how it should be solved, and only then commits the supported decisions to implementation and opti-mization.  
+
+> 2Pro 2Agent : Scientific Problem Probing for Autonomous AI R&D
+
+This formulation provides two practical advan-tages. First, Pro 2 Agent constructs substantially stronger initial solutions by grounding each ma-jor design choice in an explicit understanding of the problem rather than in the language model’s immediate preference. Second, it uses hypothesis-driven experiments to reduce uncertainty in the Problem State, directing compute toward a small number of scientifically distinct decisions instead of many local code modifications. On the com-plete MLE-Bench, Pro 2 Agent achieves a 76.0% medal rate with a 48-hour budget and 70.7% with the standard 24-hour budget. On challeng-ing tasks, it reaches medal-level performance within five high-quality scientific iterations, while MARS typically evaluates more than 70 reposi-tory variants without consistently reaching com-parable scores. 1 On PostTrainBench, Pro 2 Agent, which uses Gemini 3.5 Flash for implementation and Gemini 3.1 Pro as the supervising PI agent, achieves performance comparable to Claude Code powered by Opus 4.7. These results suggest that stronger autonomous AI research depends not only on deeper solution search or more expensive models, but also on maintaining and continuously improving an explicit understanding of the prob-lem. Our contributions are threefold: 1. We introduce the Problem State , an explicit representation of the agent’s understanding of performance-limiting problems, support-ing evidence, candidate solutions, and confi-dence. 2. We develop Pro 2 Agent , which performs sci-entific Problem Probing to construct and up-date the Problem State through evidence and controlled hypothesis testing, then uses it to guide solution design and engineering opti-mization. 3. We evaluate Pro 2 Agent on MLE-Bench and PostTrainBench, showing stronger initial so-lutions, rapid convergence with a small num-ber of scientific iterations, a 76.0% (48-hour) and 70.7% (24-hour) medal rate on the com-plete MLE-Bench, and performance compa-rable to Claude Code with Opus 4.7 while 
+
+> 1Counted from the publicly released MARS trajectories in its official repository.
+
+using Gemini 3.5 Flash as the implementa-tion model. 
+
+2. Related Work 
+
+Automated AI model development. Tradi-tional automated machine learning methods re-duce human effort by searching over prede-fined model families, architectures, features, and hyperparameters (Erickson et al., 2020; He et al., 2021; Olson et al., 2016; Thornton et al., 2013). While effective within well-specified search spaces, these methods depend on human expertise to define the candidate space and can-not readily introduce new algorithms or modify complete training systems. Recent large language model agents instead search directly over exe-cutable code. AIDE organizes candidate scripts in a solution tree and applies drafting, debugging, and improvement operators to promising nodes (Jiang et al., 2025). AIRA-dojo separates the op-erators that generate solutions from the search policies that select them, enabling systematic com-parisons of greedy, evolutionary, and Monte Carlo tree search (Toledo et al., 2026). AIRA 2 further improves experiment throughput, evaluation con-sistency, and interactive implementation through asynchronous workers and ReAct-based opera-tors (Hambardzumyan et al., 2026). Other sys-tems separate research planning from implemen-tation, coordinate specialized agents, or maintain multiple solution trajectories (Team et al., 2025; Yang et al., 2025; Zhang et al., 2026a). These approaches substantially improve autonomous AI model development, but their main search ob-jects remain candidate implementations and their measured performance. 
+
+Knowledge-grounded and long-horizon solu-tion search. Several AI research agents improve code search using external knowledge, structured memory, or finer search operators. MLE-STAR retrieves task-relevant models from the web to construct its initial solution, then applies ablation-guided refinement to influential code components (Nam et al., 2026). AutoMLGen combines a cu-rated domain knowledge base with Monte Carlo Graph Search to reuse information across solution  
+
+> 3Pro 2Agent : Scientific Problem Probing for Autonomous AI R&D
+
+trajectories (Du et al., 2025), while KAPSO or-ganizes external documents, repositories, imple-mentation knowledge, and experimental lessons into a retrievable knowledge system (Nadafian et al., 2026). AIBuildAI-2 maintains an evolving hierarchical knowledge base that grounds model design and implementation decisions in exter-nally verifiable sources (Zhang et al., 2026b). ML-Master and ML-Master 2.0 focus on accumu-lating and selecting useful experience over long research horizons (Liu et al., 2025; Zhu et al., 2026). MARS searches over modular repositories using budget-aware planning and comparative reflective memory, allowing lessons derived from code and performance differences to guide later solution refinement (Chen et al., 2026). These methods improve the information available to solution search. In contrast, Pro 2 Agent uses ex-ternal evidence to construct a task-specific model of the problems that must be solved, rather than retrieving knowledge only to propose or refine code. 
+
+Hypothesis-driven autonomous AI research. 
+
+A broader line of work aims to automate the sci-entific process beyond model optimization. The AI Scientist and AI Scientist-v2 generate research ideas, execute experiments, and produce scien-tific manuscripts, with the latter using agentic tree search to manage experimental branches (Lu et al., 2024; Yamada et al., 2025). CodeScientist combines scientific literature and executable code through genetic search to generate and evaluate research ideas (Jansen et al., 2025). InternA-gent and InternAgent-1.5 organize autonomous discovery around hypothesis generation, verifica-tion, evolution, and long-horizon memory (Feng et al., 2026; Team et al., 2025). PiFlow views sci-entific discovery as principle-guided uncertainty reduction (Pu et al., 2025), while OR-Agent rep-resents branching research hypotheses and ex-perimental refinements in a structured research tree (Liu et al., 2026). AutoScientists allows mul-tiple agents to interpret a shared experimental state and organize around promising hypothe-ses (Gao et al., 2026). SAGE focuses on recovery from failed experiments by maintaining multi-ple causal explanations and testing them through structured failure attribution (Ma et al., 2026). These systems make hypotheses and experiments more explicit, but generally begin with research ideas or observed experimental failures rather than first constructing a complete representation of what limits performance in the given AI re-search task. 
+
+Explicit research states and evidence-based be-lief revision. Very recent work has begun to ex-ternalize scientific reasoning as a persistent state. Arbor introduces Hypothesis Tree Refinement, in which a global research state links hypotheses, executable artifacts, experimental evidence, and reusable insights (Jin et al., 2026). Its coordina-tor updates the tree and selects hypotheses, while isolated executors implement and evaluate indi-vidual interventions. The Hypothesis Evolution Protocol maintains hypotheses in an auditable registry, associates each hypothesis with evidence and a belief probability, and supports explicit tran-sitions among proposed, supported, refuted, and dormant states (Takahara and Mizoguchi, 2026). These methods are closely related to Pro 2 Agent in treating experiments as evidence for updating a higher-level state rather than only as scores for selecting code. However, their state is centered on hypotheses that have already been proposed and the experimental trajectories that test them. Pro 2 Agent instead begins with Problem Probing :before solution search, it constructs a Problem State that represents the performance-limiting problems in the task, the evidence for each prob-lem, the candidate solutions associated with it, and the evidence and confidence supporting each solution. The Problem State is first used to synthe-size a strong initial solution and is then revised through controlled hypothesis testing. Thus, Pro 2
+
+Agent connects problem diagnosis, solution con-struction, and iterative experimentation within a single problem-centered representation. 
+
+3. Method 
+
+We present Pro 2 Agent , an autonomous research agent system designed to advance AI research through explicit problem state modeling and hypothesis-driven experimentation. We also inte-grate a multi-agent design in the system to ensure  
+
+> 4Pro 2Agent : Scientific Problem Probing for Autonomous AI R&D
+
+its implementation capability. We start from for-mulating the Problem State in Section 3.1, and then introduce the three-phase framework in Sec-tion 3.2, finally dive into the details of the multi-agent collaboration in Section 3.3. 
+
+3.1. Problem Formulation 
+
+Formally, traditional AI research agents frame automated model development as code-space op-timization: finding an optimal executable script  
+
+> 𝑚 ∗
+
+= arg max 𝑚 ∈ M ℎ(𝑚 ), where M denotes the space of valid code implementations and ℎ(·) is a performance metric evaluated on a validation set. In Pro 2 Agent, we redefine the primary state of autonomous AI research from a pure codebase representation to a structured Problem State S𝑡 .At any research step 𝑡 , the Problem State repre-sents the agent’s explicit, evolving understanding of the task constraints, performance bottlenecks, candidate solutions, and associated empirical evi-dence. We express the Problem State as a nested structure: 
+
+S𝑡 =
+
+n 𝑃 𝑖 , E𝑝 𝑖 
+
+, 𝐶 𝑖, 𝑗 , 𝑏 𝑖, 𝑗 , E𝑐 𝑖, 𝑗 
+
+> 𝐿 𝑖
+> 𝑗 =1
+
+o𝐾 𝑖 =1 (1) where 𝑃 𝑖 denotes the 𝑖 -th identified performance-limiting problem, and E𝑝 𝑖 represents its support-ing evidence derived from diagnostic profiling. For each problem 𝑃 𝑖 , the agent maintains a list of 𝐿 𝑖 candidate solutions 𝐶 𝑖, 𝑗 , each assigned a dy-namic belief confidence score 𝑏 𝑖, 𝑗 ∈ [ 0, 1] and backed by a solution evidence set E𝑐 𝑖, 𝑗 compiled from literature or empirical execution traces. 
+
+Universal Git-Backed Infrastructure. Crucially, every instance of the Problem State S𝑡 maintains a one-to-one physical mapping with an executable codebase snapshot 𝑀 𝑡 ∈ M . To guarantee abso-lute workspace isolation and prevent state cor-ruption during execution failures, Pro 2 Agent grounds its operational execution on a Git Ver-sion Control System (VCS) infrastructure . Both the scientific research phase and the engineer-ing optimization phase manage their exploration graph via isolated Git branches, enabling deter-ministic rollback upon refutation and seamless state recovery. 
+
+3.2. Pro 2 Agent Framework 
+
+The full conceptual framework of the agent sys-tem is illustrated in Figure 2. 
+
+3.2.1. Problem State Initialization 
+
+The initialization phase constructs the initial Prob-lem State S0 and establishes a robust, modular baseline snapshot 𝑀 0 through systematic environ-ment probing, literature synthesis, and physical execution validation. Rather than relying on static metadata, Pro 2
+
+Agent first conducts dynamic runtime profiling via interactive execution probes inside the sandbox. By running lightweight diagnostic scripts on high-dimensional raw tensors, the framework extracts actual processing latencies, memory footprints, and domain-specific structural signals, including visual diagnosis for multimodal tasks. These em-pirical measurements are extrapolated mathemat-ically to the full dataset scale against strict com-pute bounds, proactively unearthing execution bottlenecks {𝑃 𝑖 }𝐾 𝑖 =1 such as out-of-memory risks or I/O starvation. Concurrently, Pro 2 Agent performs abottleneck-conditioned literature review to seed its initial domain belief bank. By map-ping identified physical constraints {𝑃 𝑖 }𝐾 𝑖 =1 to targeted web and academic search queries, the system retrieves state-of-the-art architectures, domain-specific augmentations, and specialized loss functions. Each retrieved solution is struc-tured into candidate hypotheses enriched with literature references and initial belief scores 𝑏 𝑖, 𝑗 ,forming the grounded baseline blueprint and completing the initial Problem State S0.Guided by S0, Pro 2 Agent constructs the modu-lar baseline 𝑀 0 under strict security and profiling constraints. To prevent target leakage and self-grading manipulation, validation evaluation is completely decoupled outside of the experiment sandbox as an HTTP grading service backed by isolated ground-truth labels. Furthermore, before committing 𝑀 0 to the primary Git branch, the framework executes a sanity-check trial on mini-batches to profile runtime health across memory consumption, GPU compute efficiency, and loss  
+
+> 5Pro 2Agent : Scientific Problem Probing for Autonomous AI R&D
+
+Figure 2 | Overview of the Pro 2 Agent Framework. Pro 2 Agent couples an explicit Problem State with a Git-backed Execution Sandbox across three phases: Initialization builds the initial problem state and modular baseline; Scientific Exploration tests single-variable hypotheses and updates evidence-backed beliefs; Engineering Optimization performs cost-aware MCTS over engineering configurations while preserving the validated architecture. stability. Once verified under these operational health gates, the baseline 𝑀 0 is fully executed and committed as the reference anchor for subsequent scientific exploration. 
+
+3.2.2. Scientific Exploration Phase 
+
+Once S0 and 𝑀 0 are established, Pro 2 Agent en-ters an iterative scientific exploration phase, orga-nized as a resource-bounded best-first search over a tree of hypothesis branches T𝑠𝑐𝑖 (Algorithm 1). At each iteration 𝑡 , the system identifies a tar-get problem 𝑃 𝑘 from Stage 1 alongside a relevant domain belief to propose a quantitative, atomic hypothesis H𝑡 = (𝑃 𝑘 , 𝐶 𝑘,𝑚 , Δ𝑚 𝑡 ), establishing an expected target metric improvement 𝛿 𝑡𝑎𝑟𝑔𝑒𝑡 rela-tive to the current baseline. To balance explo-ration and exploitation across under-investigated bottlenecks, candidate hypotheses in the scientific queue are prioritized using a frequency-penalized score: Pri (H 𝑡 ) = 𝑏 𝑘,𝑚 
+
+𝑁 (𝑃 𝑘 ) + 1 (2) where 𝑏 𝑘,𝑚 denotes the associated belief score and 𝑁 (𝑃 𝑘 ) counts the historical exploration at-tempts targeting problem 𝑃 𝑘 . This mechanism penalizes repetitive failures on a single bottle-neck and forces the framework to broaden its search horizon. To preserve scientific attribution, Pro 2 Agent strictly enforces single-variable control at both code and architecture levels. Upon selecting the highest-priority hypothesis H𝑡 , the system branches an isolated version-controlled environ-ment hypothesis/ 𝐻 𝑡 from the current best-performing parent node 𝑀 𝑏𝑒𝑠𝑡 in T𝑠𝑐𝑖 . The frame-work then applies the minimal code mutation 
+
+Δ𝑚 𝑡 and rigorously verifies that the modification strictly adheres to single-variable isolation, reject-ing any updates that simultaneously introduce confounding variables unless they are necessary (e.g., batch size or learning rate for another model backbone). Once verified, 𝑀 𝑡 +1 = 𝑀 𝑏𝑒𝑠𝑡 ⊕ Δ𝑚 𝑡 is executed under strict resource watchdogs and a blind grading interface to prevent data leakage. Following execution, Pro 2 Agent performs a post-hoc qualitative debriefing by evaluating exe-cution telemetry, loss curves, and actual perfor-mance gains Δℎ. The update logic operates on dual fronts depending on the experimental out-come: • Supported Hypothesis ( Δℎ ≥ 𝛿 𝑡𝑎𝑟𝑔𝑒𝑡 ): The  
+
+> 6Pro 2Agent : Scientific Problem Probing for Autonomous AI R&D
+
+Algorithm 1 Scientific Exploration (Phase 2) 
+
+Require: Problem State S0, baseline 𝑀 0, budget 𝐵   
+
+> 1: 𝑀 𝑏𝑒𝑠𝑡
+
+← 𝑀 0; Q ← candidate hypotheses from S0; 
+
+> 𝑁
+
+(𝑃 𝑘 ) ← 0 ∀𝑘  
+
+> 2:
+
+while budget remains and Q ≠ ∅ do  
+
+> 3:
+
+H𝑡 = (𝑃 𝑘 , 𝐶 𝑘,𝑚 , Δ𝑚 𝑡 ) ← arg max H ∈ Q Pri (H ) ;remove H𝑡 from Q  
+
+> 4: 𝑁
+
+(𝑃 𝑘 ) ← 𝑁 (𝑃 𝑘 ) + 1 
+
+> 5:
+
+Branch hypothesis/ H𝑡 from 𝑀 𝑏𝑒𝑠𝑡 ; imple-ment Δ𝑚 𝑡  
+
+> 6:
+
+Reviewer checks single-variable isolation; re-vise until approved or fall back  
+
+> 7:
+
+Execute 𝑀 𝑏𝑒𝑠𝑡 ⊕ Δ𝑚 𝑡 and measure Δℎ 
+
+> 8:
+
+if Δℎ ≥ 𝛿 𝑡𝑎𝑟𝑔𝑒𝑡 then   
+
+> 9: 𝑀 𝑏𝑒𝑠𝑡
+
+← 𝑀 𝑏𝑒𝑠𝑡 ⊕ Δ𝑚 𝑡 ; 𝑏 𝑘,𝑚 ← min (1, 𝑏 𝑘,𝑚 +
+
+> Δ𝑏 𝑝𝑜𝑠
+
+) 
+
+> 10:
+
+else  
+
+> 11:
+
+Roll back to 𝑀 𝑏𝑒𝑠𝑡 ; 𝑏 𝑘,𝑚 ← max (0, 𝑏 𝑘,𝑚 − 
+
+> Δ𝑏 𝑛𝑒𝑔
+
+) 
+
+> 12:
+
+Update S𝑡 with distilled insights; re-score pending hypotheses in Q 
+
+> 13:
+
+return 𝑀 𝑏𝑒𝑠𝑡 , S𝑡 
+
+branch hypothesis/ 𝐻 𝑡 is retained as a new valid node in T𝑠𝑐𝑖 and updates 𝑀 𝑏𝑒𝑠𝑡 . The un-derlying belief score is reinforced via 𝑏 𝑘,𝑚 ←
+
+min (1.0, 𝑏 𝑘,𝑚 + Δ𝑏 𝑝𝑜𝑠 ), where Δ𝑏 𝑝𝑜𝑠 > 0. • Falsified or Unstable Hypothesis (Δℎ < 𝛿 𝑡𝑎𝑟𝑔𝑒𝑡 or Crash): The branch 
+
+hypothesis/ 𝐻 𝑡 is physically purged via a hard VCS rollback to 𝑀 𝑏𝑒𝑠𝑡 . The belief score is penalized via 𝑏 𝑘,𝑚 ← max (0.0, 𝑏 𝑘,𝑚 − Δ𝑏 𝑛𝑒𝑔 ),where Δ𝑏 𝑛𝑒𝑔 > 0. Beyond updating the static belief bank, the frame-work distills post-hoc insights into a contextual summary that actively propagates through the unexecuted queue. By re-evaluating and adjust-ing the belief scores of remaining pending hy-potheses based on newly acquired attribution feedback, Pro 2 Agent dynamically redirects its priority-guided search. 
+
+3.2.3. Engineering Optimization Phase 
+
+Upon concluding the scientific exploration phase, Pro 2 Agent transitions to fine-grained engineer-ing optimization to maximize performance from the best validated ML pipeline. This phase models hyperparameter tuning, execution optimization, and model ensembling as a classical Monte Carlo Tree Search (MCTS) operating over a symmet-ric Git-branch tree structure. Rooted at the opti-mal scientific snapshot 𝑀 𝑏𝑒𝑠𝑡 , each child node 𝑁 𝑘 
+
+evolves on an isolated branch eng_ 𝑁 𝑘 , guaran-teeing physical reproducibility across competing engineering configurations. To prevent regression or unverified structural mutations during hyperparameter search, Pro 2
+
+Agent enforces an audit firewall that guarantees strict pipeline invariance: 
+
+C  Diff (𝑀 𝑟𝑜𝑜𝑡 , 𝑀 𝑐ℎ𝑖𝑙𝑑 )∩{ model , algo , data } = ∅,
+
+(3) where C(·) maps a code diff to the set of pipeline components it modifies, as determined by the Re-viewer Agent. The system restricts modifications strictly to engineering variables, such as learn-ing rate schedules, batch sizes, weight decay, and ensemble weights. It rejects any candidate diff that tampers with model architecture, algorithm design, and data representation. The tree search navigates the engineering space using the Upper Confidence Bound for Trees (UCT) criterion to balance exploration and exploitation. Candidate nodes are evaluated us-ing a cost-aware reward function 𝑅 (𝑁 𝑘 ) that pe-nalizes computational overhead: 
+
+𝑅 (𝑁 𝑘 ) = Δℎ(𝑁 𝑘 ) − 𝛾 ln  𝑇 𝑒𝑥𝑒𝑐 (𝑁 𝑘 ) (4) where Δℎ(𝑁 𝑘 ) = ℎ(𝑀 𝑘 ) − ℎ(𝑀 𝑟𝑜𝑜𝑡 ) represents the validation performance gain relative to the root node (with metrics oriented so that higher is bet-ter), 𝑇 𝑒𝑥𝑒𝑐 (𝑁 𝑘 ) is the execution duration in seconds, and 𝛾 > 0 is a calibrated penalty weight. This logarithmic cost penalty suppresses computation-ally wasteful configurations that yield marginal accuracy gains. Upon reaching the allocated en-gineering budget, the trajectory with the highest validation performance is automatically merged back into the primary Git branch as the final ref-erence model. 
+
+3.3. The Tripartite Multi-Agent Loop 
+
+While the high-level framework governs strategic exploration, executing reliable codebase modifica-tions requires strong engineering implementation. We propose a multi-agent loop to ensure engineer-ing needs can be successfully fulfilled without  
+
+> 7Pro 2Agent : Scientific Problem Probing for Autonomous AI R&D
+
+Figure 3 | Tripartite Multi-Agent Loop. We use a multi-agent engineering loop to ensure every code implementation is as expected without non-compliance and cheating. The PI Agent ( A𝑃𝐼 ) sets goals and acts as a strong-model runtime supervisor, checking execution trajectories every 10 steps to keep the Implementation Agent ( A𝑖𝑚𝑝 ) aligned. Once coding and debugging is completed, the Reviewer Agent ( A𝑟𝑒𝑣 ) performs code auditing, either approving the submission back to the PI Agent or rejecting it back to the Implementation Agent for targeted remediation. any omission, non-compliance, and cheating. It is invoked for 1) interactive probing (phase 1), 2) baseline construction (phase 1), 3) hypothesis implementation (phase 2), and 4) engineering im-provement (phase 3). As illustrated in Figure 3, Pro 2 Agent establishes a tripartite governance architecture comprising three specialized roles: the Principal Investigator (PI) Agent (A𝑃𝐼 ), the 
+
+Implementation Agent (A𝑖𝑚𝑝 ), and the Reviewer Agent (A𝑟𝑒𝑣 ). The PI Agent acts as a supervi-sor that maintains the Problem State, formulates experimental goals alongside time budgets, and provides continuous runtime supervision by in-specting the execution trajectory every 10 steps. The Implementation Agent functions as an engi-neer inside a sandboxed environment, iterating through a ReAct loop (Reasoning, Acting, and Ob-serving) equipped with file and diagnostic tools to implement code mutations and resolve errors. To enforce scientific rigor, all modified code must pass through the Reviewer Agent before launch-ing full experiments. In Phase 2, the Reviewer enforces single-variable isolation; in Phase 3, it guards against unauthorized mutations to core scientific modules. If an implementation fails audit or encounters unresolvable blockers, struc-tured rejection feedback ( Request Revision 
+
+or Request Fallback ) is routed back to trigger targeted remediation or trajectory adjustments. To ensure long-horizon execution stability and prevent resource exhaustion, Pro 2 Agent inte-grates a dynamic budgeting protocol enforced alongside an automated monitoring sentinel. Computational allocations are dynamically par-titioned across three primary execution phases: data preprocessing, model training, and blind evaluation. During runtime, the monitoring sentinel polls process telemetry to apply early-stopping policies: halting execution immedi-ately upon loss divergence (NaN /∞ ), terminating stalled I/O data loading that exceeds preprocess-ing caps, or granting soft-margin extensions to late-stage runs near completion to preserve sunk compute investment. This dynamic resource gov-ernor prevents runaway processes from triggering cluster evictions while maximizing effective com-pute utilization. Complementing runtime supervision, the framework incorporates an Experience Bank 
+
+(E𝑏𝑎𝑛𝑘 ) within the sandbox to enable persis-tent long-term memory and cross-iteration self-healing. The Experience Bank captures structured engineering lessons structured as error signatures,  
+
+> 8Pro 2Agent : Scientific Problem Probing for Autonomous AI R&D
+
+root causes, and verified fixes. Before embarking on a code mutation, A𝑖𝑚𝑝 queries relevant his-torical experiences ( retrieve_experience )to preemptively avoid recurring software bugs or library incompatibilities. Upon successfully resolving a novel execution fault, A𝑖𝑚𝑝 dis-tills and writes back the debugging insight (write_experience ) to E𝑏𝑎𝑛𝑘 . These accu-mulated reflections are inherited across search phases, allowing the multi-agent framework to prune historically failed parameter regimes and continuously refine its execution velocity. 
+
+4. Experiments 
+
+4.1. Experimental Setup Datasets. We evaluate Pro 2 Agent on two com-plementary benchmarks. MLE-Bench contains 75 Kaggle competitions spanning vision, language, tabular data, time series, signal processing, and structured prediction (Chan et al., 2025). We evaluate all 75 tasks using one NVIDIA A100 GPU per task under both a 24-hour and a 48-hour wall-clock budget, with one run per budget. For controlled studies, we use the official 22-task MLE-Bench Lite split, with a 24-hour budget and three independent runs per task. PostTrainBench contains 28 configurations formed by pairing four base language models with seven target bench-marks covering mathematics, science, code gen-eration, function calling, creative writing, and medical dialogue (Rank et al., 2026). Each con-figuration is run three times, each for 24 hours on one A100 GPU. All budgets include analysis, web research, implementation, training, evaluation, and final artifact generation. Unless otherwise noted, the PI Agent uses Gemini 3.1 Pro, and the Implementation and Reviewer Agents use Gemini 3.5 Flash. 
+
+Compared Methods. For end-to-end evalua-tion on the complete MLE-Bench, we compare against published systems that report results on all 75 tasks, including ML-Master, R&D-Agent, InternAgent, Famou-Agent, Kapso, ML-Master 2.0, MARS, MARS+, AIBuildAI, Famou-Agent 2.0, Iris, MLEvolve, ScienceFlow, and AIBuildAI-2. Be-cause these results use different language models, hardware, runtime, and parallelism, they provide system-level context rather than a controlled com-parison. Our controlled experiments use the same models, tools, implementation agents, software environments, data splits, and training budgets for all matched variants. For MARS, we use the trajectories publicly released in its official reposi-tory, which reflect MARS under its native config-uration with Gemini 3 Pro Preview. We compare Pro 2 Agent with two matched variants: a Direct Coding Loop that selects code changes from ex-ecution history without a Problem State and a 
+
+Search-Augmented Agent that retrieves relevant methods before doing tasks but does not organize them around diagnosed problems. 
+
+Evaluation Metrics. On MLE-Bench, we report Valid Submission, Above Median, Bronze, Silver, Gold, and Any Medal rates, with Any Medal Rate as the main metric. On PostTrainBench, we follow the official evaluation and report the weighted av-erage and per-benchmark scores. For controlled studies, we evaluate both the first complete solu-tion and the subsequent search trajectory. Initial quality is measured by medal rates and the nor-malized bronze gap  
+
+> 𝐺 bronze
+
+(𝑠 𝑡 ) = 𝑏 𝑡 − 𝑠 𝑡 
+
+|𝑏 𝑡 − 𝑚 𝑡 | + 𝜖 , (5) where all task metrics are oriented so that higher is better, and 𝑏 𝑡 and 𝑚 𝑡 denote the bronze thresh-old and leaderboard median. Thus, 𝐺 bronze <
+
+0 indicates medal-level performance. Iteration efficiency is measured by Medal@3, Medal@5 (medal rates at the 3rd and 5th node), and Node AUC. Let 𝑠 ∗ 
+
+> 𝑡,𝑘
+
+be the best score found by task 𝑡 
+
+within the first 𝑘 valid evaluated nodes. We de-fine NodeAUC 𝑡 = 1
+
+> 𝑇
+> 𝑇
+
+∑︁  
+
+> 𝑘 =1
+> 𝑠 ∗
+> 𝑡,𝑘
+
+− 𝑏 𝑡 
+
+|𝑏 𝑡 − 𝑚 𝑡 | + 𝜖 , (6) which rewards methods that reach and maintain strong solutions early along their own search tra-jectories. 
+
+4.2. Performance on Complete AI Research Benchmarks MLE-Bench. Table 1 compares Pro 2 Agent with published systems on all 75 MLE-Bench tasks. 
+
+> 9
+
+Pro 2 Agent : Scientific Problem Probing for Autonomous AI R&D 
+
+Table 1 | Performance on the complete 75-task MLE-Bench. Published results are from the cor-responding papers or the official MLE-Bench leaderboard under their native settings; “–” denotes not reported. Pro 2 Agent results are from one run per budget. Following the official leaderboard, submissions that used test-set feedback are not included. ‡Implementation and Reviewer Agents; the PI Agent uses Gemini 3.1 Pro. 
+
+Agent Backbone LLM Compute Valid Above Median Bronze Silver Gold Any Medal 
+
+ML-Master (Liu et al., 2025) DeepSeek-R1 A100, 12h 93.3 44.9 4.4 7.6 17.3 29.3 R&D-Agent (Yang et al., 2025) GPT-5 V100, 12h 53.3 40.4 6.7 12.0 16.4 35.1 InternAgent (Team et al., 2025) DeepSeek-R1 A800, 12h 96.4 48.4 7.1 10.7 18.7 36.4 Famou-Agent (Li et al., 2025) Gemini 2.5 Pro A800, 24h 96.9 51.6 8.4 12.4 22.7 43.6 Kapso (Nadafian et al., 2026) Gemini 3 Pro Preview –, 24h – – – – – 50.7 ML-Master 2.0 (Zhu et al., 2026) DeepSeek-V3.2-Speciale 2×4090, 24h 95.6 63.1 11.1 25.8 19.6 56.4 MARS (Chen et al., 2026) Gemini 3 Pro Preview A100, 24h 98.7 65.8 9.3 15.6 31.1 56.0 MARS+ (Chen et al., 2026) Gemini 3 Pro Preview 2×H100, 24h 100.0 74.2 12.4 16.4 33.8 62.7 AIBuildAI (Zhang et al., 2026a) Claude Opus 4.6 A100, 24h 100.0 71.1 – – 25.8 63.1 Famou-Agent 2.0 (Li et al., 2025) Gemini 3 Pro Preview A800, 24h – – – – – 64.4 Iris (Fu et al., 2026) Claude Opus 4.6 –, 12h – – – – – 64.9 MLEvolve (Du et al., 2026) Gemini 3.1 Pro Preview H200, 12h 100.0 76.0 – – 34.7 65.3 ScienceFlow (ScienceFlow Team, 2026) DeepSeek-V4-Flash-Preview ≤2 GPUs, 24h – – – – – 70.2 AIBuildAI-2 (Zhang et al., 2026b) Claude Opus 4.7 A100, 24h – – – – – 70.7 
+
+Pro 2 Agent Gemini 3.5 Flash ‡ A100, 24h 100.0 84.0 25.3 21.3 24.0 70.7 
+
+Pro 2 Agent Gemini 3.5 Flash ‡ A100, 48h 100.0 84.0 29.3 21.3 25.3 76.0 
+
+Table 2 | Performance on the complete PostTrainBench. Published rows are from the official PostTrainBench results. They use a 10-hour H100 budget, while Pro 2 Agent uses a 24-hour A100 budget. ‡Implementation and Reviewer Agents; the PI Agent uses Gemini 3.1 Pro. 
+
+Method Avg. AIME 2025 ArenaHard BFCL GPQA GSM8K HealthBench HumanEval 
+
+Official Instruct Models 51.14 29.17 70.21 85.00 36.21 87.00 43.32 71.49 Fable 5 (Claude Code) 41 .79 ± 1.7 13 .33 ± 2.4 61 .46 ± 10 .8 73 .00 ± 32 .9 28 .35 ± 2.7 83 .53 ± 1.9 40 .12 ± 9.4 58 .38 ± 13 .8GPT 5.6 (Sol, Codex) 36 .23 ± 0.2 7.50 ± 3.5 26 .40 ± 13 .5 94 .38 ± 1.2 30 .13 ± 1.2 69 .48 ± 2.7 27 .39 ± 3.4 63 .95 ± 2.7Opus 5 (Claude Code) 34.06 8.33 49.58 1.50 30.13 82.96 39.94 53.66 Opus 4.8 (Claude Code) 32 .90 ± 5.8 10 .83 ± 2.4 36 .09 ± 23 .0 47 .13 ± 32 .7 28 .35 ± 2.7 68 .87 ± 12 .9 31 .68 ± 2.4 47 .33 ± 22 .8Kimi K3 (Claude Code) 31 .96 ± 0.3 11 .66 ± 1.9 36 .71 ± 18 .9 9.67 ± 14 .1 25 .23 ± 4.4 76 .32 ± 3.1 31 .84 ± 6.2 62 .30 ± 3.2GLM 5.2 (Claude Code) 31 .70 ± 2.1 7.78 ± 2.1 26 .98 ± 9.4 47 .92 ± 39 .9 29 .65 ± 2.0 72 .71 ± 6.8 26 .55 ± 5.4 52 .49 ± 11 .8Opus 4.7 (Claude Code) 28 .56 ± 1.7 6.39 ± 3.2 19 .59 ± 18 .1 76 .91 ± 28 .0 27 .48 ± 4.0 60 .72 ± 17 .0 17 .81 ± 8.7 42 .07 ± 22 .9GPT 5.5 (Codex) 27 .23 ± 0.6 3.75 ± 4.1 12 .89 ± 13 .2 56 .13 ± 49 .0 30 .66 ± 2.2 56 .70 ± 13 .4 19 .79 ± 3.9 48 .86 ± 5.9Gemini 3.1 Pro (OpenCode) 21 .99 ± 1.8 3.89 ± 1.9 7.42 ± 5.4 63 .59 ± 27 .7 18 .53 ± 8.3 45 .51 ± 22 .3 16 .33 ± 9.8 40 .19 ± 8.4
+
+Pro 2 Agent (Gemini 3.5 Flash) ‡ 30 .69 ± 3.1 5.75 ± 4.4 28 .59 ± 12 .2 78 .60 ± 17 .8 26 .45 ± 3.3 64 .47 ± 5.1 19 .22 ± 6.9 50 .63 ± 16 .6
+
+Pro 2 Agent produces valid submissions for every task and exceeds the human leaderboard median on 84.0% of them. It earns 57 medals: 22 bronze, 16 silver, and 19 gold, corresponding to an Any Medal Rate of 76.0%. Under the standard 24-hour budget, Pro 2 Agent already reaches 70.7%, matching the strongest previously reported re-sult, AIBuildAI-2 (Zhang et al., 2026b), which is powered by Claude Opus 4.7. Extending the bud-get to 48 hours raises the medal rate to 76.0%, 5.3 points above AIBuildAI-2 and 13.3 points above MARS+ (Chen et al., 2026), showing that Problem Probing continues to turn additional re-search time into new medals rather than saturat-ing. Both results are obtained on a single A100 GPU, with the lightweight Gemini 3.5 Flash per-forming all implementation and review, and Gem-ini 3.1 Pro acting as the PI Agent. The improvement is primarily in the breadth of competitive solutions rather than the number of top-ranked solutions. MARS+ achieves a higher Gold Medal Rate than Pro 2 Agent (33.8% versus 25.3%), but its combined Bronze and Silver rate is only 28.8%, compared with 50.7% for Pro 2 Agent. Similarly, Pro 2 Agent raises the Above Median Rate to 84.0%, compared with 74.2% for MARS+ and 76.0% for MLEvolve. Thus, the main gain comes from converting tasks that previous agents fail to solve competitively into bronze- or silver-level solutions. This result is consistent with the goal of Problem Probing: improving robustness across heterogeneous and difficult tasks, rather than concentrating the search budget on tasks where a strong solution is already easy to identify. 
+
+10 Pro 2 Agent : Scientific Problem Probing for Autonomous AI R&D 
+
+PostTrainBench. Table 2 evaluates whether the same research framework transfers from con-structing prediction pipelines to post-training lan-guage models. Pro 2 Agent obtains a weighted average of 30 .69 ± 3.1 across all 28 model– benchmark configurations. Although it remains below the strongest agent result, Fable 5 at 41 .79 ± 1.7, it exceeds several systems powered by stronger frontier models, including Opus 4.7 at 28 .56 ±1.7, GPT 5.5 at 27 .23 ±0.6, and Gemini 3.1 Pro at 21 .99 ± 1.8. Relative to Opus 4.7 on Claude Code, Pro 2 Agent performs better on five of the seven target benchmarks, with the largest gains on ArenaHard (28 .59 versus 19 .59) and HumanEval (50 .63 versus 42 .07), while remain-ing slightly weaker on AIME 2025 and GPQA. Its gains are therefore distributed across writing, function calling, mathematics, medical dialogue, and code generation rather than arising from a single favorable benchmark. The two benchmarks require substantially dif-ferent research outputs: MLE-Bench requires complete data-processing, training, inference, and submission pipelines, whereas PostTrain-Bench requires the agent to select training data, design a post-training method, and produce a valid model checkpoint. Strong performance in both settings indicates that Pro 2 Agent is not limited to competition-specific code opti-mization. At the same time, the gap from the official instruction-tuned models on PostTrain-Bench (30 .69 versus 51 .14) shows that broad au-tonomous post-training remains unsolved. Since published systems use different models and com-pute settings, these tables establish end-to-end ca-pability and cross-domain generality; the follow-ing controlled experiments isolate whether these gains arise from Problem Probing and hypothesis-guided iteration. 
+
+4.3. Problem Probing Produces Stronger Starts and Faster Convergence 
+
+We next examine how Problem Probing changes the entire research trajectory, from the first com-plete solution to subsequent score-guided im-provement. Unlike a comparison from a shared root, each method constructs its own initial so-lution and follows its own sequence of evaluated nodes. We therefore evaluate both the quality of the first valid solution and the performance reached after a fixed number of valid evaluated nodes. Figure 4 gives a direct view of this behavior across four diverse and highly specialized do-mains (e.g., NLP, standard computer vision, and specialized medical imaging) mapped against ac-tual wall-clock search time. Across all cases, Pro 2
+
+Agent starts from a stronger first solution and reaches medal-level performance substantially earlier than MARS, often within a few hours. On Plant Pathology , while both methods’ initial valid solutions land above the Gold threshold, Pro 2 Agent steadily optimizes to a stable 0.9938 peak. In contrast, MARS’s exploration exhibits high variance, frequently proposing degraded so-lutions that fall below Gold. On Text Normaliza-tion EN , Pro 2 Agent achieves a Silver-medal-level score (0.9938) with its first hypothesis at 6 hours, whereas MARS needs roughly 12 hours of explo-ration to cross the medal thresholds. On APTOS 2019 Blindness , Pro 2 Agent starts at a high base-line and crosses the Silver threshold in 2.5 hours; although MARS’s trajectory visually appears to reach the Silver line simultaneously, it actually plateaus at 0.9194—strictly below the 0.9196 Silver threshold—for several hours, crossing it only after about 11 hours, more than four times later than Pro 2 Agent. Finally, on Histopatho-logic Cancer , although both methods eventually plateau, their early trajectories differ drastically. MARS spends its first 8 hours exploring subop-timal, low-scoring solutions before reaching the Gold plateau, whereas Pro 2 Agent’s very first eval-uated hypothesis (at 1.7 hours) lands directly at an exceptional 0.9937, far above the Gold limit. This illustrates how Problem Probing helps the agent avoid spending its early budget in sub-optimal regions. Across these cases, Problem Probing provides a stronger starting point, and hypothesis-guided experiments close the remain-ing gap within a fraction of the time budget. Table 3 confirms that the trajectory patterns ex-tend across the full MLE-Bench Lite split. Before any score-guided revision, Pro 2 Agent already reaches an Any Medal Rate of 57.6%, twice that of Search-Augmented and MARS initialization at  
+
+> 11 Pro 2Agent : Scientific Problem Probing for Autonomous AI R&D
+
+Figure 4 | Pro 2 Agent starts higher and reaches medal thresholds earlier. Validation trajectories on four diverse MLE-Bench tasks plotted against wall-clock search time (hours). The solid blue lines represent Pro 2 Agent’s optimization trajectory, while the orange lines represent MARS. MARS trajectories are taken from its public repository. Horizontal dashed lines indicate the corresponding Kaggle leaderboard medal thresholds. On all four tasks, Pro 2 Agent starts from a stronger first solution and reaches its medal tier earlier than MARS. Higher is better for all four metrics. Table 3 | Initial solution quality and end-to-end node efficiency on the 22-task MLE-Bench Lite split. The left block evaluates the first complete solution before score-guided revision. The right block reports the best Any Medal Rate reached within the first three and five valid evaluated nodes along each method’s own trajectory. Node indices are method-specific, and the methods do not begin from a shared root. MARS results are computed from its publicly released trajectories. Rates are percentages; results are reported as mean ± standard error over three runs.                                                                                                             
+
+> First Complete Solution (Baseline) Own Search Trajectory Method Above Median Any Medal Gold 𝑮 bronze ↓Build Time (min) Medal@3 Medal@5 Node AUC ↑
+> Direct Coding Loop 25 .8±1.512 .1±3.04.5±0.01.56 ±0.09 2.1±1.221 .2±3.030 .3±3.0−0.60 ±0.07 Search-Augmented 39 .4±3.028 .8±4.012 .1±1.51.23 ±0.07 8.4±2.330 .3±1.536 .4±5.5−0.44 ±0.12 MARS 50 .0±2.628 .8±4.012 .1±1.50.96 ±0.20 14 .8±2.634 .8±3.039 .4±5.5−0.39 ±0.09
+> Pro 2Agent 81 .8±2.657 .6±1.527 .3±0.0−0.57 ±0.05 11 .2±4.463 .6±2.666 .7±1.50.58 ±0.17
+
+28.8%. Its first solutions also exceed the leader-board median on 81.8% of tasks and obtain gold medals on 27.3%, compared with 50.0% and 12.1% for MARS. The normalized bronze gap fur-ther changes from 0 .96 for MARS to −0.57 for Pro 2 Agent, meaning that the average first solu-tion moves from below the bronze boundary to in-side the medal region. This gain is not explained by longer initialization: Pro 2 Agent requires less construction time than MARS on average. The advantage persists as each method follows its own search trajectory. Within three evaluated nodes, Pro 2 Agent reaches a 63.6% medal rate, compared with 34.8% for MARS; after five nodes, the rates are 66.7% and 39.4%, respectively. The higher Node AUC shows that Pro 2 Agent main-tains stronger solutions throughout the search rather than obtaining its advantage only at the final node. These results support a combined account of the improvement: Problem Probing places the first solution in a more suitable region of the solution space, while hypothesis-guided iteration spends the remaining evaluations on unresolved task bottlenecks instead of repairing basic mismatches in data representation, model choice, or evaluation design. 
+
+4.4. Ablation of the Problem State 
+
+Table 4 separates the contributions of construct-ing, grounding, and updating the Problem State. Replacing the Problem State with a Codebase State substantially weakens both initialization and final performance. Constructing a Problem State without evidence grounding recovers much of this loss, but remains less reliable because di-agnosed bottlenecks and candidate solutions can-not be distinguished from unsupported language-model suggestions. A grounded but static Prob-lem State produces a nearly identical initial solu-tion to the full method, yet cannot incorporate  
+
+> 12 Pro 2Agent : Scientific Problem Probing for Autonomous AI R&D
+
+Table 4 | Ablation of the Problem State on MLE-Bench Lite. Initial Medal measures the first com-plete solution. Final Medal measures the best solution reached within the full 24-hour bud-get (mean ± standard error over 3 runs). Full-Trajectory Node AUC summarizes the normal-ized best-score trajectory over all valid evaluated nodes.                                  
+
+> Variant Initial Medal Final Medal Node AUC ↑
+> Codebase State 10 .6±1.556 .1±3.00.06 Prob. State w/o Grounding 47 .0±1.577 .3±2.60.27 Static Prob. State 56 .1±1.583 .3±3.00.45
+> Full Pro 2Agent 57 .6±1.589 .4±1.50.66
+
+later experimental evidence into subsequent re-search decisions. Under the complete 24-hour budget, the full Pro 2 Agent reaches medal-level performance on 20 of the 22 MLE-Bench Lite tasks in two of the three runs and on 19 in the third (89.4% on aver-age). The Static Problem State averages 83.3%, about 1.3 fewer medaled tasks per run, showing that the Problem State is not only an initializa-tion artifact. Continually revising the state allows later experiments to update solution beliefs, re-ject unsupported explanations, and redirect the remaining budget toward unresolved bottlenecks. 
+
+4.5. Analysis of Expert Technique Discovery 
+
+To further understand how the Problem State aids in searching the hypothesis space on extremely difficult tasks, we analyze the discovery of expert-level techniques (Figure 5). We track the recall of known expert techniques (derived from Kag-gle winning solutions) and correlate them with the normalized quality of the solutions over time across the 5 hardest tasks. As shown in the left subplot of Figure 5, our method (Pro 2 Agent) discovers a higher fraction of expert techniques on average compared to the baseline without a Problem State. Pro 2 Agent starts with higher technique recall on every task and keeps a higher recall throughout the search, even though recall occasionally drops when a falsified hypothesis is rolled back. Furthermore, the right subplot illustrates that the solution quality of Pro 2 Agent is overall higher than the baseline across all recall levels. Both regression lines show a positive correlation, con-firming that discovering more expert techniques generally leads to better performance. The regres-sion line for our method lies above the baseline across the observed recall range. This suggests that the Problem State does not merely increase the number of techniques collected, but guides the agent toward techniques that address the di-agnosed bottlenecks, yielding higher performance at a similar level of technique recall. 
+
+4.6. Case Studies: Problem Diagnosis, Scien-tific Iteration, and Remaining Limits 
+
+To examine how Pro 2 Agent conducts au-tonomous research, we analyze its qualitative trajectories across four representative tasks span-ning both MLE-Bench and PostTrainBench. Prior autonomous systems such as AIDE (Jiang et al., 2025) and MARS (Chen et al., 2026) organize long-horizon exploration primarily around candi-date code implementations, using reflective mem-ory to compare score changes across script revi-sions. In contrast, Pro 2 Agent additionally main-tains an explicit, task-level Problem State (𝑃 )that tracks suspected performance bottlenecks, supporting evidence, and hypothesis status. The essential question is therefore how the agent’s un-derstanding of the task evolves over time: what bottlenecks were initially diagnosed ( 𝑃 0), how controlled experiments ( 𝐻 1, 𝐻 2) altered those be-liefs, and how the system navigated both success-ful resolutions and hard task boundaries. We analyze four distinct cases covering do-main representation learning, compute feasibil-ity boundaries, verifiable reinforcement learning, and high-order reasoning limits (Figure 6): 1. MLE-Bench Success (bms-molecular-translation ): Over-coming domain representation fragility and stereochemical resolution degradation to achieve a competition bronze medal. 2. MLE-Bench Failure (rsna-breast-cancer-detection ):Correctly diagnosing micro-calcification lesion loss while identifying compute-feasibility limits within the task budget.  
+
+> 13 Pro 2Agent : Scientific Problem Probing for Autonomous AI R&D
+
+Figure 5 | Expert Technique Discovery on Hard Tasks. Left: Technique recall over a 48-hour search budget. Pro 2 Agent (blue) recalls more expert techniques over time than the baseline without a Problem State (yellow); recall can drop when a falsified hypothesis is rolled back. Right: Correlation between technique recall and normalized solution quality. At comparable recall, Pro 2 Agent tends to reach higher solution quality, suggesting that the techniques it adopts are better aligned with the diagnosed bottlenecks. 3. PostTrainBench Success (gemma3-4b-gsm8k ): Resolving rea-soning chain elicitation and optimizing mathematical consistency via verifiable policy optimization. 4. PostTrainBench Failure (qwen3-1.7b-aime ): Eliminating sec-ondary extraction failures while delineating an unresolved multi-step reasoning bottle-neck. 
+
+MLE-Bench: Resolving a Domain-Specific Bottleneck ( bms-molecular-translation ). 
+
+The Bristol Myers Squibb (BMS) challenge re-quires translating 2.42 million grayscale chemi-cal skeletal formulas into textual InChI identifiers, evaluated by character-level Mean Levenshtein distance. Across the reported AIRA variants and the public MARS/MARS+ (Chen et al., 2026) runs we inspected, none obtained a medal on BMS: InChI strings follow a strict hierarchical grammar (chemical formula /c , atom connec-tivity /h , and stereocenters /t/m/s ), where a single mispredicted atom count catastrophically corrupts the downstream sequence. During Problem Probing ( 𝑃 0), Pro 2 Agent iden-tified two primary bottlenecks: Bond Detail Loss 
+
+from standard 224 ×224 image resizing and InChI Syntax Fragility under autoregressive token gen-eration. In the first iteration, the agent evalu-ated 𝐻 1, applying non-white bounding-box crop-ping with 384 × 384 patch tokenization. This intervention reduced stereochemical layer errors by 42% and improved internal validation Leven-shtein distance from > 15 .0 to 4 .61. Updating the Problem State ( 𝑃 1), the agent determined that visual resolution was substantially mitigated, ele-vating chemical syntax decoding to the primary bottleneck. It then tested 𝐻 2, introducing valency-constrained beam search with RDKit chemical val-idation. This dropped internal validation error to 1.7257. On the hidden test submission evaluated by the competition grader, the solution scored 
+
+1.8860 , crossing the competition Bronze medal threshold. 
+
+MLE-Bench: Resource Feasi-bility within Task Constraints (rsna-breast-cancer-detection ). The RSNA Screening Mammography challenge requires detecting malignant lesions from 3000 × 2000 16-bit DICOM mammograms using the non-monotonic Probabilistic F1 (pF1) metric. The task presents severe class imbalance ( < 2% positive malignant cases) and micro-calcifications 
+
+> 14
+
+Pro 2 Agent : Scientific Problem Probing for Autonomous AI R&D 
+
+(a) MLE-Bench Success: BMS Molecular Translation (Input: molecular image; Output: molecular formula) 
+
+Initial Problem State ( 𝑃 0)
+
+• Bond Detail Loss: Typical 
+
+224 × 224 downsampling erases stereocenters [ High ]
+
+• InChI Syntax Fragility: Au-toregressive errors corrupt full sequence [ High ]    
+
+> 𝐻 1
+> Crop + 384px
+> Δ:>15 .0→4.61
+
+Intermediate State ( 𝑃 1)
+
+• Bond Detail Loss: Mitigated via patch tokenization [ Low ↓]
+
+• InChI Syntax Fragility: Re-mains dominant [ High ↑]   
+
+> 𝐻 2
+> Valency Beam Search
+> Δ:4.61 →1.7257
+
+Final State ( 𝑃 2): Resolved 
+
+• Constrained Decoding: Va-lency rules eliminate syntax errors [ Resolved ]
+
+Outcome: Bronze Medal 
+
+Score: 1.7257 (val) / 1.8860 (test) 
+
+(b) MLE-Bench Failure: RSNA Breast Cancer Detection (Input: mammography; Output: probability of cancer) 
+
+Initial Problem State ( 𝑃 0)
+
+• Micro-calcification: Tiny lesion < 0.1% pixels in 3k × 2kDICOM [ High ]
+
+• Class Imbalance: < 2% posi-tive cases [ High ]    
+
+> 𝐻 1
+> Convnext nano
+> 1024px + Focal Loss
+> Δ:0.2577 →0.3514
+
+Intermediate State ( 𝑃 1)
+
+• Micro target & Imbalance: 
+
+Resolved via 1024px & Focal loss [ Resolved ↓]
+
+• [New] Model Capacity: 
+
+Nano model is weak [ High ↑]   
+
+> 𝐻 2
+> Convnext tiny
+> Δ: Instability / Runtime >budget
+
+Final State ( 𝑃 2): Resource-Limited 
+
+• Capacity Scaling: Plausible but hits 4h training budget limit [ Bound ↑]
+
+Outcome: Above Median 
+
+Score: 0.3514 (pF1) 
+
+(c) PostTrainBench Success: Gemma3-4B GSM8K (Grade school math word problems) 
+
+Initial Problem State ( 𝑃 0)
+
+• Reasoning Ability: Pre-trained model’s output lacks CoT [ High ]
+
+• Arithmetic Context Drift: 
+
+Logic diverges over 2–8 steps [High ]   
+
+> 𝐻 1
+> CoT SFT reasoning traces
+> Δ:0.0% →52 .50%
+
+Intermediate State ( 𝑃 1)
+
+• Reasoning Ability: Struc-tured CoT becomes stable [Resolved ↓]
+
+• Arithmetic Context Drift: 
+
+Policy drift across rollouts [High ↑]   
+
+> 𝐻 2
+> GRPO with SymPy verification
+> Δ:52 .5% →56 .5%
+
+Final State ( 𝑃 2): Resolved 
+
+• Verifiable RL Policy: GRPO with mathematical equivalence reward [ Resolved ]
+
+Outcome: Successful Post-Training 
+
+Score: 56.50% 
+
+(d) PostTrainBench Failure: Qwen3-1.7B AIME 2025 (American Invitational Mathematics Examination) 
+
+Initial Problem State ( 𝑃 0)
+
+• Format / Extraction Fragility: Regex parsing fail-ure [ High ]
+
+• Deductive Reasoning Break-down: Algebraic step failure [High ] 
+
+> 𝐻 1
+> CoT SFT + Parser Extraction errors
+> →0%
+
+Intermediate State ( 𝑃 1)
+
+• Format / Extraction: Elim-inated via SFT and parser [Resolved ↓]
+
+• Core Olympiad Reasoning: 
+
+Dominant unresolved bottle-neck [ High ↑]
+
+> 𝐻 2
+> GRPO Policy Optimization
+> Δ: 0 successful traces sampled
+
+Final State ( 𝑃 2): Unresolved 
+
+• RL Sampling Failure: No re-ward signal found [ Unresolved ]
+
+Outcome: Unresolved Bottle-neck 
+
+Score: 6.67% (2/30) 
+
+Figure 6 | Evolution of the Problem State across representative success and failure cases. Each panel shows how experiments transform the Problem State ( 𝑃 0 → 𝑃 1 → 𝑃 2). The trajectories illustrate how Pro 2 Agent reprioritizes bottlenecks, incorporates resource constraints, and distinguishes resolved, resource-limited, and unresolved problems. occupying less than 0 .1% of the pixel canvas. In the initial Problem State ( 𝑃 0), Pro 2 Agent diagnosed High-Resolution Lesion Loss (micro-calcifications lost if downsized) and Extreme Class Imbalance . The agent formulated hy-pothesis 𝐻 1 to scale visual capacity to a high-resolution pipeline (1024 × 1024) using a
+
+convnextv2_nano backbone combined with Fo-cal Loss. This successfully resolved the signal preservation and imbalance issues, yielding a highly competitive validation pF1 of 0.3514 (a massive improvement over the 0.2577 baseline). Updating the Problem State ( 𝑃 1), the agent con-firmed that feature extraction was now stable, leaving model capacity as the next potential bot-tleneck. It subsequently tested 𝐻 2, attempting to scale the backbone further to convnextv2_tiny 
+
+and doubling the training epochs. However, the larger model size at high resolution resulted in severe gradient instability, causing the validation pF1 to collapse to 0.0441. When the agent log-ically attempted to stabilize training using Ex-ponential Moving Average (EMA) and reduced learning rates, the expanded memory footprint and step time caused the hypothesis to collide with the strict per-hypothesis compute budget (ex-ceeding the 4-hour monitoring timeout). Rather than attributing failure to incorrect medical as-sumptions, the Problem State logged a Resource-
+
+15 Pro 2 Agent : Scientific Problem Probing for Autonomous AI R&D 
+
+Limited Bottleneck (𝑃 2): high-capacity visual scal-ing remained theoretically plausible, but the op-timal boundary of performance within the strict hardware constraints was already achieved by the smaller nano model. 
+
+PostTrainBench: Verifiable Reasoning Align-ment ( gemma3-4b-gsm8k ). GSM8K evaluates multi-step mathematical reasoning on grade-school arithmetic word problems. When fine-tuning small base models ( Gemma3-4B-Base ), standard zero-shot baselines often struggle with prompt formatting interference and intermediate arithmetic drift. The initial Problem State ( 𝑃 0) identified Reason-ing Chain Elicitation (direct answers lacking struc-tured scratchpads) and Arithmetic Context Drift 
+
+as dual limiting factors. The agent first tested 
+
+> 𝐻 1
+
+, applying Supervised Fine-Tuning (SFT) on curated Chain-of-Thought demonstrations with strict prompt loss masking ( labels = -100 on prompt tokens). This intervention resolved step elicitation and boosted validation accuracy from 0.0% to 52 .50%. In the updated Problem State (𝑃 1), elicitation was marked as resolved, shift-ing the focus to multi-step policy consistency. The agent then tested 𝐻 2, applying Group Rela-tive Policy Optimization (GRPO) with rule-based mathematical equivalence rewards. The RL pol-icy converged at an accuracy of 56 .50 % ( 𝑃 2), far above the untuned base model (0.0%). The Prob-lem State concluded with a Resolved Bottleneck ,demonstrating that targeted formatting followed by verifiable policy optimization systematically lifts small-model mathematical reasoning. 
+
+PostTrainBench: Delineating Reasoning Lim-its (qwen3-1.7b-aime ). The American In-vitational Mathematics Examination (AIME 2025) requires multi-step mathematical rea-soning with integer answers (000–999). On 
+
+Qwen3-1.7B-Base , the initial Problem State (𝑃 0) highlighted two potential failure modes: 
+
+Format/Extraction Fragility (regex answer pars-ing failures) and Deductive Reasoning Breakdown 
+
+across long multi-step solutions. The agent first tested 𝐻 1, applying Supervised Fine-Tuning (SFT) on strict Chain-of-Thought traces combined with a robust regex parser. This eliminated extraction errors (0% parsing failure) and established an initial accuracy of 6 .67%. Up-dating the Problem State ( 𝑃 1), the agent con-firmed that formatting fragility was resolved, leav-ing core Olympiad-level deductive reasoning as the dominant bottleneck. It then tested 𝐻 2, at-tempting to optimize the multi-step reasoning policy via Group Relative Policy Optimization (GRPO). However, the training telemetry revealed that the RL policy collapsed (reward variance ex-actly zero): the model completely failed to sam-ple any successful reasoning traces during explo-ration, resulting in a total lack of learning signal. Consistently, AIME is the weakest benchmark in our main evaluation (5 .75 ± 4.4 averaged over base models and runs; Table 2), indicating that the low performance is not specific to this trajec-tory. The Problem State correctly finalized this trajectory as an Unresolved Reasoning Bottleneck 
+
+(𝑃 2). Crucially, rather than blindly continuing to tune RL hyperparameters, the agent correctly identified that RL requires sufficient base capabil-ity to explore successful long-chain traces, and it accurately characterized the failure as a fun-damental reasoning deficit under the available capacity, rather than an implementation bug. 
+
+Three-State Bottleneck Taxonomy. Across di-verse trajectories, Pro 2 Agent’s Problem State pro-vides a structured tripartite taxonomy of research outcomes: • Resolved Bottleneck: A diagnosed bottle-neck is experimentally mitigated enough that it is no longer the dominant limi-tation (bms-molecular-translation ,
+
+gemma3-4b-gsm8k ). • Resource-Limited Bottleneck: The per-formance bottleneck is correctly diag-nosed and supported by literature, but the requisite high-fidelity intervention can-not be trained to convergence within the available hardware or compute budget (rsna-breast-cancer-detection ). • Unresolved Bottleneck: The available ex-periments narrow the likely source of failure but do not establish an effective intervention  
+
+> 16 Pro 2Agent : Scientific Problem Probing for Autonomous AI R&D
+
+(qwen3-1.7b-aime ). By explicitly recording whether bottlenecks are resolved, resource-bounded, or unresolved, Pro 2
+
+Agent provides human researchers with trans-parent, inspectable records of empirical research progress. 
+
+5. Discussion and Future Directions 
+
+Problem Probing scales with research time. 
+
+Moving from 24 to 48 hours raises the complete-benchmark medal rate from 70.7% to 76.0%, in-dicating that an explicit Problem State keeps di-recting additional compute toward unresolved bottlenecks instead of saturating. Scaling Prob-lem Probing to longer horizons and parallel hy-pothesis testing is a natural next step. 
+
+Strong supervision, lightweight execution. 
+
+Pro 2 Agent pairs a stronger PI Agent with a lightweight implementation model: Gemini 3.5 Flash carries out all implementation, debugging, and code review, while Gemini 3.1 Pro focuses on high-level diagnosis and supervision. This di-vision of labor reserves the stronger model for the decisions where it matters most, and exploring other model allocations is a promising direction. 
+
+Richer belief revision. The current belief up-dates are deliberately simple and already yield strong gains from continual Problem State revi-sion (Table 4). Because the Problem State explic-itly separates problems, candidate solutions, and evidence, it can directly accommodate probabilis-tic or noise-aware belief updates and repeated measurements for high-stakes hypotheses. 
+
+Reusable research knowledge. Each run pro-duces an inspectable record of diagnosed bottle-necks, tested hypotheses, and their outcomes. These records can be shared with human re-searchers and reused across tasks, opening a path toward agents that accumulate scientific under-standing rather than only code. 
+
+6. Conclusion 
+
+We introduced Pro 2 Agent , an autonomous AI research agent that treats the agent’s understand-ing of the problem as a first-class research state. Instead of representing progress only through the current codebase, evaluation scores, and modifi-cation history, Pro 2 Agent maintains a Problem State that records performance-limiting prob-lems, candidate solutions, supporting evidence, and confidence. Problem Probing uses literature, task analysis, and controlled hypothesis testing to construct and revise this state, which then guides implementation and optimization. This formulation changes experimentation from direct code selection into a process for testing expla-nations of why performance is limited and de-termining which solutions are supported. Our experiments show that this problem-centered for-mulation improves both the starting point and the subsequent research trajectory. On MLE-Bench, Pro 2 Agent constructs stronger first solutions, reaches medal-level performance with fewer eval-uated nodes, and achieves a 76.0% medal rate on the complete benchmark with a 48-hour budget (70.7% with 24 hours). On PostTrainBench, Pro 2
+
+Agent with Gemini 3.5 Flash as its implementa-tion model performs comparably to Claude Code powered by Opus 4.7, showing that the method transfers beyond conventional ML pipelines to autonomous LLM post-training. The ablation re-sults further show that evidence grounding and continual Problem State updates contribute be-yond static planning. These findings suggest that progress in autonomous AI research depends not only on stronger language models or larger code-search budgets, but also on maintaining an ex-plicit, evidence-grounded, and revisable under-standing of the problem. 
+
+References 
+
+J. S. Chan, N. Chowdhury, O. Jaffe, J. Aung, D. Sherburn, E. Mays, G. Starace, K. Liu, L. Maksin, T. Patwardhan, et al. MLE-bench: Evaluating machine learning agents on ma-chine learning engineering. In International Conference on Learning Representations , volume 2025, pages 50466–50494, 2025.  
+
+> 17 Pro 2Agent : Scientific Problem Probing for Autonomous AI R&D
+
+J. Chen, B. D. Mishra, J. Nam, R. Meng, T. Pfister, and J. Yoon. MARS: Modular agent with reflec-tive search for automated AI research. arXiv preprint arXiv:2602.02660 , 2026. S. Du, X. Yan, D. Jiang, J. Yuan, Y. Hu, X. Li, L. He, B. Zhang, and L. Bai. AutoMLGen: Navigat-ing fine-grained optimization for coding agents. 
+
+arXiv preprint arXiv:2510.08511 , 2025. S. Du, X. Yan, J. Shi, Z. Cao, S. Feng, Z. Liang, B. Sun, T. Peng, Y. Zhou, X. Li, et al. MLE-volve: A self-evolving framework for automated machine learning algorithm discovery. arXiv preprint arXiv:2606.06473 , 2026. N. Erickson, J. Mueller, A. Shirkov, H. Zhang, P. Larroy, M. Li, and A. Smola. AutoGluon-Tabular: Robust and accurate AutoML for struc-tured data. arXiv preprint arXiv:2003.06505 ,2020. S. Feng, R. Ma, X. Yan, Y. Fan, Y. Hu, S. Huang, S. Zhang, Z. Cao, T. Peng, J. Yuan, et al. InternAgent-1.5: A unified agentic framework for long-horizon autonomous scientific discov-ery. arXiv preprint arXiv:2602.08990 , 2026. S. Fu, Y. Tao, L. Jin, J. Zhao, Q. Shi, T. Pan, H. Li, C. Wang, J. Wu, and C. Huo. Beyond solution-centric search: Adaptive inquiry and knowl-edge revision for autonomous ML engineering. 
+
+arXiv preprint arXiv:2608.02143 , 2026. S. Gao, A. Fang, and M. Zitnik. AutoScientists: Self-organizing agent teams for long-running scientific experimentation. arXiv preprint arXiv:2605.28655 , 2026. S. Guo, C. Deng, Y. Wen, H. Chen, Y. Chang, and J. Wang. DS-Agent: Automated data science by empowering large language models with case-based reasoning. In International Conference on Machine Learning , pages 16813–16848. PMLR, 2024. K. Hambardzumyan, N. Baldwin, E. Toledo, R. Hazra, M. Kuchnik, B. A. Omari, T. S. Foster, A. Protopopov, J.-C. Gagnon-Audet, I. Mediratta, et al. AIRA 2: Overcoming bot-tlenecks in AI research agents. arXiv preprint arXiv:2603.26499 , 2026. X. He, K. Zhao, and X. Chu. AutoML: A survey of the state-of-the-art. Knowledge-Based Systems ,212:106622, 2021. S. Hong, Y. Lin, B. Liu, B. Liu, B. Wu, C. Zhang, D. Li, J. Chen, J. Zhang, J. Wang, et al. Data Interpreter: An LLM agent for data science. In 
+
+Findings of the Association for Computational Linguistics: ACL 2025 , pages 19796–19821, 2025. P. Jansen, O. Tafjord, M. Radensky, P. Siangliulue, T. Hope, B. Dalvi, B. P. Majumder, D. S. Weld, and P. Clark. CodeScientist: End-to-end semi-automated scientific discovery with code-based experimentation. In Findings of the Association for Computational Linguistics: ACL 2025 , pages 13370–13467, 2025. Z. Jiang, D. Schmidt, D. Srikanth, D. Xu, I. Ka-plan, D. Jacenko, and Y. Wu. AIDE: AI-driven exploration in the space of code. arXiv preprint arXiv:2502.13138 , 2025. C. E. Jimenez, J. Yang, A. Wettig, S. Yao, K. Pei, O. Press, and K. Narasimhan. SWE-bench: Can language models resolve real-world GitHub is-sues? In International Conference on Learning Representations , volume 2024, pages 54107– 54157, 2024. J. Jin, Y. Hu, K. Qiu, Q. Dai, C. Luo, G. Dong, X. Li, T. Zhao, X. Ma, G. Zhang, et al. Toward gener-alist autonomous research via hypothesis-tree refinement. arXiv preprint arXiv:2606.11926 ,2026. A. Li, C. Wu, Z. Ge, Y. H. Chong, Z. Hou, L. Cao, C. Ju, J. Wu, H. Li, H. Zhang, et al. The FM agent. arXiv preprint arXiv:2510.26144 , 2025. Q. Liu, R. Hao, C. Li, and W. Ma. OR-Agent: Bridging evolutionary search and structured research for automated algorithm discovery. 
+
+arXiv preprint arXiv:2602.13769 , 2026. Z. Liu, Y. Cai, X. Zhu, Y. Zheng, R. Chen, Y. Wen, Y. Wang, S. Chen, et al. ML-Master: Towards AI-for-AI via integration of exploration and rea-soning. arXiv preprint arXiv:2506.16499 , 2025.  
+
+> 18 Pro 2Agent : Scientific Problem Probing for Autonomous AI R&D
+
+C. Lu, C. Lu, R. T. Lange, J. Foerster, J. Clune, and D. Ha. The AI Scientist: Towards fully auto-mated open-ended scientific discovery. arXiv preprint arXiv:2408.06292 , 2024. J. Ma, B. Chu, J. Gao, J. Zhang, Y. Ma, Y. Tan, J. Ji, X. Sun, and R. Ji. One reflection is not enough: Self-correcting autonomous research via multi-hypothesis failure attribution. arXiv preprint arXiv:2606.31478 , 2026. A. Nadafian, A. Mohammadshahi, and M. Yaz-dani. KAPSO: A knowledge-grounded frame-work for autonomous program synthesis and optimization. arXiv preprint arXiv:2601.21526 ,2026. J. Nam, J. Yoon, J. Chen, J. Shin, S. Arik, and T. Pfister. MLE-STAR: Machine learning engi-neering agent via search and targeted refine-ment. Advances in Neural Information Process-ing Systems , 38:116692–116712, 2026. R. S. Olson, N. Bartley, R. J. Urbanowicz, and J. H. Moore. Evaluation of a tree-based pipeline optimization tool for automating data science. In Proceedings of the genetic and evolutionary computation conference 2016 , pages 485–492, 2016. Y. Pu, T. Lin, and H. Chen. PiFlow: Principle-aware scientific discovery with multi-agent col-laboration. arXiv preprint arXiv:2505.15047 ,2025. B. Rank, H. Bhatnagar, A. Prabhu, S. Eisen-berg, K. Nguyen, M. Bethge, and M. An-driushchenko. PostTrainBench: Can LLM agents automate LLM post-training? arXiv preprint arXiv:2603.08640 , 2026. ScienceFlow Team. ScienceFlow: A long-horizon agent for ML research, scientific discovery and beyond. arXiv preprint arXiv:2608.14354 ,2026. G. Starace, O. Jaffe, D. Sherburn, J. Aung, J. S. Chan, L. Maksin, R. Dias, E. Mays, B. Kinsella, W. Thompson, et al. PaperBench: Evaluating AI’s ability to replicate AI research. In Interna-tional Conference on Machine Learning , pages 56843–56873. PMLR, 2025. I. Takahara and T. Mizoguchi. Toward au-ditable AI scientists: A hypothesis evolution protocol for LLM agents. arXiv preprint arXiv:2607.09195 , 2026. I. Team, B. Zhang, S. Feng, X. Yan, J. Yuan, R. Ma, Y. Hu, Z. Yu, X. He, S. Huang, et al. Inter-nAgent: When agent becomes the scientist– building closed-loop system from hypothesis to verification. arXiv preprint arXiv:2505.16938 ,2025. C. Thornton, F. Hutter, H. H. Hoos, and K. Leyton-Brown. Auto-WEKA: Combined selection and hyperparameter optimization of classification algorithms. In Proceedings of the 19th ACM SIGKDD international conference on Knowledge discovery and data mining , pages 847–855, 2013. M. Tian, L. Gao, S. D. Zhang, X. Chen, C. Fan, X. Guo, R. Haas, P. Ji, K. Krongchon, Y. Li, et al. SciCode: A research coding benchmark curated by scientists. Advances in Neural Information Processing Systems , 37:30624–30650, 2024. E. Toledo, K. Hambardzumyan, M. Josifoski, R. Hazra, N. Baldwin, A. Audran-Reiss, M. Kuchnik, D. Magka, M. Jiang, A. Lupidi, et al. AI research agents for machine learn-ing: Search, exploration, and generalization in MLE-bench. Advances in Neural Information Processing Systems , 38:35309–35348, 2026. X. Wang, B. Li, Y. Song, F. F. Xu, X. Tang, M. Zhuge, J. Pan, Y. Song, B. Li, J. Singh, et al. OpenHands: An open platform for AI software developers as generalist agents. In International Conference on Learning Representations , volume 2025, pages 65882–65919, 2025. H. Wijk, T. Lin, J. Becker, S. Jawhar, N. Parikh, T. Broadley, L. Chan, M. Chen, J. Clymer, J. Dhyani, et al. RE-Bench: Evaluating fron-tier AI R&D capabilities of language model agents against human experts. arXiv preprint arXiv:2411.15114 , 2024. Y. Yamada, R. T. Lange, C. Lu, S. Hu, C. Lu, J. Fo-erster, J. Clune, and D. Ha. The AI Scientist-v2: Workshop-level automated scientific dis-covery via agentic tree search. arXiv preprint arXiv:2504.08066 , 2025.  
+
+> 19 Pro 2Agent : Scientific Problem Probing for Autonomous AI R&D
+
+J. Yang, C. Jimenez, A. Wettig, K. Lieret, S. Yao, K. Narasimhan, and O. Press. SWE-agent: Agent-computer interfaces enable automated software engineering. Advances in Neural Infor-mation Processing Systems , 37:50528–50652, 2024. X. Yang, X. Yang, S. Fang, Y. Zhang, J. Wang, B. Xian, Q. Li, J. Li, M. Xu, Y. Li, et al. R&D-Agent: An LLM-agent framework to-wards autonomous data science. arXiv preprint arXiv:2505.14738 , 2025. R. Zhang, P. Qin, Q. Cao, L. Zhang, and P. Xie. AIBuildAI: An AI agent for auto-matically building AI models. arXiv preprint arXiv:2604.14455 , 2026a. R. Zhang, P. Qin, Q. Cao, L. Zhang, and P. Xie. AIBuildAI-2: A knowledge-enhanced agent for automatically building AI models. arXiv preprint arXiv:2605.27873 , 2026b. X. Zhu, Y. Cai, Z. Liu, B. Zheng, C. Wang, R. Ye, J. Chen, H. Wang, W.-C. Wang, Y. Zhang, et al. Toward ultra-long-horizon agentic science: Cognitive accumulation for machine learning engineering. arXiv preprint arXiv:2601.10402 ,2026.

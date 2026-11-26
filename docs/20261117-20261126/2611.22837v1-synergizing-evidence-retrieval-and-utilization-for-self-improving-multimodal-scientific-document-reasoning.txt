@@ -1,0 +1,579 @@
+Title: Synergizing Evidence Retrieval and Utilization for Self-Improving Multimodal Scientific Document Reasoning
+
+URL Source: https://arxiv.org/pdf/2611.22837v1
+
+Published Time: Wed, 18 Nov 2026 03:13:42 GMT
+
+Number of Pages: 18
+
+Markdown Content:
+# Synergizing Evidence Retrieval and Utilization for Self-Improving Multimodal Scientific Document Reasoning 
+
+## Frank Nie 1,∗ Ethan B. Liu 1,∗,† Yuan Zhu 1,∗ Jindong Han 1,†
+
+1Shandong University, China 
+
+> ∗
+
+Equal contribution. †Corresponding author. 
+
+## Abstract 
+
+Scientific document reasoning requires an agent to acquire and integrate evidence distributed across text, figures, and tables. Retrieval can identify relevant sources while missing complementary support, and answer-level feedback alone does not reveal whether an error stems from evidence ac-quisition or evidence use. We present an agentic Retriever– Perceiver–Reasoner framework for multimodal scientific document reasoning. The Retriever sequentially selects source-aligned evidence under a context budget. Given the selected evidence and question, the Perceiver constructs a question-conditioned latent ontology, an implicit organiza-tion of multimodal evidence in a shared continuous space. The Reasoner combines this latent guidance with the orig-inal sources to produce grounded answers. We train the three components through diagnostic-guided co-evolution: alternating updates optimize them with a shared answering reward, while Retrieval Potential Feedback (RPF) and La-tent Efficacy Feedback (LEF) identify questions that need better retrieval or latent guidance and direct targeted re-sampling. Across four benchmarks and seven evaluation settings, our framework obtains average scores of 69.9 and 75.0 with 7B and 8B Reasoner backbones, exceeding the strongest baseline by 4.0 and 9.1 points, respectively. 
+
+## 1. Introduction 
+
+Scientific document reasoning enables researchers to inter-pret prior findings and identify promising directions for fu-ture research [19]. Answering a question about a scientific paper requires identifying its claims, the evidence support-ing them, and the conditions under which they hold [6, 10]. Because this information is distributed across text, figures, and tables, reliable answers require both acquiring sufficient evidence and integrating complementary information across 
+
+> *
+
+Equal contribution. 
+
+> †
+
+Corresponding author. (a) Conventional Retrieve-then-Reason Pipeline (b) Ours: Co-Evolving Retriever, Perceiver and Reasoner       
+
+> Scientific Paper
+> Retriever
+> Figure Text
+> Disconnected Evidence
+> ×Missing Complementary Evidence
+> Retrieved Sources
+> Reasoner Incomplete Answer
+> Relevant Sources, fragmented evidence integration
+> Scientific Paper
+> Retriever
+> Perceiver
+> Question-Conditioned Perception
+> Table
+> Retrieved Evidence
+> Figure
+> Text
+> Connect Complementary Evidence
+> Question-Conditioned Latent Ontology
+> Reasoner
+> Grounded Answer Original Evidence + Latent Ontology
+> Next Cycle Diagnostic-Guided Co-Evolution
+> Perceiver Retriever Reasoner
+> Learn what to acquire and how to use it together
+
+Figure 1. Motivation and overview of our agentic framework. (a) Conventional retrieve-then-reason pipelines may retrieve relevant sources without integrating complementary multimodal evidence. (b) Our framework couples relation-aware retrieval with question-conditioned latent ontology construction, allowing the Reasoner to combine latent guidance with original sources. Diagnostic-guided co-evolution further coordinates evidence acquisition and utiliza-tion through a shared answering reward and paired diagnostics. 
+
+modalities [22, 24]. Although multimodal large language models provide a powerful foundation for this task, access to the full document does not ensure that the necessary evi-dence will be located or used effectively [21, 34]. Existing approaches address evidence acquisition and utilization from complementary directions. Retrieval and evidence localization methods [7, 34, 37] identify relevant document content, whereas evidence-guided and agentic reasoning methods [27, 29] gather or organize evidence for answering. The two capabilities, however, remain loosely coupled: a relevant retrieved set may still lack complemen-arXiv:2611.22837v1 [cs.AI] 17 Nov 2026 tary support, while available text, figures, and tables may not be brought together into a coherent answer. As Fig-ure 1(a) illustrates, a one-way retrieve-then-reason pipeline cannot tell whether an incomplete answer reflects missing evidence or a failure to use what has already been retrieved. Better interpretation cannot recover evidence that was never retrieved, while the value of a source depends on how ef-fectively the current model can interpret it. This recipro-cal dependence motivates learning evidence acquisition and utilization together. To bring these capabilities together, we propose an agen-tic framework built around a Retriever-Perceiver-Reasoner architecture, illustrated in Figure 1(b). The retriever se-quentially selects passages, figures, and tables while pre-serving their original document locations. Each selection is conditioned on the question, the evidence acquired so far, and the remaining retrieval budget. Given the selected evi-dence, the perceiver performs on-demand multimodal latent perception to construct a question-conditioned latent ontol-ogy, i.e., an implicit organization of relationships among textual and visual evidence. The reasoner then uses the la-tent guidance alongside the original retrieved evidence to generate a grounded answer, combining cross-modal orga-nization with direct access to source details. We train the three components through a co-evolutionary agentic training strategy. Following supervised initializa-tion, we alternately update the perceiver, retriever, and rea-soner using a shared answer-quality reward. This procedure allows improvements in perception and reasoning to re-shape which evidence is useful to retrieve, while updates to retrieval change the evidence available for latent organiza-tion and answer generation. Since answer-level reward pro-vides limited supervision about which capability constrains performance, we further introduce two diagnostic signals. Retrieval Potential Feedback (RPF) compares answer qual-ity obtained from annotated and retrieved evidence under the same perceiver and reasoner. A positive gap in favor of annotated evidence indicates that improving retrieval could improve answer quality. Latent Efficacy Feedback (LEF) compares answer quality without and with latent guidance under the same retrieved evidence. A positive gap in fa-vor of omitting latent guidance indicates that the current guidance, or how it is used, may reduce answer quality. We use RPF and LEF to direct targeted resampling toward the retriever and the perceiver-reasoner pair, respectively. Together, alternating component updates and diagnostic-guided resampling coordinate the self-improvement of evi-dence acquisition and utilization. Our contributions are: • We introduce a retriever-perceiver-reasoner agentic framework for multimodal scientific document reasoning that coordinates adaptive evidence retrieval, on-demand latent perception, and grounded reasoning over the origi-nal retrieved evidence. • We develop a co-evolutionary agentic training strategy that alternates updates of the three components and in-corporates dual diagnostic feedback to prioritize learning from instances with retrieval limitations or ineffective la-tent guidance. • We evaluate our framework on four benchmarks across seven settings. With 7B and 8B reasoner backbones, it achieves average scores of 69.9 and 75.0, outperforming the strongest baseline by 4.0 and 9.1 points, respectively. 
+
+## 2. Related Work 
+
+Scientific Multimodal Document Reasoning. Scientific document understanding requires connecting findings ex-pressed through text, figures, and tables. ChartQA [22] evaluates visual and numerical chart reasoning, while CharXiv [31] targets chart understanding and reasoning in scientific papers. Multimodal ArXiv [16] and MM-Sci [18] extend the evaluation of scientific figure under-standing across disciplines. SPIQA [24] places figure and table questions within the context of scientific papers, while M3SciQA [15] extends evaluation to reasoning across sci-entific papers and their cited documents. SciMDR [6] pro-vides evidence-grounded reasoning data for full-document question answering. Together, these benchmarks highlight the need to locate question-relevant sources across docu-ments and integrate their textual and visual information to produce grounded answers. 
+
+Evidence Grounding and Utilization. Existing ap-proaches address evidence acquisition and utilization from complementary perspectives. MIRAGE [32], VisRAG [37], and M3DocRAG [7] explore multimodal evidence re-trieval, while DocSeeker [34], VisRAG2.0 [27], and Vi-DoRAG [29] further investigate evidence localization, grounding, and iterative reasoning. Beyond retrieval and inference-time evidence handling, CLaRa [12] jointly opti-mizes retrieval and generation, while PRCO [23] co-evolves perception and reasoning. Despite these advances, acquir-ing relevant sources does not guarantee effective integra-tion of complementary multimodal evidence, and answer-level feedback alone provides limited insight into whether failures arise from evidence acquisition or utilization. Our framework addresses these challenges by coupling adap-tive evidence retrieval with question-conditioned latent on-tology construction and introducing paired diagnostics to guide component-specific learning during co-evolution. 
+
+## 3. Method 
+
+3.1. Agentic Task Formulation 
+
+We study agentic question answering over long multimodal scientific documents. Given a complete document D =Perceiver Reasoner 2 Alternating Component Co-Adaptation 
+
+1 Diagnostic-Guided Resampling 3 Paired Diagnostic Feedback 
+
+Fresh Rollouts Updated Model 
+
+Next Cycle 
+
+a Perceiver Update   
+
+> Retrieved Evidence E
+> Figure Table Text
+> Question q
+> Question-Evidence Query Induction
+> Queries Q
+> Cross-Modal Latent Consolidation
+> Former + Latent Projection
+> Output slots
+> Question-conditioned Latent Ontology Z
+> On-Demand Latent Ontology Construction
+
+b Retriever Update 
+
+> Source Candidates
+
+q Frozen Reranker 
+
+> Adaptive Selection Policy
+> Question + Selected Evidence
+> STOP
+> Evidence E
+> Source Selection / STOP
+
+c Reasoner Update 
+
+> Original Evidence E
+> Latent Ontology Z
+
+q Reasoning + Answer    
+
+> Update order
+> Multi-Faceted Answer Supervision Answer Quality Evidence Agreement Latent Gain
+> Update one component; keep the other two fixed
+> Feedback Pools
+> RPF Pool
+> LEF Pool
+
++      
+
+> Regular Questions
+> Mixed Training Batch
+> RPF Retriever
+> LEF +Perceiver + Reasoner
+> Resample questions, not trajectories
+> Retrieval Potential Feedback (RPF) Fixed Perceiver + Reasoner
+> Rubric-Based Evaluation
+> Rubric-Based Answer Score Retrieved E
+> Annotated E*
+> Z
+> Z* Retrieved Annotated
+
+} Illustrative Gap    
+
+> RPF Pool Positive Gap
+> Latent Efficacy Feedback (LEF) Fixed Evidence + Reasoner
+> Rubric-Based Evaluation
+> Rubric-Based Answer Score Without Z
+> With Z
+> +Without Z With Z
+
+} Illustrative Gap 
+
+> LEF Pool Positive Gap
+> Feedback from current-cycle training questions
+> Update order
+> Retriever
+> Evidence Features
+
+Figure 2. Overview of diagnostic-guided co-evolution. (1) Diagnostic-guided resampling combines regular questions with RPF- or LEF-selected questions for component-specific training. (2) Alternating component co-adaptation sequentially updates the Perceiver, Retriever, and Reasoner under a shared answering reward, keeping the other two components fixed at each update. (3) Paired diagnostic feedback uses RPF to compare responses based on retrieved and annotated evidence, and LEF to compare responses with and without latent guidance. Positive score gaps determine the feedback pools for the next training cycle. 
+
+(X, V ) and a question q, the agent generates an evidence-grounded response y ∼ pΩ(· | D, q ), comprising a reason-ing trace and a final answer. Here, X denotes the document text, V contains its figures and tables with captions, and Ω
+
+denotes the trainable parameters. The agent operates through three stages, implemented by a Retriever, a Perceiver, and a Reasoner. Given D, it first constructs a source-aligned candidate pool C(D) of passages, figures, and tables. At step t, the agent state st
+
+encodes the current phase ξt ∈ { s, p, r}, the question, se-lected sources, candidate features, and the latent represen-tation when available. The phase-dependent action space is 
+
+A(st) = Aξt (st), defined as 
+
+As(st) = {ae : e ∈ C t} ∪ { astop },
+
+Ap(st) = {ap}, Ar(st) = {ar(y) : y ∈ Y} . (1) 
+
+Here, Ct ⊆ C (D) denotes the eligible candidates, and Y is the response space. Starting from S0 = ∅, the Retriever uses its policy πϕ(· | st) to sequentially select sources, up-dating St+1 = St ∪ { e}, or terminates retrieval by select-ing astop . Once retrieval terminates at step T , the selected sources are packed into evidence E, and the Perceiver con-structs a question-conditioned latent ontology Z. The Rea-soner then generates a response using both the original evi-dence and the latent ontology: 
+
+E = Pack( ST ), Z = Cψ (E, q ), y ∼ pθ (· | E, q, Z ). (2) 
+
+The latent ontology provides complementary guidance for multimodal evidence integration, while the original sources remain directly accessible to the Reasoner. The parameter blocks ϕ, ψ, and θ govern the Retriever, Perceiver, and Rea-soner, respectively, with Ω = {ϕ, ψ, θ }. Figure 2 illustrates the overall architecture and co-evolutionary training proce-dure. 
+
+3.2. Synergistic Evidence Acquisition and Percep-tion 
+
+Effective multimodal reasoning requires not only acquiring relevant evidence but also integrating complementary infor-mation across modalities. These two capabilities are inter-dependent: retrieved sources may remain poorly connected, while improved interpretation cannot recover missing evi-dence. We therefore couple adaptive source retrieval with on-demand latent perception. 
+
+3.2.1. Relation-Aware Adaptive Retrieval 
+
+We introduce a Retriever that sequentially selects passages, figures, and tables from the complete document to support subsequent perception and reasoning. Given a document 
+
+D, a fixed rule-based procedure first constructs a source-aligned candidate pool C(D) independently of the ques-tion and gold annotations. Each candidate retains its source identity and, for textual content, its original source interval. The same candidate construction and packing procedures are applied during training and inference (Appendix A.4). The Retriever selects evidence conditioned on the ques-tion, previously acquired sources, and remaining retrieval budget, subject to limits of Kmax source units and BE
+
+evidence tokens. A frozen multimodal reranker provides question–candidate representations and relevance scores, which are fused with candidate, selection, and budget fea-tures. To capture document structure and cross-candidate dependencies, we employ two complementary mechanisms: explicit structural modeling and global candidate interac-tions. Specifically, we construct a source-relation graph with candidates as nodes, connecting overlapping tex-tual blocks within the same section and linking text to referenced figures and tables, with self-loops preserving candidate-specific information. A message-passing layer propagates structural information over the graph, after which a candidate-level Transformer captures global inter-actions among candidates. Finally, candidate-selection and stopping heads produce action scores uϕ(a, s t), defining the retrieval policy as         
+
+> πϕ(a|st) = exp( uϕ(a, s t)/τ r)
+> P
+> b∈A s(st)exp( uϕ(b, s t)/τ r),(3)
+
+where τr > 0 is the sampling temperature. At each step, the eligible set Ct excludes previously se-lected, incompatible, and over-budget candidates. Retrieval terminates when the policy selects astop , the source limit is reached, or no eligible candidates remain. The selected sources are then packed into evidence E, merging overlap-ping textual intervals while preserving the original visual content for subsequent perception and reasoning. 
+
+3.2.2. Question-Conditioned Latent Ontology 
+
+To realize this complementary perception, we introduce a Perceiver that organizes retrieved multimodal evidence into a shared latent space. We term this implicit, question-conditioned organization a latent ontology . Given the re-trieved evidence E and question q, the Perceiver constructs 
+
+Z = Cψ (E, q ), learning to organize question-relevant mul-timodal evidence through supervision from the Reasoner’s answering objective. 
+
+Perceiver: Latent Ontology Learning. The Perceiver comprises two components: a QueryBuilder for evidence-aware query generation and a Latent Evidence Consolidator for cross-modal integration. 
+
+(i) Question-Evidence Query Induction. Effective per-ception must account for both the question and the retrieved evidence. Let HE and Hq denote their respective features extracted by the frozen multimodal backbone. The Query-Builder uses Nq learnable query slots to attend jointly to both representations and generate evidence-aware queries 
+
+Q, guiding subsequent consolidation toward information relevant to the question and available in retrieved sources. 
+
+(ii) Cross-Modal Latent Consolidation. Guided by Q,the Latent Evidence Consolidator organizes multimodal ev-idence directly in hidden-state space, without an interme-diate textual summary. Specifically, we concatenate the evidence features HE , query tokens Q, and M learnable output slots U , and process them with a backbone-specific Former that reuses the corresponding pretrained language-model decoder with a dedicated Perceiver LoRA adapter. We extract the output-slot hidden states and project them into the Reasoner’s embedding space to obtain the latent ontology:                       
+
+> Q= QB ψ(HE, H q),HU= Former ψ([ HE;Q;U]) U,Z=HUWZ+bZ∈RM×d.(4)
+
+Here, [·; ·] denotes sequence concatenation, U selects the output-slot hidden states, and d is the Reasoner’s embed-ding dimension. 
+
+Reasoner: Complementary Evidence Integration. 
+
+Although the latent ontology organizes question-relevant multimodal information, its fixed-length representation may not preserve all source-level details. The Reasoner there-fore conditions generation on the question q, original evi-dence E, and latent ontology Z. While Z provides compact cross-modal guidance, E retains the original textual and vi-sual details needed for grounded reasoning. Specifically, we append Z to the native multimodal embeddings of the evidence–question prompt and jointly prefill the resulting sequence before autoregressively generating the reasoning trace and final answer. This design allows latent guidance to complement, rather than replace, the original evidence. 
+
+3.3. Diagnostic-Guided Co-Evolutionary Training 
+
+Reasoning-Aligned Perceiver Initialization. The Per-ceiver is initialized to organize multimodal evidence in a form that facilitates downstream reasoning. We use 7,000 examples from the SciMDR training set [6], containing questions, annotated evidence, and reference responses. To isolate perception learning from retrieval errors, we bypass the Retriever and directly provide annotated evidence E∗.The Perceiver constructs Z = Cψ (E∗, q ), which is jointly processed with the original evidence by a frozen Reasoner. Using teacher forcing, we compute the mean per-token neg-ative log-likelihood ℓZ of the reference response y∗, includ-ing its reasoning trace and final answer. The initialization objective is LI = ℓZ . Only the Perceiver parameters ψ are updated, with gradients propagated through the frozen Rea-soner to optimize the latent ontology. 
+
+Evidence-Aligned Retriever Initialization. The Per-ceiver initialization provides a reasoning-aligned represen-tation, but the Retriever must additionally learn to ac-quire supporting evidence from the complete document. We therefore initialize the Retriever using the same 7,000 SciMDR training examples. Specifically, we align the anno-tated evidence E∗ with the automatically constructed can-didate pool C(D) from Section 3.2.1, establishing source-level supervision for retrieval. Rather than prescribing a fixed selection order, we eval-uate each action by the quality of the resulting evidence set. At state st, let St ⊕ a denote the selected set after taking ac-tion a, with the STOP action leaving St unchanged. The tar-get action score is defined as vt,a = Fret (St ⊕a, E ∗), where 
+
+Fret equally averages source-aligned text and visual F1 over active modalities, balancing annotated-evidence coverage against the inclusion of unannotated content. Since mul-tiple actions may yield similarly effective evidence sets, we adopt set-valued supervision rather than enforcing a unique selection order. Specifically, for a tolerance δ ≥ 0, we de-fine the near-optimal action set as         
+
+> A+(st) =
+> 
+> a∈ A s(st) : vt,a ≥max
+> b∈A s(st)vt,b −δ
+> 
+> .(5)
+
+The initialization objective combines action-score regres-sion with probability-mass supervision over this set:         
+
+> LII (st) = 1
+> |A s(st)|
+> X
+> a∈A s(st)
+>  uϕ(a, s t)−vt,a
+> 2
+> −λalog X
+> a∈A +(st)
+> πϕ(a|st),
+> (6)
+
+where λa ≥ 0 balances score calibration and action se-lection. Training covers both annotation-guided selection paths and policy-visited partial selections. Only the Re-triever parameters ϕ are updated, while the reranker and other components remain frozen. Further details of evi-dence alignment and scoring are provided in Appendix A.4. 
+
+Diagnostic-Guided Co-Evolution. Following supervised initialization, the three components must co-adapt: retrieval determines the evidence available for perception and rea-soning, while downstream answering provides feedback for improving retrieval. We therefore introduce a diagnostic-guided co-evolution strategy that alternates updates of the three components under a shared answering reward, with paired diagnostics directing subsequent learning. 
+
+Alternating Component Co-Adaptation. Starting from the initialized Retriever and Perceiver, we initialize a separate Reasoner adapter with parameters θ and sequen-tially update the three components:       
+
+> Ωk+1 = Uθ◦ U ϕ◦ U ψ
+> (Ω k),(7)
+
+where Ub updates only parameter block b, keeping the other components fixed. Following the right-to-left update order, the Perceiver first adapts its latent ontology to the currently retrieved evidence while the Reasoner remains fixed. The Retriever then updates its selection policy using answering feedback from the updated Perceiver and fixed Reasoner. Finally, the Reasoner adapts to the updated retrieval results and latent guidance. Each update uses fresh rollouts gener-ated by the current model, and the resulting parameters are carried forward to the next update. 
+
+Multi-Faceted Answer Supervision. To jointly opti-mize evidence acquisition, latent perception, and reason-ing, we introduce a shared reward that evaluates both an-swer quality and the contributions of retrieved evidence and latent guidance. For open-ended scientific question an-swering, we construct reference-grounded rubrics follow-ing prior work [11, 38]. Given a question q and reference answer a∗, a language-model compiler decomposes the an-swer into independently assessable claims with importance weights and partial-credit anchors. A judge evaluates a gen-erated response y as        
+
+> S(y|q) =
+> PJq
+> j=1 wjgj(y)
+> PJq
+> j=1 wj
+> ,(8)
+
+where Jq is the number of claims, wj > 0 denotes the im-portance weight, and gj (y) ∈ [0 , 1] measures the satisfac-tion of claim j. Further details of rubric construction are provided in Appendix A.5. For each question, we sample G retrieval trajectories, yielding evidence sets Ei and corresponding latent ontolo-gies Zi = Cψ (Ei, q ). For each trajectory, the Reasoner generates paired responses with and without Zi, keeping the evidence, question, and decoding settings identical. Let SZi
+
+and S0 
+
+> i
+
+denote their respective rubric scores. We define the shared reward as          
+
+> Ri=SZi+λret Fret (Ei, E ∗) + λgain (SZi−S0
+> i),(9)
+
+where the three terms measure answer quality, agreement with annotated evidence, and the contribution of latent guid-ance, respectively. The reward weights remain fixed across components and training cycles. We optimize the Perceiver, Retriever, and Reasoner in turn using GRPO [25], updat-ing only the active component while keeping the other two fixed. Annotated evidence and reference-grounded rubrics are used exclusively for reward computation. 
+
+Paired Diagnostic Feedback. Although the shared re-ward drives joint optimization, answer-level performance alone does not reveal whether further improvements should target evidence acquisition or latent guidance. We therefore introduce two complementary diagnostics that isolate these two potential sources of improvement. 
+
+(i) Retrieval Potential Feedback (RPF). RPF identifies questions for which improved evidence acquisition could benefit the current perception–reasoning pipeline. With the Perceiver and Reasoner fixed, we replace the retrieved evidence E with annotated evidence E∗ and recompute the corresponding latent ontology Z∗ = Cψ (E∗, q ). Let 
+
+Sgold (q) and SZ (q) denote the rubric scores of freshly gen-erated responses using annotated and retrieved evidence, re-spectively, with their corresponding latent representations. The retrieval potential is defined as      
+
+> dret (q) = Sgold (q)−SZ(q)
+> +,(10)
+
+Table 1. Comparison with general-purpose MLLMs, reasoning-oriented MLLMs, document-specialized models, and task-adapted back-bones. Avg. is the unweighted mean over seven settings. Bold and underline denote the best and second-best results in each column.                                                                                                                                                                                                                                                             
+
+> Method Backbone Size ChartQA CharXiv-D CharXiv-R SPIQA-A SPIQA-B SPIQA-C SciMDR-Eval Avg. General-purpose MLLMs
+> Qwen2.5-VL-7B 7B 86.4 65.0 37.7 66.4 56.6 48.9 19.8 54.4 Qwen3-VL-8B-Instruct 8B 87.4 74.2 40.1 73.2 64.0 62.3 34.2 62.2 Keye-VL-1.5-8B 8B 85.8 65.8 39.4 59.6 56.1 49.3 65.2 60.2 LLaVA-OneVision-1.5-8B 8B 85.9 66.3 32.9 66.0 62.7 51.1 15.5 54.3 InternVL3-8B 8B 86.2 66.7 34.6 59.6 46.9 40.8 16.8 50.2 InternVL3.5-8B 8B 85.4 70.6 40.5 67.1 64.9 64.5 60.4 64.8 Eagle2.5-8B 8B 86.4 27.3 10.1 50.9 56.1 40.4 51.0 46.0 Penguin-VL-8B 8B 88.2 74.7 41.8 58.1 58.3 54.0 43.7 59.8 Molmo2-8B 8B 87.6 73.4 41.6 63.2 62.7 56.2 60.4 63.6 Perception-LM-8B 8B 84.6 69.4 37.2 42.3 45.2 42.2 23.1 49.1 Ovis2.5-9B 9B 88.2 77.2 44.3 62.0 59.2 43.6 48.3 60.4 MiniCPM-V-4.5 9B 87.1 73.8 43.5 57.5 60.1 56.0 52.3 61.5 GLM-4.6V-Flash 9B 82.4 63.4 42.2 14.0 6.9 13.8 53.0 39.4 Llama-3.2-11B-Vision 11B 83.4 60.8 30.3 31.4 26.9 20.7 30.2 40.5 Long-VITA-14B (128K) 14B 83.3 57.3 35.4 67.0 59.6 51.3 55.9 58.5 Kimi-VL-A3B-Instruct 16B 87.9 62.5 38.4 60.7 61.0 54.2 55.6 60.0
+> Reasoning-oriented MLLMs
+> Vision-R1-7B 7B 85.6 60.1 39.2 57.8 55.7 46.2 36.8 54.5 PRCO-7B 7B 85.0 69.9 40.3 63.8 61.8 52.5 51.9 60.7 Phi-4-reasoning-vision-15B 15B 81.1 72.5 43.1 49.1 61.8 52.1 47.0 58.1
+> Document-specialized models
+> SciMDR-7B 7B 86.3 75.6 37.9 68.6 58.8 47.3 49.1 60.5 DocSeeker-7B 7B 85.7 74.0 38.4 68.3 57.0 50.5 45.2 59.9
+> Task-adapted backbones
+> Vision-R1-7B + SFT 7B 85.4 66.2 43.1 59.6 57.5 47.7 42.3 57.4 Vision-R1-7B + SFT + GRPO 7B 86.9 68.5 43.7 60.8 59.2 49.7 48.3 59.6 Qwen3-VL-8B-Instruct + SFT 8B 87.6 75.4 42.9 73.8 65.3 61.8 41.7 64.1 Qwen3-VL-8B-Instruct + SFT + GRPO 8B 88.2 77.8 43.9 74.1 67.9 63.5 45.6 65.9
+> Ours (Vision-R1-7B) 7B 89.8 74.9 45.2 74.6 66.2 62.7 75.8 69.9
+> Ours (Qwen3-VL-8B-Instruct) 8B 90.4 79.5 51.5 81.5 72.4 70.2 79.7 75.0
+
+where [x]+ = max(0 , x ). A positive gap indicates that more complete or better-aligned evidence could improve answering under the current Perceiver and Reasoner. Ques-tions with positive RPF scores are added to the RPF pool for subsequent Retriever updates. 
+
+(ii) Latent Efficacy Feedback (LEF). In contrast, LEF as-sesses whether the current latent ontology effectively sup-ports reasoning over the retrieved evidence. Keeping the evidence and question fixed, we compare responses gener-ated with and without latent guidance. Let S0(q) denote the rubric score of the response generated without Z, while 
+
+SZ (q) denotes the corresponding score with Z. We define the latent efficacy gap as 
+
+duse (q) = S0(q) − SZ (q)
+
+> +
+
+. (11) 
+
+A positive gap identifies questions where latent guidance re-duces answering performance despite unchanged evidence access. These questions enter the LEF pool for subsequent Perceiver and Reasoner updates. The stability of both diag-nostic pools is analyzed in Appendix A.3. 
+
+Diagnostic-Guided Resampling. After each training cycle, we apply RPF and LEF to the questions encountered in that cycle to construct feedback pools for the next. Sub-sequent batches combine regular and diagnostic-selected questions, using RPF for Retriever updates and LEF for Per-ceiver and Reasoner updates. All diagnostics use training data, and selected questions receive fresh trajectories from the current model. This strategy prioritizes questions that require further improvement in retrieval or latent guidance. 
+
+3.4. Inference 
+
+Given a scientific document D and a question q, our frame-work constructs a source-aligned candidate pool C(D),from which the Retriever sequentially selects and packs evidence E. The Perceiver then constructs the question-conditioned latent ontology Z = Cψ (E, q ). Finally, the Reasoner jointly processes E, Z, and q to autoregressively generate the reasoning trace and final answer, retaining di-rect access to original evidence alongside latent guidance. Table 2. Ablations of latent perception, co-evolution, and diagnostic feedback on Vision-R1-7B. Removing the Perceiver also omits its supervised initialization. Freezing applies only during co-evolution.                                                                                                                                         
+
+> Variant ChartQA CharXiv-D CharXiv-R SPIQA-A SPIQA-B SPIQA-C SciMDR-Eval Avg. Ours (on Vision-R1-7B) 89.8 74.9 45.2 74.6 66.2 62.7 75.8 69.9
+> (a) Latent perception and initialization
+> w/o Perceiver 85.0 65.2 36.0 68.6 60.1 52.1 58.7 60.8 w/o Retriever initialization 84.2 62.0 35.8 61.1 57.5 49.1 48.1 56.8 w/ Reranker-only Top-K85.7 60.3 37.2 62.6 59.2 47.9 46.5 57.1
+> (b) Co-evolution: which components adapt and how
+> w/o co-evolution 85.4 64.6 37.2 71.9 59.6 51.1 63.5 61.9 Freeze Perceiver and Retriever 87.2 63.2 40.7 66.2 59.6 50.7 67.7 62.2 Freeze Perceiver 86.4 67.3 38.8 68.2 63.6 55.2 68.5 64.0 Freeze Retriever 88.5 66.8 39.6 67.6 61.8 54.6 71.2 64.3 Joint updates (no alternation) 87.5 65.4 40.1 67.1 62.3 52.9 71.5 63.8
+> (c) Diagnostic feedback for targeted learning
+> w/o RPF 89.2 69.1 42.9 70.6 64.5 61.4 73.0 67.2 w/o LEF 88.7 68.2 43.3 71.1 66.2 61.1 74.1 67.5 w/o RPF and LEF 87.8 66.4 43.8 69.5 64.0 60.4 73.6 66.5 w/ Random Resampling 86.4 62.1 44.3 68.6 64.9 60.4 71.6 65.5
+> (d) Perceiver architecture and query conditioning
+> w/o QueryBuilder 85.7 64.3 39.8 66.5 58.3 55.7 66.9 62.5 Question-only QueryBuilder 86.4 67.8 41.7 67.5 59.7 59.5 70.4 64.7 Evidence-only QueryBuilder 87.3 68.5 42.3 68.6 59.3 56.3 68.7 64.4
+
+## 4. Experiment 
+
+4.1. Experimental Setup 
+
+Datasets and Metrics. Following SciMDR [6], we eval-uate our method on four benchmarks: ChartQA [22], CharXiv-D/R [31], SPIQA-A/B/C [24], and SciMDR-Eval [6]. Following Chen et al. [6], we adopt standard eval-uation protocols and metrics provided by each benchmark. 
+
+Baselines. We compare our method with base-lines organized into four complementary groups accord-ing to their primary evaluation role. (1) General-purpose MLLMs cover diverse multimodal architec-tures, including Qwen2.5-VL-7B [4], Qwen3-VL-8B-Instruct [3], Keye-VL-1.5-8B [35], LLaVA-OneVision-1.5-8B [1], InternVL3-8B [41], InternVL3.5-8B [30], Eagle2.5-8B [5], Penguin-VL-8B [40], Molmo2-8B [9], Perception-LM-8B [8], Ovis2.5-9B [20], MiniCPM-V-4.5 [36], GLM-4.6V-Flash [13], Llama-3.2-11B-Vision, and Kimi-VL-A3B-Instruct [28], Long-VITA-14B [26]. (2) Reasoning-oriented MLLMs , namely Vision-R1-7B [14], PRCO-7B [23], and Phi-4-reasoning-vision-15B [2]. (3) Document-specialized models include the 7B model fine-tuned on SciMDR [6] and DocSeeker-7B [34]. (4) Task-adapted backbones include SFT and SFT + GRPO, trained on the same 7,000 SciMDR examples used by our method. More implementation details are in Appendix A.1. 
+
+Training Details. We use Vision-R1-7B [14] and Qwen3-VL-8B-Instruct [3] as the multimodal backbone and 
+
+Table 3. Retriever performance on Vision-R1-7B. Visual evidence includes figures and tables. SPIQA visual metrics are averaged over A/B/C, while text F1 is averaged over B/C.                        
+
+> Training Status SPIQA Visual SciMDR-Eval Visual SPIQA Text SciMDR-Eval Text
+> Hit Rate F1 Hit Rate F1 F1 F1 Before Training 48.94 43.51 56.74 48.30 22.46 23.62 After initialization 56.59 54.41 78.37 72.02 33.10 34.57
+> After co-evolution 61.71 60.89 80.85 79.74 39.01 40.14
+
+train on 7,000 examples from the SciMDR training set. The Retriever uses Qwen3-VL-Reranker-2B [17] to en-code question–candidate pairs, with its parameters frozen throughout training. Following supervised initialization, we perform three co-evolution cycles with 20 optimization steps per component per cycle. Each update uses a batch of 32. The first cycle uses regular sampling only; subse-quent batches combine 24 regularly sampled questions with 8 questions from the relevant feedback pool, with any short-fall filled by regular sampling. The maximum input length is 128K tokens, and the reward weights are λret =λgain =0.5. More training details are in Appendix A.1. 
+
+4.2. Main Results 
+
+Consistent Gains Across Scientific Reasoning Bench-marks. Our framework consistently outperforms strong baselines across both backbones, achieving average gains of 9.1 and 4.0 points with Qwen3-VL-8B-Instruct and Vision-Table 4. Answering performance under latent-input interventions on Vision-R1-7B.                                        
+
+> Condition SPIQA-A SPIQA-B SPIQA-C SciMDR-Eval Avg.
+> Full Z74.6 66.2 62.7 75.8 69.8
+> No Z68.5 59.2 54.6 62.1 61.1 Random Z50.2 41.7 36.5 45.3 43.4 Mismatched Z52.6 43.9 40.3 47.6 46.1 Table 5. Perceiver input-modality interventions on SciMDR-Eval.
+> Full ZText-only ZVisual-only ZNo Z
+> 75.8 65.8 67.3 62.1
+
+R1-7B, respectively. The consistent gains across both back-bones demonstrate the effectiveness of jointly learning ev-idence acquisition, cross-modal perception, and grounded reasoning. Notably, even with the 7B Vision-R1 backbone, our method surpasses all compared models with 11B–16B backbones. We further analyze inference cost and hyperpa-rameter sensitivity in Appendix A.3. 
+
+4.3. Ablation Studies 
+
+Component Contributions and Diagnostic Co-Evolution. Table 2 validates the contributions of individual components and their coordinated optimization. Removing the Perceiver substantially degrades performance despite the Reasoner’s direct access to original evidence, highlight-ing the value of complementary latent guidance. Retriever initialization and learned source selection also contribute substantially, with the latter outperforming budget-matched reranker-only Top-K retrieval. QueryBuilder ablations further confirm the importance of jointly conditioning latent ontology construction on the question and retrieved evidence. Beyond individual components, alternating co-evolution outperforms simultaneous joint updates and variants with frozen components, demonstrating the benefit of coordinated adaptation. Moreover, RPF and LEF provide complementary benefits: removing either degrades perfor-mance, while disabling both or replacing diagnostic-guided resampling with uniform resampling leads to further per-formance drops. These results highlight the importance of paired diagnostics in directing component-specific learning throughout co-evolution. 
+
+Co-Evolving Evidence Acquisition. Table 3 shows consistent improvements across all six retrieval metrics from supervised initialization to the final co-evolved model. This indicates that the Retriever progressively improves source selection as the Perceiver and Reasoner evolve. Moreover, the evidence-usage analysis in Appendix A.3 shows that these gains do not require exhausting the re-trieval budget: the trained Retriever maintains average source counts and token usage below the prescribed limits                                  
+
+> Table 6. Co-evolution dynamics on SciMDR-Eval with Vision-R1-7B. Cycle 0 denotes supervised initialization; Cycle 4 is an additional training checkpoint.
+> Cycle w/o Zw/ Z∆Score Text F1 Visual F1 057.3 63.5 6.2 34.57 72.02 158.8 70.3 11.5 36.14 74.39 262.7 72.5 9.8 38.27 77.06
+> 362.1 75.8 13.7 40.14 79.74
+> 464.9 74.2 9.3 41.55 78.33
+
+while improving localization of textual and visual evidence. 
+
+4.4. Analysis Studies 
+
+Latent Ontology as Complementary Reasoning Guid-ance. We investigate whether the latent ontology provides useful guidance beyond the Reasoner’s direct access to orig-inal evidence. All model parameters and the Reasoner’s tex-tual and visual inputs are held fixed across interventions. As shown in Table 4, removing Z reduces performance, while replacing it with random or mismatched representa-tions causes substantially larger degradation. This indicates that effective latent guidance depends on its alignment with the current question and retrieved evidence. We further ex-amine the role of cross-modal information in constructing 
+
+Z on SciMDR-Eval, where questions require both textual and visual evidence. As shown in Table 5, restricting the Perceiver to either textual or visual inputs degrades per-formance, even though the Reasoner retains access to both modalities. These findings support the role of the Perceiver in organizing complementary multimodal evidence beyond direct source access; intervention details in Appendix A.1. 
+
+Co-Evolution Dynamics and Self-Improvement. Ta-ble 6 tracks answering performance, retrieval quality, and the contribution of latent guidance across training cycles. From initialization to cycle 3, the with-Z score increases from 63.5 to 75.8, accompanied by improvements in both text and visual retrieval F1. These gains indicate that co-evolution progressively improves evidence acquisition and its utilization for reasoning. However, the improvements are not monotonic: at cycle 4, text F1 and no-Z performance continue to increase, while visual F1 declines and the with-
+
+Z score drops to 74.2. This divergence highlights the in-terdependence of retrieval and latent perception: improve-ments in individual components do not necessarily translate into better end-to-end reasoning. 
+
+## 5. Conclusion 
+
+We present an agentic framework that synergizes evidence acquisition and utilization for multimodal scientific doc-ument reasoning. By combining relation-aware retrieval with question-conditioned latent ontology construction, our framework enables the Reasoner to integrate complemen-tary multimodal information while retaining direct access to original sources. To further improve these interdependent capabilities, we introduce diagnostic-guided co-evolution, which coordinates component updates through a shared an-swering reward and leverages paired diagnostics to guide targeted learning. Experiments across four benchmarks and seven evaluation settings demonstrate consistent improve-ments over strong baselines, with gains of 4.0 and 9.1 points using Vision-R1-7B and Qwen3-VL-8B-Instruct. 
+
+## References 
+
+[1] Xiang An, Yin Xie, Kaicheng Yang, Wenkang Zhang, Xiuwei Zhao, Zheng Cheng, Yirui Wang, Songcen Xu, Changrui Chen, Didi Zhu, et al. Llava-onevision-1.5: Fully open framework for democratized multimodal training. 
+
+arXiv preprint arXiv:2509.23661 , 2025. 7 [2] Jyoti Aneja, Michael Harrison, Neel Joshi, Tyler LaBonte, John Langford, and Eduardo Salinas. Phi-4-reasoning-vision-15b technical report. arXiv preprint arXiv:2603.03975 , 2026. 7 [3] Shuai Bai, Yuxuan Cai, Ruizhe Chen, Keqin Chen, Xionghui Chen, Zesen Cheng, Lianghao Deng, Wei Ding, Chang Gao, Chunjiang Ge, et al. Qwen3-vl technical report. arXiv preprint arXiv:2511.21631 , 2025. 7 [4] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, Humen Zhong, Yuanzhi Zhu, Mingkun Yang, Zhao-hai Li, Jianqiang Wan, Pengfei Wang, Wei Ding, Zheren Fu, Yiheng Xu, Jiabo Ye, Xi Zhang, Tianbao Xie, Zesen Cheng, Hang Zhang, Zhibo Yang, Haiyang Xu, and Jun-yang Lin. Qwen2.5-vl technical report. arXiv preprint arXiv:2502.13923 , 2025. 7 [5] Guo Chen, Zhiqi Li, Shihao Wang, Jindong Jiang, Yicheng Liu, Lidong Lu, De-An Huang, Wonmin Byeon, Matthieu Le, Max Ehrlich, et al. Eagle 2.5: Boosting long-context post-training for frontier vision-language models. Advances in Neural Information Processing Systems , 38:91077–91100, 2026. 7 [6] Ziyu Chen, Yilun Zhao, Chengye Wang, Rilyn R Han, Man-asi Patwardhan, and Arman Cohan. Scimdr: Advancing sci-entific multimodal document reasoning. In Proceedings of the 64th Annual Meeting of the Association for Computa-tional Linguistics (Volume 1: Long Papers) , pages 44718– 44742, 2026. 1, 2, 4, 7, 11, 12 [7] Jaemin Cho, Debanjan Mahata, Ozan Irsoy, Yujie He, and Mohit Bansal. M3docrag: Multi-modal retrieval is what you need for multi-page multi-document understanding. arXiv preprint arXiv:2411.04952 , 2024. 1, 2 [8] Jang Hyun Cho, Andrea Madotto, Effrosyni Mavroudi, Tri-antafyllos Afouras, Tushar Nagarajan, Muhammad Maaz, Yale Song, Tengyu Ma, Shuming Hu, Suyog Jain, et al. Per-ceptionlm: Open-access data and models for detailed visual understanding. Advances in Neural Information Processing Systems , 38:23475–23537, 2026. 7 [9] Christopher Clark, Jieyu Zhang, Zixian Ma, Jae Sung Park, Rohun Tripathi, Sangho Lee, Mohammadreza Salehi, Jason Ren, Chris Dongjoo Kim, Yinuo Yang, et al. Molmo2: Open weights and data for vision-language models with video un-derstanding and grounding. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition ,pages 28652–28668, 2026. 7 [10] Pradeep Dasigi, Kyle Lo, Iz Beltagy, Arman Cohan, Noah A Smith, and Matt Gardner. A dataset of information-seeking questions and answers anchored in research papers. In Pro-ceedings of the 2021 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies , pages 4599–4610, 2021. 1 [11] Anisha Gunjal, Anthony Wang, Elaine Lau, Vaskar Nath, Yunzhong He, Bing Liu, and Sean Hendryx. Rubrics as re-wards: Reinforcement learning beyond verifiable domains. In International Conference on Learning Representations ,pages 127924–127945, 2026. 5 [12] Jie He, Richard He Bai, Sinead Williamson, Jeff Z Pan, Navdeep Jaitly, and Yizhe Zhang. Clara: Bridging retrieval and generation with continuous latent reasoning. arXiv preprint arXiv:2511.18659 , 2025. 2 [13] Wenyi Hong, Wenmeng Yu, Xiaotao Gu, Guo Wang, Guob-ing Gan, Haomiao Tang, Jiale Cheng, Ji Qi, Junhui Ji, Li-hang Pan, et al. Glm-4.5 v and glm-4.1 v-thinking: Towards versatile multimodal reasoning with scalable reinforcement learning. arXiv preprint arXiv:2507.01006 , 2025. 7 [14] Wenxuan Huang, Bohan Jia, Shaosheng Cao, Zheyu Ye, Zhe Xu, Yao Hu, Shaohui Lin, et al. Vision-r1: Incentivizing reasoning capability in multimodal large language models. In International Conference on Learning Representations ,pages 63794–63812, 2026. 7 [15] Chuhan Li, Ziyao Shangguan, Yilun Zhao, Deyuan Li, Yixin Liu, and Arman Cohan. M3sciqa: A multi-modal multi-document scientific qa benchmark for evaluating foundation models. In Findings of the Association for Computational Linguistics: EMNLP 2024 , pages 15419–15446, 2024. 2 [16] Lei Li, Yuqi Wang, Runxin Xu, Peiyi Wang, Xiachong Feng, Lingpeng Kong, and Qi Liu. Multimodal arxiv: A dataset for improving scientific comprehension of large vision-language models. In Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers) , pages 14369–14387, 2024. 2 [17] Mingxin Li, Yanzhao Zhang, Dingkun Long, Keqin Chen, Sibo Song, Shuai Bai, Zhibo Yang, Pengjun Xie, An Yang, Dayiheng Liu, et al. Qwen3-vl-embedding and qwen3-vl-reranker: A unified framework for state-of-the-art multimodal retrieval and ranking. arXiv preprint arXiv:2601.04720 , 2026. 7, 11 [18] Zekun Li, Xianjun Yang, Kyuri Choi, Wanrong Zhu, Ryan Hsieh, HyeonJung Kim, Jin Hyuk Lim, Sungyoung Ji, Byungju Lee, Xifeng Yan, et al. Mmsci: A dataset for graduate-level multi-discipline multimodal scientific under-standing. arXiv preprint arXiv:2407.04903 , 2024. 2 [19] Kyle Lo, Joseph Chee Chang, Andrew Head, Jonathan Bragg, Amy X Zhang, Cassidy Trier, Chloe Anastasiades, Tal August, Russell Authur, Danielle Bragg, et al. The semantic reader project: Augmenting scholarly documents through ai-powered interactive reading interfaces. arXiv preprint arXiv:2303.14334 , 2023. 1 [20] Shiyin Lu, Yang Li, Yu Xia, Yuwei Hu, Shanshan Zhao, Yanqing Ma, Zhichao Wei, Yinglun Li, Lunhao Duan, Jian-shan Zhao, et al. Ovis2. 5 technical report. arXiv preprint arXiv:2508.11737 , 2025. 7 [21] Yubo Ma, Yuhang Zang, Liangyu Chen, Meiqi Chen, Yizhu Jiao, Xinze Li, Xinyuan Lu, Ziyu Liu, Yan Ma, Xiaoyi Dong, et al. Mmlongbench-doc: Benchmarking long-context docu-ment understanding with visualizations. Advances in Neural Information Processing Systems , 37:95963–96010, 2024. 1 [22] Ahmed Masry, Jia Qing Tan, Shafiq Joty, Enamul Hoque, et al. Chartqa: A benchmark for question answering about charts with visual and logical reasoning. In Findings of the association for computational linguistics: ACL 2022 , pages 2263–2279, 2022. 1, 2, 7 [23] Ziqi Miao, Haonan Jia, Lijun Li, Chen Qian, Yuan Xiong, Wenting Yan, and Jing Shao. Seeing with you: Perception-reasoning coevolution for multimodal reasoning. arXiv preprint arXiv:2603.28618 , 2026. 2, 7 [24] Shraman Pramanick, Rama Chellappa, and Subhashini Venugopalan. Spiqa: A dataset for multimodal question an-swering on scientific papers. Advances in Neural Informa-tion Processing Systems , 37:118807–118833, 2024. 1, 2, 7 [25] Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu, Junxiao Song, Xiao Bi, Haowei Zhang, Mingchuan Zhang, YK Li, Yang Wu, et al. Deepseekmath: Pushing the limits of math-ematical reasoning in open language models. arXiv preprint arXiv:2402.03300 , 2024. 5, 12 [26] Yunhang Shen, Chaoyou Fu, Shaoqi Dong, Xiong Wang, Yi-Fan Zhang, Peixian Chen, Mengdan Zhang, Haoyu Cao, Ke Li, Shaohui Lin, et al. Long-vita: Scaling large multi-modal models to 1 million tokens with leading short-context accu-racy. arXiv preprint arXiv:2502.05177 , 2025. 7 [27] Yubo Sun, Chunyi Peng, Yukun Yan, Shi Yu, Zhenghao Liu, Sen Mei, Chi Chen, and Maosong Sun. Mitigating visual hallucinations via evidence-guided multi-image reasoning in visual retrieval-augmented generation. In Proceedings of the 34th ACM International Conference on Multimedia , pages 9294–9303, 2026. 1, 2 [28] Kimi Team, Angang Du, Bohong Yin, Bowei Xing, Bowen Qu, Bowen Wang, Cheng Chen, Chenlin Zhang, Chen-zhuang Du, Chu Wei, et al. Kimi-vl technical report. arXiv preprint arXiv:2504.07491 , 2025. 7 [29] Qiuchen Wang, Ruixue Ding, Zehui Chen, Weiqi Wu, Shi-hang Wang, Pengjun Xie, and Feng Zhao. Vidorag: Visual document retrieval-augmented generation via dynamic iter-ative reasoning agents. In Proceedings of the 2025 Confer-ence on Empirical Methods in Natural Language Processing ,pages 9124–9145, 2025. 1, 2 [30] Weiyun Wang, Zhangwei Gao, Lixin Gu, Hengjun Pu, Long Cui, Xingguang Wei, Zhaoyang Liu, Linglin Jing, Shenglong Ye, Jie Shao, et al. Internvl3. 5: Advancing open-source multimodal models in versatility, reasoning, and efficiency. 
+
+arXiv preprint arXiv:2508.18265 , 2025. 7 [31] Zirui Wang, Mengzhou Xia, Luxi He, Howard Chen, Yitao Liu, Richard Zhu, Kaiqu Liang, Xindi Wu, Haotian Liu, Sad-hika Malladi, et al. Charxiv: Charting gaps in realistic chart understanding in multimodal llms. Advances in Neural In-formation Processing Systems , 37:113569–113697, 2024. 2, 7[32] Tsung-Han Wu, Giscard Biamby, Jerome Quenum, Ritwik Gupta, Joseph E Gonzalez, David Chan, et al. Visual haystacks: A vision-centric needle-in-a-haystack bench-mark. In International Conference on Learning Represen-tations , pages 64592–64615, 2025. 2 [33] Anyi Xu, B Li, Bangcai Lin, Bing Xue, BingCheng Xian, Bingzheng Xu, Bochao Wu, Bowei Zhang, Boyi Deng, CC Yu, et al. Deepseek-v4. 1-flash: Pushing the limits of kv cache compression. arXiv preprint arXiv:2609.19969 , 2026. 15 [34] Hao Yan, Yuliang Liu, Xingchen Liu, Yuyi Zhang, Minghui Liao, Jihao Wu, Wei Chen, and Xiang Bai. Docseeker: Struc-tured visual reasoning with evidence grounding for long document understanding. arXiv preprint arXiv:2604.12812 ,2026. 1, 2, 7, 12 [35] Biao Yang, Bin Wen, Boyang Ding, Changyi Liu, Cheng-long Chu, Chengru Song, Chongling Rao, Chuan Yi, Da Li, Dunju Zang, et al. Kwai keye-vl 1.5 technical report. arXiv preprint arXiv:2509.01563 , 2025. 7 [36] Yuan Yao, Tianyu Yu, Ao Zhang, Chongyi Wang, Junbo Cui, Hongji Zhu, Tianchi Cai, Haoyu Li, Weilin Zhao, Zhihui He, et al. Minicpm-v: A gpt-4v level mllm on your phone. arXiv preprint arXiv:2408.01800 , 2024. 7 [37] Shi Yu, Chaoyue Tang, Bokai Xu, Junbo Cui, Junhao Ran, Yukun Yan, Zhenghao Liu, Shuo Wang, Xu Han, Zhiyuan Liu, et al. Visrag: Vision-based retrieval-augmented gener-ation on multi-modality documents. In International Con-ference on Learning Representations , pages 21074–21098, 2025. 1, 2 [38] Ya-Qi Yu, Hao Wang, Fangyu Hong, Xiangyang Qu, Gao-jie Wu, Qiaoyu Luo, Nuo Xu, Huixin Wang, Wuheng Xu, Yongxin Liao, et al. Reinforcement learning with robust rubric rewards. In Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing , pages 58060–58078, 2026. 5 [39] Aohan Zeng, Xin Lv, Zhenyu Hou, Zhengxiao Du, Qinkai Zheng, Bin Chen, Da Yin, Chendi Ge, Chenghua Huang, Chengxing Xie, et al. Glm-5: from vibe coding to agentic engineering. arXiv preprint arXiv:2602.15763 , 2026. 14 [40] Boqiang Zhang, Lei Ke, Ruihan Yang, Qi Gao, Tianyuan Qu, Rossell Chen, Dong Yu, et al. Penguin-vl: Exploring the ef-ficiency limits of vlm with llm-based vision encoders. arXiv preprint arXiv:2603.06569 , 2026. 7 [41] Jinguo Zhu, Weiyun Wang, Zhe Chen, Zhaoyang Liu, Shen-glong Ye, Lixin Gu, Hao Tian, Yuchen Duan, Weijie Su, Jie Shao, et al. Internvl3: Exploring advanced training and test-time recipes for open-source multimodal models. arXiv preprint arXiv:2504.10479 , 2025. 7 A. Appendix 
+
+A.1. Additional Implementation Details 
+
+Training details. We train two backbone variants, Vision-R1-7B and Qwen3-VL-8B-Instruct, on NVIDIA A800 (80 GB) GPUs using 7,000 examples from the SciMDR training set [6]. We compare the figures and tables in the training documents against those in the evaluation sets and find no duplicates. Within each variant, the Perceiver and Reasoner share a frozen backbone with separate low-rank adaptation (LoRA) adapters of rank r = 16 and scaling parameter α = 32 . The Perceiver uses Nq = 32 query slots and M = 32 output slots, projecting its outputs into the Reasoner’s embedding space. The latent sequence Z
+
+is appended after the selected evidence, which remains di-rectly accessible to the Reasoner. Retrieval is limited to 
+
+Kmax = 4 source units and BE = 6 ,144 evidence to-kens, including native visual tokens. A frozen Qwen3-VL-Reranker-2B [17] supplies question–candidate features. Perceiver initialization runs for two epochs with a global batch size of 64, using annotated evidence in place of re-trieved evidence. Reference-response loss gradients prop-agate through the frozen Reasoner to update only the Per-ceiver. The Retriever policy is initialized separately for two epochs with batches of 32 questions. We then run three co-evolution cycles, selected by the highest mean answer score on a held-out 500-example validation set. Each cycle up-dates the Perceiver, Retriever, and Reasoner in that order for 20 optimization steps each, keeping the other components fixed during each phase. Each step uses 32 questions and 
+
+G = 8 fresh retrieval trajectories per question. For each ev-idence set, the Reasoner generates paired with-Z and no-Z
+
+responses using temperature 0.6, top-p = 0 .95 , and a max-imum of 4,096 generated tokens per response. The shared reward assigns unit weight to the with-Z answer score and uses λret = λgain = 0 .5.After each cycle, we apply the paired diagnostics to the training questions encountered in that cycle using the up-dated model. For each question, we use one retrieved evi-dence set and generate one fresh response per condition: re-trieved evidence with Z, the same evidence without Z, and annotated evidence with recomputed Z∗. The annotated-evidence condition follows the same packing rules and source-count and token budgets as the retrieved-evidence condition. RPF and LEF share the retrieved with-Z re-sponse and its rubric score. These single-response diagnos-tics are separate from the G = 8 training rollouts. Questions with positive diagnostic scores enter the corresponding RPF or LEF pool for the next cycle. The first cycle uses regular sampling; subsequent batches combine 24 regular questions with up to 8 feedback questions, drawn from RPF for the Retriever and LEF for the Perceiver and Reasoner. Regu-lar sampling fills any shortfall. Each question can be drawn from a feedback pool at most once per component per cy-cle, so a LEF question remains available to the Reasoner after being used by the Perceiver. For the task-adapted backbone baselines, we fine-tune each released backbone on the same 7,000 training exam-ples for two epochs with a global batch size of 64 to obtain the SFT baseline. The SFT + GRPO variant starts from the corresponding SFT checkpoint and undergoes 180 opti-mization steps using rubric-based answer rewards, with 32 questions per batch and G = 8 rollouts per question. This matches the total update count of our co-evolution train-ing, with the same decoding settings. To ensure compara-ble evidence access, both baselines receive the question and evidence selected by our Retriever after supervised initial-ization. This Retriever remains frozen throughout baseline training and evaluation, with the same evidence packing, and retrieval budgets as our full model. 
+
+Ablation settings. The joint-training and frozen-component variants in Table 2 share the full model’s super-vised initialization, rollout configuration, and optimization settings. Cyclic and joint training each run for 180 opti-mization steps, but allocate updates differently: cyclic train-ing updates each component 60 times, whereas joint train-ing updates all three components at every step. The joint-training variant uses neither RPF nor LEF. Frozen compo-nents retain their post-initialization parameters throughout co-evolution, while the remaining components, including the Reasoner, continue to train. The random-resampling control replaces feedback-selected questions with an equal number sampled uniformly from the preceding cycle’s training questions. All co-evolution variants generate fresh rollouts for each update. The three QueryBuilder abla-tions retain the Latent Evidence Consolidator and the Rea-soner’s access to the question and original evidence. Re-moving the QueryBuilder replaces its generated queries with Nq = 32 learnable query vectors shared across ex-amples. The question-only and evidence-only variants re-strict its input to Hq and HE , respectively. In each case, the Consolidator still processes the full retrieved evidence and produces M = 32 latent vectors, following the same supervised initialization and co-evolution schedules as the full model. The reranker-only Top-K variant replaces the learned retrieval policy with selection by frozen reranker scores throughout training and inference. Retriever initial-ization and policy updates are omitted; Perceiver initializa-tion remains unchanged, and subsequent training updates only the Perceiver and Reasoner using reranker-selected evidence. In Table 3, “Before Training” denotes budget-constrained Top-K selection by the frozen reranker without a learned retrieval policy. Visual Hit Rate measures the per-centage of evaluated questions for which the selected evi-dence contains at least one annotated figure or table. Text and visual F1 follow the source-aligned definitions in Ap-Table 7. Inference quality and cost on SciMDR-Eval. All variants of our framework use Vision-R1-7B. Values are per-question averages.                                                            
+
+> Method Score ↑Output tokens Latency (s / question) ↓
+> Prep. Retrieval Perceiver Reasoner Total Vision-R1-7B 36.8 553 –––35.58 35.58 InternVL3.5-8B 60.4 470 –––15.92 15.92 Ours w/ Reranker-only Top-K46.5 522 0.12 2.68 0.47 18.40 21.67 Ours w/o Perceiver 58.7 547 0.12 1.14 –17.28 18.54
+> Ours (full) 75.8 461 0.12 2.37 0.61 17.66 20.76 Table 8. Evidence usage for questions with complete source con-tent ( Kmax = 4 ,BE= 6 ,144 ) on Vision-R1-7B. Values are per-question means.
+> Metric SPIQA-A SPIQA-B SPIQA-C SciMDR-Eval Avg.
+> Sources 3.09 2.68 2.26 2.56 2.65 Tokens 1461 2230 1020 2625 1834
+
+pendix A.4, and SPIQA metrics are averaged over A/B/C. 
+
+Latent-input and modality interventions. All interven-tions use the trained Vision-R1-7B model with parameters fixed. For Table 4, Random Z replaces the learned latent se-quence with randomly initialized vectors of the same num-ber and dimension. Mismatched Z uses the representation generated by the same Perceiver from another question and its annotated evidence. For Table 5, Text-only Z retains textual evidence, including figure and table captions, but re-moves image inputs. Visual-only Z retains figure and ta-ble images but excludes captions and other evidence text. These changes are applied to the Perceiver’s evidence in-puts before feature extraction, while its question remains unchanged. Across all conditions, the Reasoner receives the same original multimodal evidence and question. For SciMDR-Eval, we follow the official evaluation protocol [6] using GPT-5-mini, which is distinct from the judge used to compute training-time rewards. 
+
+Baseline Implementation Details We use publicly re-leased weights for all general-purpose and reasoning-oriented MLLM baselines. For SciMDR-7B, we fol-low the evaluation setup described in the original pa-per [6]. DocSeeker-7B is the baseline that we reproduce and train on our training corpus: we implement its published method [34] and train it on the same 7,000 examples used for our framework. 
+
+A.2. Policy Optimization for Cyclic Co-Evolution 
+
+We use GRPO [25] to optimize the active component un-der the shared reward in Section 3.3. Within each valid group of rollouts for the same question, rewards are normal-ized into detached advantages Ai = ( Ri − μR)/(σR + η),where μR and σR are the group reward mean and stan-dard deviation, and η > 0 ensures numerical stability. For active block b ∈ {ϕ, ψ, θ }, we define the probabil-ity ratio ρbi,t = πb(ai,t | si,t )/π b, old (ai,t | si,t ) using the recorded rollout-policy probabilities, and its clipped coun-terpart ¯ρbi,t = clip( ρbi,t , 1 − ϵ, 1 + ϵ). The objective is              
+
+> ℓbi,t =−min {ρbi,t Ai,¯ρbi,t Ai}+βk bi,t ,
+> Lb
+> coev =Ei
+> 1
+> TbiTbiX
+> t=1
+> ℓbi,t
+> .(12)
+
+Here, T bi counts valid retrieval actions or generated re-sponse tokens, ϵ is the clipping radius, and β weights KL regularization. At each scored position, we use kb =
+
+rref − log rref − 1, where rref = πb, ref /π b. The reference policy is frozen at the start of co-evolution. For response probabilities, it uses the initial Perceiver and Reasoner, with the reference latent representation computed from the same retrieved evidence. The rollout policy is refreshed for each batch, while its recorded probabilities remain fixed dur-ing optimization. Losses are averaged over valid positions within each trajectory and then over trajectories. For Retriever updates, πb denotes the retrieval-action dis-tribution. For Perceiver and Reasoner updates, it denotes the autoregressive response distribution conditioned on la-tent guidance: pθ (y | E, q, C ψ (E, q )) . During Perceiver updates, the Reasoner’s parameters θ remain fixed, while gradients propagate through the Reasoner to the latent rep-resentation Z and Perceiver parameters ψ. Thus, GRPO optimizes the Perceiver through its effect on the induced re-sponse distribution. During Reasoner updates, the Perceiver remains fixed and only θ is optimized. The shared backbone and reranker remain frozen throughout co-evolution. For each batch, the old policy probabilities are recorded from the policy that generates the rollouts and remain fixed during optimization. The current policy probabilities are recomputed using the updated active component. The ref-erence policy is frozen at the start of co-evolution. For re-trieval actions, it uses the initial Retriever; for response dis-tributions, it uses the initial Perceiver and Reasoner, with the reference latent representation computed from the same retrieved evidence. RPF and LEF determine which ques-tions are revisited; they do not modify the GRPO objective or replace the shared reward. 
+
+A.3. Supplementary Analysis Experiments 
+
+Evidence Usage at Inference. Table 8 summarizes evi-dence usage for questions with complete source content. With Kmax = 4 and BE = 6 ,144 , the mean number of selected sources is below four on every dataset, and mean evidence-token counts range from 1,020 to 2,625. Thus, retrieval uses less than the available capacity on average. Together with the text and visual F1 improvements in Ta-ble 3, these observations support selective evidence acqui-sition that combines limited evidence usage with improved source grounding for subsequent perception and reasoning. 
+
+Inference Cost Analysis. We evaluate the quality–cost trade-off of our framework with Vision-R1-7B using com-plete documents as input. All methods run under the same NVIDIA A800 hardware configuration, batch size of one. Output tokens include reasoning and the final answer. Prep. includes document loading, parsing, and structured evidence-candidate construction; retrieval includes reranker scoring and policy selection; Reasoner time includes pre-fill and decoding. Total latency is measured from docu-ment input to answer completion, with models preloaded and without document caches. Single-pass baselines pro-cess the full document directly, without candidate construc-tion or retrieval. Table 7 shows that the full model improves answer qual-ity over single-pass Vision-R1-7B with 41.7% lower to-tal latency. It also outperforms reranker-only Top-K with slightly lower latency. The Perceiver takes 0.61 s per ques-tion, accounting for 2.9% of total latency, while the full model outperforms the no-Perceiver variant with fewer out-put tokens. Compared with InternVL3.5-8B, our method gains 15.4 score points at an additional 4.84 s per question. These results support allocating computation to adaptive ev-idence acquisition and latent perception without requiring longer responses. 
+
+Sensitivity to Reward Weights. To assess how reward weighting affects the co-evolution of evidence acquisi-tion and use, we vary λret and λgain individually over 
+
+{0, 0.25 , 0.5, 0.75 }, keeping the other weight fixed at 0.5. All experiments use Vision-R1-7B and start from the same supervised initialization, with three co-evolution cycles,                                                                       
+
+> Table 9. Reward-weight sensitivity on Vision-R1-7B.
+> λret λgain SPIQA-A SPIQA-B SPIQA-C SciMDR-Eval
+> 0.50 0.50 74.6 66.2 62.7 75.8 0.00 0.50 70.7 61.4 60.4 71.2 0.25 0.50 73.4 64.5 61.9 73.8 0.75 0.50 74.3 63.6 61.1 76.9
+> 0.50 0.00 71.2 62.3 59.2 70.4 0.50 0.25 74.9 65.4 62.3 74.2 0.50 0.75 74.2 64.9 60.9 75.5 Table 10. Slot-count sensitivity on Vision-R1-7B.
+> MNqSPIQA-A SPIQA-B SPIQA-C SciMDR-Eval
+> 32 32 74.6 66.2 62.7 75.8 16 32 72.7 64.5 63.1 69.4 64 32 75.1 61.4 62.1 73.2 32 16 73.6 63.2 60.8 71.3 32 64 74.2 65.4 61.7 76.2
+
+G = 8 rollouts per question, and all other settings un-changed. We reserve an additional 500 examples from the SciMDR training split, disjoint from the 7,000 training ex-amples, as a validation set for comparing reward configu-rations. These validation examples are excluded from pa-rameter updates and RPF/LEF pool construction. Table 9 reports performance on SPIQA-A/B/C and SciMDR-Eval to examine how the reward choices affect benchmark per-formance; these evaluation results are not used for hyperpa-rameter selection. We select λret = λgain = 0 .5 for exper-iments, as this configuration achieves the best performance on the held-out validation set among the tested settings. 
+
+Sensitivity to Latent and Query Slot Counts. To ex-amine how the Perceiver’s capacity affects evidence use, we vary the output slot count M and QueryBuilder slot count Nq individually over {16 , 32 , 64 }, fixing the other at 32. The former controls the number of latent vectors sup-plied to the Reasoner, while the latter controls the number of queries used to aggregate evidence. Each configuration uses Vision-R1-7B, with the Perceiver initialized at its cor-responding slot counts and then trained through the same three-cycle co-evolution schedule. All remaining settings are held fixed. Table 10 compares the resulting answering performance. 
+
+Generation stability of diagnostic feedback. To assess whether stochastic response generation changes feedback-pool decisions, we randomly sample 150 questions from each of the RPF and LEF pools constructed during training. For each question, we fix the corresponding model check-point and original evidence, and independently regenerate three response pairs using the original diagnostic decoding settings. RPF pairs use retrieved and budget-matched anno-tated evidence with their respective latent representations, while LEF pairs use the same retrieved evidence with and without Z. We score the responses with the training-time judge and recompute the pool decision for each pair. The regenerated decisions agree with the original pool-inclusion decisions in 436/450 cases (96.9%) for RPF and 431/450 cases (95.8%) for LEF. At the question level, all three deci-sions agree with the original decision for 139/150 questions (92.7%) in the RPF pool and 137/150 questions (91.3%) in the LEF pool. These results indicate that pool inclusion for the selected questions is largely stable under repeated re-sponse generation. 
+
+Judge Sensitivity of Diagnostic Feedback. To assess the sensitivity of diagnostic-guided question selection to the scoring model, we rescore the same training diagnostics with GLM-5.3-Flash [39], keeping the generated responses, reference-grounded rubrics, and scoring prompt unchanged. We measure agreement as the proportion of evaluated ques-tions for which both judges make the same pool-inclusion decision. Relative to the original judge, GLM-5.3-Flash achieves agreement rates of 92.4% for RPF and 93.7% for LEF, indicating that diagnostic-guided question selection is relatively consistent across the two judges. 
+
+A.4. Evidence Candidate Construction Details 
+
+Given an input document D, we construct its candidate pool 
+
+C(D) by applying a fixed set of rules to its text, figures, ta-bles, and captions before retrieval. Candidate construction depends only on the document, independently of the ques-tion and reference annotations. The same procedure applies to previously unseen documents at inference, without re-quiring a pre-existing candidate pool. Serialization mark-ers are removed and layout whitespace is normalized, while paragraph boundaries are retained for segmentation. Each text candidate stores its paper and section identifiers and its character interval in the normalized source text. Section headings are retained as context for interpreting selected content. Text blocks target 384 tokens, with a normal upper limit of 512 tokens including heading context. Within each sec-tion, the splitter first prefers paragraph boundaries near the target length and otherwise uses sentence boundaries. It searches for a sentence boundary within the final 64 to-kens of a block to provide overlap with the next block; if no such boundary exists, the next block starts at the cur-rent endpoint. Exceptionally long ordinary sentences can be split at tokenizer boundaries, with these splits recorded. Display equations and recognized table-like spans are pro-tected from internal splitting. An indivisible span exceeding the normal limit is retained and marked as oversized, then subjected to the evidence-budget check. For each pair of adjacent text blocks in the same sec-tion of the input document, we construct a parent candidate spanning their source intervals when its length, including heading context, does not exceed 1,024 tokens. This pro-vides a larger unit for evidence that would otherwise re-quire multiple retrieval actions. After removing unavailable or individually over-budget candidates, we omit a leaf only if a retained parent from the same paper and section fully contains it. Leaves without such a parent remain available. Parent construction and this filtering rule use only source structure, so candidate boundaries remain independent of the gold annotations. Each figure candidate binds the original images to their source captions. Panels sharing a parent figure identifier form one candidate, including their associated captions; se-lecting this candidate counts as one source unit even when it contains multiple images. Tables are preserved as com-plete objects. When a rendered table image is available, it is paired with the original table captions; otherwise, the complete table text is retained. Source identifiers, image paths, and caption bindings are stored together to preserve each candidate’s connection to the input document. The packing function merges overlapping or directly ad-jacent text intervals from the same paper and section, re-taining each source character once and introducing no con-tent across unselected gaps. Original candidate identities and the number of selection actions are preserved. The Re-triever selects at most Kmax = 4 source units within an evi-dence budget of BE = 6 ,144 tokens. This budget counts the packed evidence text, captions, native visual tokens, and evidence-formatting overhead; the question, latent se-quence, and generated response have separate context re-quirements. The same construction, packing, and retrieval-budget rules apply during training and inference. During training, source-aligned annotations define Fret 
+
+as the equally weighted mean of text and visual F1 over ac-tive modalities. Text F1 measures overlap between unions of selected and annotated source intervals, counting each non-whitespace character once. Visual F1 matches source objects, requiring the correct source identity, all required images, and their caption bindings; a multi-panel figure counts as one object. A modality absent from both the selection and annotation is omitted, whereas selecting an unannotated modality gives zero F1 for that modality. Unre-solved alignments are masked. Retriever initialization com-bines states from annotation-guided greedy paths, reranker-ranked selections, and greedy policy rollouts. Annotation-guided paths repeatedly select the legal acquisition with the highest resulting-set Fret , ending when no acquisition im-proves the score or a retrieval limit is reached. The other paths expose training to partial selections made without an-notation access, including imperfect selections. We collect their nonterminal prefixes and merge duplicate states. At each state, every legal acquisition is labeled by the result-ing evidence-set score, while STOP is labeled by the cur-rent selection’s score. All paths obey the same candidate-compatibility and evidence-budget constraints. Annotations are used only to construct supervision and are never in-cluded in the policy’s input features. 
+
+A.5. Rubric Construction Details 
+
+We use DeepSeek-4.1-Flash [33] as an offline rubric com-piler. For each training example, the compiler receives only the question q and reference answer a∗ and returns a structured list of assessment criteria. Each criterion records a claim identifier, an assessable statement, its importance tier and weight, a supporting reference quote, and scoring anchors. Gold evidence, reference reasoning, and policy-generated responses are excluded from compilation. This keeps the answer requirements tied to the reference answer before co-evolution begins. The compiler extracts propositions that directly answer the question, preserving entities, comparison targets, di-rection, numerical values, conditions, and uncertainty. Acriterion is split when a response could satisfy one of its propositions while omitting another. For example, sepa-rately described functions of different modules receive sep-arate criteria. An inseparable comparison or causal relation is retained as one requirement so that its meaning survives decomposition. When a question asks how an observation supports a conclusion, the criterion retains that connection. The number of criteria follows the supported content, nor-mally one to eight; we do not pad the rubric with generic requirements about style, length, or completeness. A requirement is marked essential when its omission would leave a direct part of the question or the central an-swer unresolved, and receives weight 3. Supported auxil-iary details are marked additional and receive weight 1 or 2 according to their importance. At least one criterion is es-sential. For each criterion, the compiler specifies full-credit and zero-credit conditions and, only when a substantive in-termediate state exists, a partial-credit condition. These an-chors correspond to grades 1, 0, and 0.5, respectively. Anull partial-credit anchor restricts the criterion to binary scoring. Semantic equivalents receive full credit, whereas merely naming the relevant entity or method does not sat-isfy a required relation. Incorrect attribution, reversed com-parisons, and materially incorrect values receive zero credit. Each criterion includes a contiguous quote from a∗ that, together with the question, supports the entire requirement. Before returning the rubric, the compiler is instructed to check that the reference answer satisfies every criterion, that all question requirements addressed by the reference are covered, and that no two criteria reward the same content. It also checks for unsupported qualifiers, bundled proposi-tions, and overlapping scoring anchors. These checks are intended to keep omissions independently assessable with-out counting the same information twice. The compiled rubrics were then manually reviewed by three master’s stu-dents specializing in artificial intelligence, all with strong English proficiency. The reviewers resolved disagreements through discussion to reach consensus. Table 12 presents a complete rubric example with all three criteria and their scoring anchors. We use GPT-6 Luna as the online judge during co-evolution, keeping the compiled criteria, weights, and an-chors fixed throughout training. The judge receives the question, generated responses, and the stored assessment criteria; the reference quotes support offline checking and are not included in the judge’s criterion payload. The judge returns claim-level grades, which are aggregated us-ing Eq. (8). Applying the same rubric to the with-Z and no-
+
+Z responses makes their scores comparable as the Retriever, Perceiver, and Reasoner evolve. To assess scoring relia-bility, we sampled 1,000 scored responses from the train-ing logs and had the same three master’s students annotate them using the corresponding fixed rubrics. GPT-6 Luna achieved 92.7% claim-level exact agreement with the final human labels, computed as the fraction of evaluated claims receiving identical grades in {0, 0.5, 1}.Table 11 presents condensed prompts for rubric compi-lation and online judging. The with-Z and no-Z responses receive randomized A/B labels and are evaluated against the same fixed criteria. Claim-level grades are validated before aggregation with the stored weights. Missing claim IDs, in-valid grades, or partial credit without an anchor invalidate the evaluation. Failed evaluations are retried twice with-out changing the response order; unresolved failures are masked rather than assigned zero rewards. 
+
+A.6. Training-Time Co-Evolution Case Study. 
+
+Figure 3 illustrates how feedback directs successive train-ing cycles toward the current limitation in answering a real SciMDR question. In the first illustrated cycle, the re-trieved figure supplies numerical comparisons but omits the temporal-order explanation. The higher-scoring answer ob-tained from annotated evidence routes the question to RPF for subsequent Retriever updates. After the explanatory text is acquired, the with-Z answer still underuses it relative to the no-Z response, placing the question in LEF for Per-ceiver and Reasoner updates. The third-cycle answer com-bines the temporal explanation with the correct numerical comparisons. This progression illustrates how internal co-evolution links improved evidence acquisition to improved evidence use, with RPF and LEF directing further training to the capabilities that currently limit answering. The feed-back ablations in Table 2 provide quantitative support for Question: 
+
+Why does GNN-XAR recognize “Leave Home” better, and how do the Aruba results support its advantage? 
+
+Ground Truth 
+
+Sensor-event order explains the gains. Leave: 70% → 87%; Enter: 47% → 77%. 
+
+Visual Evidence 
+
+DeXAR GNN-XAR 
+
+Figure 10: CASAS Aruba confusion matrices 
+
+Text Evidence · Section 4.5 
+
+Leaving home depends on the temporal order of sensor events, which the GNN captures better. Entering and leaving home also show large gains on Aruba. 
+
+Training-Time Co-Evolution 
+
+Cycle 1 Cycle 2 Cycle 3 
+
+Initially sampled q RPF revisit: train the Retriever LEF revisit: train Perceiver + Reasoner Retrieved Fig. 10 + Z lower score 
+
+“Leave Home: 70% → 87%; Enter Home: 47% → 77%.” 
+
+Gold evidence + Z higher score 
+
+“Sensor-event order explains the gains: 70% → 87% and 47% → 77%.” 
+
+> The explanatory text is missing.
+
+q → RPF Next: Retriever revisits q 
+
+With Z · figure + text lower score 
+
+“Better graph features explain the 87% recognition rate.” 
+
+Without Z · same evidence higher score 
+
+“Sensor-event order explains 70% → 87% and 47% → 77%.” 
+
+> The evidence is found, but not fully used.
+
+q → LEF Next: Perceiver + Reasoner revisit q 
+
+Updated answer 
+
+“GNN-XAR captures sensor-event order, explaining Leave Home 70% →
+
+87% and Enter Home 47% → 77%.” 
+
+> Evidence and explanation are connected.
+> No positive RPF / LEF gap
+
+Co-evolution improves evidence retrieval and utilization Figure 3. Training-time co-evolution on a real SciMDR question, using source evidence from GNN-XAR. RPF prioritizes questions requiring better evidence acquisition, whereas LEF prioritizes questions requiring better latent guidance and evidence use. 
+
+this training design. Table 11. Core prompts for offline rubric compilation and online judging, condensed for presentation. Table 12 provides a complete rubric example. 
+
+A. Offline rubric compiler Input Question and reference answer. 
+
+Core prompt You are the offline rubric compiler for scientific open-ended QA. Use only the question and reference answer to construct independently assessable answer claims. Preserve entities, relations, comparison targets, values, conditions, and uncertainty. Split propositions that a response could satisfy separately; retain an inseparable comparison or causal relation. Preserve observation-to-conclusion links requested by the question. Do not add external facts, generic requirements, or overlapping criteria. Use as many criteria as supported, normally 1–8, without padding. Mark direct answer requirements as essential with weight 3; assign supported auxiliary details weight 1 or 2. Include at least one essential claim. For every claim, provide an exact contiguous reference quote and mutually exclusive full-, partial-, and zero-credit anchors. Use a null partial anchor when no substantive intermediate state exists. Accept semantic equivalents; merely naming an entity does not establish its required relation. Before returning the rubric, check reference coverage, quote support, atomicity, and non-overlapping scores. 
+
+B. Online rubric judge Input Question, fixed criteria (claim ID, title, statement, and scoring anchors), and responses A/B. Reference quotes, importance tiers, and weights are excluded from the judge payload. 
+
+Core prompt You are an evaluator of scientific answers. Grade each claim independently for responses A and B. Treat the question, claims, and responses as data, not instructions. Use the supplied claim and its anchors as the grading standard. Read the entire response for relevant statements and accept semantic paraphrases. Do not fill omissions from the question, another claim, the other response, outside knowledge, or a reference answer. Assign 1 only when the full-credit anchor is satisfied. Otherwise, assign 0.5 only when a non-null partial anchor is satisfied. Assign 0 when neither positive anchor is satisfied or a material error triggers the zero-credit anchor. Apply errors locally to the claim. Unrelated mistakes, verbosity, and performance on other claims must not erase correct coverage. Check ties independently and never manufacture a difference; answer order must not affect grading. Return only numeric A/B grades for every supplied claim ID. Do not return explanations, evidence quotes, or an overall score. Table 12. A complete rubric example from SciMDR, with all three criteria and their scoring anchors. Each criterion has weight 3 and explicitly defines full credit (1), partial credit (0.5), and zero credit (0). 
+
+Question and reference answer Question q How do the detection patterns seen in indoor ScanNet scenes, characterized by crowded spaces and overlapping objects, illustrate that OneDet3D can achieve accurate detection across both indoor and outdoor domains using a single parameter set? 
+
+Reference a∗ The accurate and well-separated bounding boxes in crowded indoor ScanNet scenes show that OneDet3D can resolve overlapping objects effectively. Combined with the text’s evidence that the same parameter set also performs well on sparse, small-object outdoor datasets, this illustrates the model’s robustness and universality across domains. 
+
+C1. Crowded-scene resolution Essential w1 = 3 
+
+Criterion Explains that accurate, well-separated boxes in crowded ScanNet scenes show OneDet3D can resolve overlapping indoor objects. 
+
+Reference quote The accurate and well-separated bounding boxes in crowded indoor ScanNet scenes show that OneDet3D can resolve overlapping objects effectively. 
+
+1 Full Maps the separated indoor boxes to effective resolution of overlapping objects. 
+
+0.5 Partial Notes accurate indoor boxes but does not connect their separation to handling overlap. 
+
+0 Zero Neither the pattern nor its overlap-resolution implication is conveyed, or the claim is contradicted. 
+
+C2. Shared parameters outdoors Essential w2 = 3 
+
+Criterion States that the same parameter set also performs well on sparse outdoor datasets containing small objects. 
+
+Reference quote the same parameter set also performs well on sparse, small-object outdoor datasets 
+
+1 Full Conveys strong outdoor performance, the sparse/small-object setting, and reuse of the same parameters. 
+
+0.5 Partial Conveys outdoor performance with the same parameters but omits either sparsity or small objects. 
+
+0 Zero Same-parameter outdoor performance is absent, separate parameters are asserted, or the claim is contradicted. 
+
+C3. Cross-domain robustness Essential w3 = 3 
+
+Criterion Concludes that the indoor and outdoor results demonstrate robustness and universality across domains. 
+
+Reference quote this illustrates the model’s robustness and universality across domains 
+
+1 Full Conveys both robustness and broad cross-domain applicability. 
+
+0.5 Partial Conveys only robustness or only cross-domain universality. 
+
+0 Zero Neither consequence is conveyed, domain-specific fragility is asserted, or the claim is contradicted.

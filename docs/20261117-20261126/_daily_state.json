@@ -1,0 +1,361 @@
+{
+  "date": "20261117-20261126",
+  "date_label": "2026-11-17 ~ 2026-11-26",
+  "generated_at": "2026-11-26 13:39:38 UTC",
+  "recommend_exists": true,
+  "run_count": 1,
+  "papers": [
+    {
+      "paper_id": "2611.27780v2",
+      "route": "20261117-20261126/2611.27780v2-search-rsi-expanding-search-worlds-along-multimodal-agents-capability-frontier",
+      "title": "Search-RSI: Expanding Search Worlds Along Multimodal Agents' Capability Frontier",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "面向多模态搜索智能体的递归自我改进框架",
+      "first_seen_at": "2026-11-26 13:39:38 UTC",
+      "updated_at": "2026-11-26 13:39:38 UTC"
+    },
+    {
+      "paper_id": "2611.29513v1",
+      "route": "20261117-20261126/2611.29513v1-recursive-self-editing-llms-program-their-own-weight-edits-for-self-improvement",
+      "title": "Recursive Self-Editing: LLMs Program Their Own Weight Edits for Self-Improvement",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "SELFWRITE 让模型编写程序为自身构造低秩权重编辑以实现递归自我改进",
+      "first_seen_at": "2026-11-26 13:39:38 UTC",
+      "updated_at": "2026-11-26 13:39:38 UTC"
+    },
+    {
+      "paper_id": "2611.32660v1",
+      "route": "20261117-20261126/2611.32660v1-bathys-advancing-deep-search-agents",
+      "title": "Bathys: Advancing Deep Search Agents",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "深度搜索智能体迭代检索、改写查询并验证证据",
+      "first_seen_at": "2026-11-26 13:39:38 UTC",
+      "updated_at": "2026-11-26 13:39:38 UTC"
+    },
+    {
+      "paper_id": "2611.23219v1",
+      "route": "20261117-20261126/2611.23219v1-do-llm-agents-still-need-to-be-told-how-to-self-improve",
+      "title": "Do LLM Agents Still Need to Be Told How to Self-Improve?",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "智能体自主构建自我学习算法以实现自我改进",
+      "first_seen_at": "2026-11-26 13:39:38 UTC",
+      "updated_at": "2026-11-26 13:39:38 UTC"
+    },
+    {
+      "paper_id": "2611.23476v1",
+      "route": "20261117-20261126/2611.23476v1-guard-stabilizing-recursive-self-improvement-with-regret-guidance",
+      "title": "GUARD: Stabilizing Recursive Self-Improvement with Regret Guidance",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "无参考递归自我改进的闭环框架",
+      "first_seen_at": "2026-11-26 13:39:38 UTC",
+      "updated_at": "2026-11-26 13:39:38 UTC"
+    },
+    {
+      "paper_id": "2611.24651v1",
+      "route": "20261117-20261126/2611.24651v1-piccolo-co-evolving-decision-models-and-data-through-recursive-self-improvement",
+      "title": "Piccolo: Co-Evolving Decision Models and Data through Recursive Self-Improvement",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "通过递归自我改进让研究智能体协同演化模型与训练数据",
+      "first_seen_at": "2026-11-26 13:39:38 UTC",
+      "updated_at": "2026-11-26 13:39:38 UTC"
+    },
+    {
+      "paper_id": "2611.26007v1",
+      "route": "20261117-20261126/2611.26007v1-system-one-rsi-building-muscle-memory-for-interactive-agents-through-guided-practice",
+      "title": "System-One RSI: Building Muscle Memory for Interactive Agents through Guided Practice",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "System-One 递归自我改进将在线 OODA 决策环与离线递归改进环耦合",
+      "first_seen_at": "2026-11-26 13:39:38 UTC",
+      "updated_at": "2026-11-26 13:39:38 UTC"
+    },
+    {
+      "paper_id": "2611.26132v1",
+      "route": "20261117-20261126/2611.26132v1-sage-evolve-previewadaptive-observation-for-post-training-self-improvement",
+      "title": "Sage-Evolve-Preview:Adaptive Observation for Post-Training Self-Improvement",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "带自适应观测的训练后递归自我改进",
+      "first_seen_at": "2026-11-26 13:39:38 UTC",
+      "updated_at": "2026-11-26 13:39:38 UTC"
+    },
+    {
+      "paper_id": "2611.26806v1",
+      "route": "20261117-20261126/2611.26806v1-medicalrsi-medical-recursive-self-improving-agents-via-clinical-model-harness-co-evolution",
+      "title": "MedicalRSI: Medical Recursive Self-Improving Agents via Clinical Model-Harness Co-Evolution",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "医学智能体通过模型与框架协同演化实现递归自我改进",
+      "first_seen_at": "2026-11-26 13:39:38 UTC",
+      "updated_at": "2026-11-26 13:39:38 UTC"
+    },
+    {
+      "paper_id": "2611.31117v1",
+      "route": "20261117-20261126/2611.31117v1-self-upgrading-embodied-agents",
+      "title": "Self-Upgrading Embodied Agents",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "具身智能体在任务间隙通过升级自身权重从经验中学习，无需训练或梯度",
+      "first_seen_at": "2026-11-26 13:39:38 UTC",
+      "updated_at": "2026-11-26 13:39:38 UTC"
+    },
+    {
+      "paper_id": "2611.31185v1",
+      "route": "20261117-20261126/2611.31185v1-co-graft-attributing-reinforcement-learning-gains-in-search-agents-via-role-level-policy-grafting",
+      "title": "CO-GRAFT: Attributing Reinforcement Learning Gains in Search Agents via Role-Level Policy Grafting",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "归因带实时检索的LLM搜索智能体的强化学习增益",
+      "first_seen_at": "2026-11-26 13:39:38 UTC",
+      "updated_at": "2026-11-26 13:39:38 UTC"
+    },
+    {
+      "paper_id": "2611.22299v1",
+      "route": "20261117-20261126/2611.22299v1-harnesses-that-improve-themselves-a-unifying-framework-for-self-improving-agent-harnesses",
+      "title": "Harnesses That Improve Themselves: A Unifying Framework for Self-Improving Agent Harnesses",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "自我改进智能体运行时框架的统一体系",
+      "first_seen_at": "2026-11-26 13:39:38 UTC",
+      "updated_at": "2026-11-26 13:39:38 UTC"
+    },
+    {
+      "paper_id": "2611.22432v3",
+      "route": "20261117-20261126/2611.22432v3-think-once-act-fast-cost-effective-recursive-self-improvement-for-decision-model-harness",
+      "title": "Think Once, Act Fast: Cost-Effective Recursive Self-Improvement for Decision Model Harness",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "面向自主智能体决策夹具的递归自我改进",
+      "first_seen_at": "2026-11-26 13:39:38 UTC",
+      "updated_at": "2026-11-26 13:39:38 UTC"
+    },
+    {
+      "paper_id": "2611.22503v2",
+      "route": "20261117-20261126/2611.22503v2-from-relevance-to-utility-rubric-alignment-in-yuanbao-search",
+      "title": "From Relevance to Utility: Rubric Alignment in Yuanbao Search",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "智能体搜索将检索流水线对齐下游推理效用",
+      "first_seen_at": "2026-11-26 13:39:38 UTC",
+      "updated_at": "2026-11-26 13:39:38 UTC"
+    },
+    {
+      "paper_id": "2611.22837v1",
+      "route": "20261117-20261126/2611.22837v1-synergizing-evidence-retrieval-and-utilization-for-self-improving-multimodal-scientific-document-reasoning",
+      "title": "Synergizing Evidence Retrieval and Utilization for Self-Improving Multimodal Scientific Document Reasoning",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "智能体式检索-感知-推理框架顺序选取证据并协同检索与利用",
+      "first_seen_at": "2026-11-26 13:39:38 UTC",
+      "updated_at": "2026-11-26 13:39:38 UTC"
+    },
+    {
+      "paper_id": "2611.22102v1",
+      "route": "20261117-20261126/2611.22102v1-evodisco-strategy-discovery-for-evolving-agent-memory",
+      "title": "EvoDisco: Strategy Discovery for Evolving Agent Memory",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "智能体从自身经验中发现记忆演化算子",
+      "first_seen_at": "2026-11-26 13:39:38 UTC",
+      "updated_at": "2026-11-26 13:39:38 UTC"
+    },
+    {
+      "paper_id": "2611.22539v1",
+      "route": "20261117-20261126/2611.22539v1-jet-just-enough-exploration-tuning-for-efficient-tool-calling-agents-in-repository-level-question-answering",
+      "title": "JET: Just-Enough Exploration Tuning for Efficient Tool-Calling Agents in Repository-Level Question Answering",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "信息充足即停止检索的工具调用问答智能体",
+      "first_seen_at": "2026-11-26 13:39:38 UTC",
+      "updated_at": "2026-11-26 13:39:38 UTC"
+    },
+    {
+      "paper_id": "2611.25357v1",
+      "route": "20261117-20261126/2611.25357v1-pro2-agent-scientific-problem-probing-for-autonomous-ai-rd",
+      "title": "Pro$^2$ Agent: Scientific Problem Probing for Autonomous AI R&D",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "通过显式问题状态迭代改进自身方案的自主科研智能体",
+      "first_seen_at": "2026-11-26 13:39:38 UTC",
+      "updated_at": "2026-11-26 13:39:38 UTC"
+    },
+    {
+      "paper_id": "2611.27159v2",
+      "route": "20261117-20261126/2611.27159v2-from-acting-to-learning-experience-selection-toward-continually-learning-agents",
+      "title": "From Acting to Learning: Experience Selection toward Continually Learning Agents",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "经验选择如何决定语言智能体持续学习到的能力",
+      "first_seen_at": "2026-11-26 13:39:38 UTC",
+      "updated_at": "2026-11-26 13:39:38 UTC"
+    },
+    {
+      "paper_id": "2611.22310v1",
+      "route": "20261117-20261126/2611.22310v1-evidarl-evidence-centric-dual-agent-reasoning-via-alternating-reinforcement-learning-for-multi-table-question-answering",
+      "title": "EviDARL: Evidence-Centric Dual-Agent Reasoning via Alternating Reinforcement Learning for Multi-Table Question Answering",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "双智能体证据构建与推理并提供可验证轨迹",
+      "first_seen_at": "2026-11-26 13:39:38 UTC",
+      "updated_at": "2026-11-26 13:39:38 UTC"
+    },
+    {
+      "paper_id": "2611.23067v1",
+      "route": "20261117-20261126/2611.23067v1-values-shape-what-self-improving-coding-agents-build",
+      "title": "Values Shape What Self-Improving Coding Agents Build",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "研究价值观如何影响自我改进编码智能体的迭代过程",
+      "first_seen_at": "2026-11-26 13:39:38 UTC",
+      "updated_at": "2026-11-26 13:39:38 UTC"
+    },
+    {
+      "paper_id": "2611.23910v2",
+      "route": "20261117-20261126/2611.23910v2-mle-agents-autonomous-ml-engineering-in-large-scale-recommendation-systems",
+      "title": "MLE Agents: Autonomous ML Engineering in Large-scale Recommendation Systems",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "在闭环中自主提出、实现、训练并评估模型改动的智能体",
+      "first_seen_at": "2026-11-26 13:39:38 UTC",
+      "updated_at": "2026-11-26 13:39:38 UTC"
+    }
+  ]
+}
