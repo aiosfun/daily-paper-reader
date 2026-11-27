@@ -1,0 +1,281 @@
+{
+  "date": "20261127",
+  "date_label": "",
+  "generated_at": "2026-11-27 02:57:17 UTC",
+  "recommend_exists": true,
+  "run_count": 1,
+  "papers": [
+    {
+      "paper_id": "2611.23824v1",
+      "route": "202611/27/2611.23824v1-evidence-based-credit-assignment-for-search-augmented-language-models",
+      "title": "Evidence-Based Credit Assignment for Search-Augmented Language Models",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "为搜索增强智能体的每次检索步骤做强化学习信用分配",
+      "first_seen_at": "2026-11-27 02:57:17 UTC",
+      "updated_at": "2026-11-27 02:57:17 UTC"
+    },
+    {
+      "paper_id": "2611.26910v1",
+      "route": "202611/27/2611.26910v1-astronautbench-measuring-agent-self-improvement-across-episodes-through-knowledge-evidence-and-progress",
+      "title": "AstronautBench: Measuring Agent Self-Improvement Across Episodes Through Knowledge, Evidence, and Progress",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "跨回合衡量智能体自我改进的基准",
+      "first_seen_at": "2026-11-27 02:57:17 UTC",
+      "updated_at": "2026-11-27 02:57:17 UTC"
+    },
+    {
+      "paper_id": "2611.28680v1",
+      "route": "202611/27/2611.28680v1-improving-the-improver-semantic-pid-control-for-medical-agent-self-improvement",
+      "title": "Improving the Improver: Semantic PID Control for Medical Agent Self-Improvement",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "面向医疗智能体的控制论递归自我改进框架",
+      "first_seen_at": "2026-11-27 02:57:17 UTC",
+      "updated_at": "2026-11-27 02:57:17 UTC"
+    },
+    {
+      "paper_id": "2611.30965v1",
+      "route": "202611/27/2611.30965v1-beyond-self-consistency-recursive-self-improvement-at-test-time",
+      "title": "Beyond Self-Consistency: Recursive Self-Improvement at Test Time",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "面向大模型的免标签测试时递归自我改进框架",
+      "first_seen_at": "2026-11-27 02:57:17 UTC",
+      "updated_at": "2026-11-27 02:57:17 UTC"
+    },
+    {
+      "paper_id": "2611.23890v1",
+      "route": "202611/27/2611.23890v1-eva-rsi-recursive-self-improvement-of-video-evaluators-for-judging-temporal-quality",
+      "title": "EVA-RSI: Recursive Self-Improvement of Video Evaluators for Judging Temporal Quality",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "面向时序质量评判的视频评估器的多智能体递归自我改进框架",
+      "first_seen_at": "2026-11-27 02:57:17 UTC",
+      "updated_at": "2026-11-27 02:57:17 UTC"
+    },
+    {
+      "paper_id": "2611.24302v1",
+      "route": "202611/27/2611.24302v1-openkage-open-ended-lifelong-learning-in-the-open-world-via-knowledge-sharing-agent-group-evolution",
+      "title": "OpenKAGE: Open-Ended Lifelong Learning in the Open World via Knowledge-Sharing Agent-Group Evolution",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "智能体群体演化使自主智能体从经验中持续获得新能力",
+      "first_seen_at": "2026-11-27 02:57:17 UTC",
+      "updated_at": "2026-11-27 02:57:17 UTC"
+    },
+    {
+      "paper_id": "2611.25380v1",
+      "route": "202611/27/2611.25380v1-beyond-weight-updates-evolving-agent-harnesses-for-domain-specialization",
+      "title": "Beyond Weight Updates: Evolving Agent Harnesses for Domain Specialization",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "冻结策略下进化智能体框架实现自我改进",
+      "first_seen_at": "2026-11-27 02:57:17 UTC",
+      "updated_at": "2026-11-27 02:57:17 UTC"
+    },
+    {
+      "paper_id": "2611.25429v1",
+      "route": "202611/27/2611.25429v1-evolve-where-it-matters-coverage-guided-self-evolution-of-agent-skills",
+      "title": "Evolve Where It Matters: Coverage-Guided Self-Evolution of Agent Skills",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "自我演化智能体依据指令级覆盖率修正自身技能",
+      "first_seen_at": "2026-11-27 02:57:17 UTC",
+      "updated_at": "2026-11-27 02:57:17 UTC"
+    },
+    {
+      "paper_id": "2611.26423v1",
+      "route": "202611/27/2611.26423v1-seer-guiding-small-deep-research-agents-with-shared-decision-models",
+      "title": "Seer: Guiding Small Deep-Research Agents with Shared Decision Models",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "深度研究智能体自主决定搜索阅读与验证",
+      "first_seen_at": "2026-11-27 02:57:17 UTC",
+      "updated_at": "2026-11-27 02:57:17 UTC"
+    },
+    {
+      "paper_id": "2611.27499v1",
+      "route": "202611/27/2611.27499v1-navrsi-recursive-harness-self-improvement-for-vision-and-language-navigation",
+      "title": "NavRSI: Recursive Harness Self-Improvement for Vision-and-Language Navigation",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "以harness为中心的递归自我改进框架，优化冻结LLM导航智能体",
+      "first_seen_at": "2026-11-27 02:57:17 UTC",
+      "updated_at": "2026-11-27 02:57:17 UTC"
+    },
+    {
+      "paper_id": "2611.24395v2",
+      "route": "202611/27/2611.24395v2-rsibench-infra-can-agents-optimize-training-and-inference-infrastructure-at-production-scale",
+      "title": "RSIBench-Infra: Can Agents Optimize Training and Inference Infrastructure at Production Scale?",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "面向智能体递归自改进的基准",
+      "first_seen_at": "2026-11-27 02:57:17 UTC",
+      "updated_at": "2026-11-27 02:57:17 UTC"
+    },
+    {
+      "paper_id": "2611.24590v1",
+      "route": "202611/27/2611.24590v1-think-offline-act-in-real-time-self-improving-visual-game-agents-through-code",
+      "title": "Think Offline, Act in Real Time: Self-Improving Visual Game Agents through Code",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "智能体通过编写、测试与修改代码从自身少量尝试中自我改进",
+      "first_seen_at": "2026-11-27 02:57:17 UTC",
+      "updated_at": "2026-11-27 02:57:17 UTC"
+    },
+    {
+      "paper_id": "2611.25619v1",
+      "route": "202611/27/2611.25619v1-cyber-physical-rsi-for-ai-ran-a-case-study",
+      "title": "Cyber-Physical RSI for AI-RAN: A Case Study",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "连接教练智能体、虚拟环境与物理实体的网络物理递归自我改进闭环",
+      "first_seen_at": "2026-11-27 02:57:17 UTC",
+      "updated_at": "2026-11-27 02:57:17 UTC"
+    },
+    {
+      "paper_id": "2611.27006v1",
+      "route": "202611/27/2611.27006v1-physics-guided-recursive-self-improvement-of-amortized-bayesian-inference-across-physics",
+      "title": "Physics-Guided Recursive Self-Improvement of Amortized Bayesian Inference Across Physics",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "AI智能体对推断算法的递归自我改进",
+      "first_seen_at": "2026-11-27 02:57:17 UTC",
+      "updated_at": "2026-11-27 02:57:17 UTC"
+    },
+    {
+      "paper_id": "2611.23810v1",
+      "route": "202611/27/2611.23810v1-continual-tool-space-extension-learning-for-multimodal-agents",
+      "title": "Continual Tool-Space Extension Learning for Multimodal Agents",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "智能体的持续工具空间扩展",
+      "first_seen_at": "2026-11-27 02:57:17 UTC",
+      "updated_at": "2026-11-27 02:57:17 UTC"
+    },
+    {
+      "paper_id": "2611.29062v1",
+      "route": "202611/27/2611.29062v1-hyperharness-learning-to-generate-personalized-agent-harnesses-from-user-histories",
+      "title": "HyperHarness: Learning to Generate Personalized Agent Harnesses from User Histories",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "学习从用户历史生成个性化检索与回答引导代码的框架生成器",
+      "first_seen_at": "2026-11-27 02:57:17 UTC",
+      "updated_at": "2026-11-27 02:57:17 UTC"
+    },
+    {
+      "paper_id": "2611.29193v1",
+      "route": "202611/27/2611.29193v1-direct-feedback-policy-optimization-for-ai-coding-agents",
+      "title": "Direct Feedback Policy Optimization for AI Coding Agents",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "从单条轨迹提升智能体能力的强化学习算法",
+      "first_seen_at": "2026-11-27 02:57:17 UTC",
+      "updated_at": "2026-11-27 02:57:17 UTC"
+    }
+  ]
+}

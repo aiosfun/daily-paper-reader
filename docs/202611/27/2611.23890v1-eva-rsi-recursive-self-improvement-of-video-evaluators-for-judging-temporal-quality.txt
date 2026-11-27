@@ -1,0 +1,917 @@
+Title: EVA-RSI: Recursive Self-Improvement of Video Evaluators for Judging Temporal Quality
+
+URL Source: https://arxiv.org/pdf/2611.23890v1
+
+Published Time: Thu, 19 Nov 2026 02:04:11 GMT
+
+Number of Pages: 24
+
+Markdown Content:
+# EVA-RSI: Recursive Self-Improvement of Video Evaluators for Judging Temporal Quality 
+
+## Yu Yuan 1,2* Ruizhou Ding 1 Shaoheng Fang 1,3 Stanley H. Chan 2 Zhuo Chen 11Roblox 2Purdue University 3University of Texas at Austin Evaluators today   
+
+> Qwen3-VL-8B : how physically plausible is each clip?
+> clean 4.49
+> frozen 4.49
+
+✗ the same score: misses that she stops moving  
+
+> RL with VideoReward as the reward
+> “a boat accelerating to gain speed”
+> motion
+> no boat
+
+# ➜
+
+> EVA-RSI
+
+EVA-RSI   
+
+> EVA-RSI : how physically plausible is each clip?
+> clean 3.38
+> frozen 2.17
+
+✓ scores the frozen copy much lower  
+
+> RL with EVA-RSI as the reward
+> same prompt and seed
+> motion
+> speeds up
+
+Figure 1. A reward that misjudges motion trains generators that do not move. Top: physics ratings for a clip and for a copy in which the person freezes. Bottom: Wan2.1 after 50 RL updates with VideoReward (visual and motion quality, no penalties) and with EVA-RSI as the reward. 
+
+## Abstract 
+
+Video evaluators play an important role in video generation, yet they miss motion defects, limiting the quality of gener-ated videos. Recursive self-improvement (RSI) has made strong progress in mathematics and coding, where explicit verifiers provide reliable feedback on a single goal. Video evaluation poses two difficulties for RSI: it has no verifier, and it must judge many dimensions at once, such as physics, smoothness and dynamics, where a gain on one can cost an-other. We introduce EVA-RSI , a multi-agent framework for exploring RSI under these two constraints. We build a fixed proxy exam with construction-defined targets by applying controlled changes to videos, such as temporal reversal and frame dropping. These edits supply supervision without hu-man annotation. A small set of human-labeled real videos anchors the exam to human judgment. Each dimension has an LLM agent that proposes improvements. A leader agent coordinates the proposals, and a Nash bargaining rule se-lects updates that balance progress across dimensions. Hu-mans design the exam, review candidate changes and revise the curriculum between stages. Starting from Qwen3-VL-
+
+> *Work done during an internship at Roblox.
+
+8B, EVA-RSI improves motion evaluation, with the largest gain on smoothness, and the gains carry over to defect types never seen during the run. On the dynamics subsets of public benchmarks, our evaluator achieves the highest ob-served scores among 21 tested models. As an RL reward, it increases generated motion and earns human preference. A data-selection pipeline incorporating it also increases mo-tion. 
+
+## 1. Introduction 
+
+Video evaluation shapes what video generators learn. Gen-erators learn from evaluators, used as RL rewards [6, 31] and as filters for training data [7, 41], making motion judg-ment central to generator training. For example, Vide-oReward [32], when used as the sole RL reward for Wan2.1 [50], reduces video motion after 50 updates (Fig. 1, bottom). General vision-language models also miss mo-tion errors: Qwen3-VL-8B [2] assigns the same score to the original clip and an edited copy in which the person suddenly freezes (Fig. 1, top). An evaluator that misjudges motion passes its blind spot on to the generator. Human labels for motion are scarce, so this skill is hard 1arXiv:2611.23890v1 [cs.AI] 18 Nov 2026 to teach directly. Recursive self-improvement (RSI) offers another route: an agent system improves a model round after round, and each round starts from the best model so far [11, 72]. In mathematics and code, models improve themselves over many rounds [16, 43, 68, 71, 72], because a unit test or a proof checker verifies each answer. Video eval-uation poses two difficulties for RSI. First, it has no such verifier. Second, it has no single goal: an evaluator must judge physics, smoothness, dynamics and more at once, and a change that helps one dimension can hurt another. We ask: 
+
+can RSI improve a video evaluator without a native verifier and across many dimensions? 
+
+EVA-RSI addresses both (Fig. 2). We build a fixed proxy exam with construction-defined targets. We reverse a clean clip, drop frames, or make an object disappear, and as-sign the original clip as the pairwise target. Human-labeled real videos connect this synthetic supervision to perceptual judgments. Each dimension has a proposer agent that stud-ies the evaluator’s errors and proposes fixes. A leader agent coordinates the proposals, and engineer agents train new versions of the evaluator. An acceptance rule based on Nash bargaining [42] unifies the dimensions: it accepts a version only if the main dimensions improve, or hold once they sat-urate, and no dimension falls below its floor. Each accepted version is a champion . Each round builds on the current champion, by training from it or merging it with other can-didates, and its errors guide the agents’ next experiments. Between stages, humans design a better exam where the current one is too coarse, so the system combines agent search with human curriculum design. The evaluator in-creases motion as an RL reward and within a data-selection pipeline; human raters prefer the RL results at update 50 (Sec. 5). We study EVA-RSI as an exploratory system: can a con-structed exam guide useful search, can the loop improve motion judgments while retaining other skills, and do these gains benefit generation? Our contributions are: • Multi-agent RSI for video evaluation. Two designs ad-dress the missing verifier and competing objectives: aconstructed-target exam with human curriculum design, and dimension-specific agents coordinated by a leader and Nash-based acceptance (Sec. 3). • A stronger video evaluator. The loop improves ev-ery main dimension over Qwen3-VL-8B, preserves the guarded skills, and transfers to unseen defects and pub-lic benchmarks (Sec. 4). Training controls and cham-pion histories reveal how improvements accumulate and where trade-offs arise. The resulting evaluator increases generated motion as an RL reward and within a data-selection pipeline, with human preference gains at update 50 (Sec. 5). 
+
+## 2. Related Work 
+
+Video evaluators. Benchmarks such as VBench [22], Eval-Crafter [34] and T2V-CompBench [46] use a separate tool for each quality dimension. For example, they use optical flow to measure dynamic degree. Evaluators trained on hu-man scores or preferences include VideoScore [17], Video-Phy [4, 5], VisionReward [64], LiFT [55], T2VQA [24], UnifiedReward [57], VideoScore2 [18] and VideoRe-ward [32]. VideoReward gives scores for visual qual-ity (VQ), motion quality (MQ) and text alignment (TA). Vision-language models are also zero-shot or trained judges [2, 63, 74]. Self-Taught Evaluators [52] train a text judge over iterations on synthetic pairs with known answers; we construct proxy targets for video motion and let agents search the whole training recipe. Video un-derstanding benchmarks [8, 10, 14, 28, 35, 70] show that these models miss small temporal details, and motion and physics benchmarks [30, 39, 40, 51] find the same for gen-erated videos. Quality assessment models learn from hu-man opinion scores [58, 59, 61] and from synthetic distor-tions [29, 33, 60, 66]. Video-language models also learn temporal order from reversed or shuffled negative exam-ples [1]. In all of these evaluators, people choose the train-ing recipe. In our work, agents propose the recipes, and edits and human labels decide which recipe survives. 
+
+Recursive self-improvement. Language models improve from their own outputs with self-training [15, 21, 68], self-feedback [38, 67] and RL with verifiable rewards [16, 25]. LLM agents also improve programs and agents. They optimize prompts [65], evolve code [26, 43, 45], de-sign or rewrite agents [20, 69, 71, 75] and conduct ma-chine learning research [9, 36], including autonomous post-training [11] and data engineering [12]. Flex-RSI [72] tests such loops on vision and robotics tasks, and it keeps a change only if the score on held-out data increases. These loops need a task with a reliable score, such as a unit test, a proof checker or a held-out metric. Self-rewarding mod-els [67] judge their own outputs. The judge and model then evolve together without a fixed reference. We apply RSI to a video evaluator, where the score itself is not reliable, and keep the verifier outside the loop. 
+
+## 3. Method 
+
+EVA-RSI improves a video evaluator in rounds (Fig. 2). In each round, agents propose and train new candidate evalua-tors (Sec. 3.2). A frozen checker scores each candidate on questions with constructed answers (Sec. 3.1). Then an ac-ceptance rule, frozen within each stage, decides whether the candidate replaces the current champion (Sec. 3.3). Each new champion anchors training in the next round. Three choices shape the design. First, the verifier comes before the agents: targets and scoring are fixed within each 2Human designs the veri fi er    
+
+> ①Multi-agent team ②Veri fi er (frozen)
+
+★
+
+> Champion
+> current best
+
+9
+
+> Proposers
+> one per dimension
+> Leader
+> picks ideas
+
+</> 
+
+> Engineers
+> code and train
+> candidates
+> Exam
+
+⚖
+
+> Nash rule
+> accept or reject
+> accept
+
+✓
+
+> Reviewer
+> can veto
+> reject
+> Shared memory
+> read next round
+> Hidden test
+> accepted → becomes the champion of the next round
+> fixed targets
+
+Figure 2. The EVA-RSI system. ① A team of LLM agents proposes, implements and trains candidate evaluators from the current champion. ② A frozen verifier scores each candidate on an exam with fixed targets, and a Nash bargaining rule accepts or rejects it. An accepted candidate becomes the champion of the next round; every outcome enters a shared memory that the proposers read. Humans design the verifier and redesign the exam between stages. 
+
+stage, making candidate scores comparable. Second, agents control the evaluator’s data, recipe, architecture and infer-ence; the verifier remains frozen. Third, a candidate wins only through balanced progress, so no step can buy a gain on one dimension with a large loss on another. Humans design the curriculum and review candidate changes (Sec. 3.4). 
+
+3.1. Constructed answers 
+
+The checker uses fixed construction-defined targets and hu-man labels. The questions cover nine dimensions in four groups. 
+
+Injected defects (physics, consistency, smoothness, qual-ity). We pair each clean clip with a copy containing one defect. For physics, the clip plays backward, or an object freezes, disappears or is duplicated. For consistency, we swap the background, insert a scene cut or change the colors suddenly. For smoothness, we freeze, drop, shake or flicker frames. For quality, we blur, add noise or compress the clip heavily. Each defect also has subtle versions, for example a freeze of 2–3 frames. The clean clip is the assigned pair-wise target. We ask the question as a pair (“which video is better?”) and as two separate 1–5 ratings with construction-assigned targets. These targets encode the edit intervention; human labels assess perceived quality on real videos. 
+
+Motion from optical flow (dynamics). We pair clips that have clearly different optical flow, and assign the higher-flow clip as the dynamics target. 
+
+Real generated videos (real; stage 2). We pair gener-ated videos that have clearly different human scores in VideoPhy-2 [5] and VideoFeedback [17]. These questions check that gains on injected defects transfer to real gener-ated videos. 
+
+Guards against forgetting (semantics, human preference, general; general in stage 2). These questions use cap-tion matching, expert preference pairs from VideoGen-RewardBench [32], and video question answering from MVBench [28] and TempCompass [35]. Scores combine pairwise correctness (ties: 0.5), normal-ized rating agreement 1 − | E[r] − t|/4 with target t, and multiple-choice accuracy. We average within families, then dimensions; the main mean averages five dimensions. Two development banks, each with about 2.9k questions, drive the loop. A hidden test bank uses other clips and prompts and adds defect types that are not in the develop-ment banks. It shares no questions, source clips or prompts with the development banks, and we use it to score champi-ons, not to accept candidates. Training uses a separate split from the exam and public evaluation data. 
+
+3.2. A team of agents 
+
+Coding agents based on language models run the loop (Fig. 2) in four roles: proposers, a leader, engineers and a re-viewer. Humans design the fifth part, the verifier (Sec. 3.4). 
+
+Proposers. Each dimension has a proposer, which speaks for the player of that dimension in the bargaining game (Sec. 3.3): five for the main dimensions and four guardians for semantics, quality, human preference and general un-derstanding (four and three in stage 1). Each proposer re-views the champion’s scores, its weakest question families and past candidates. It proposes up to two experiments and flags risks in other proposals. 
+
+Leader. The leader picks, merges or changes proposals, one for each free GPU slot, to maximize the expected Nash product. Each round covers multiple dimensions, including a bold idea and one protecting the guardian closest to its floor. The leader specifies each experiment. 3Safeguard Targeted failure Two banks, 64 question types, both orders, ratings a shortcut on one bank or format Floors and family guards trading one skill for the mean Hidden test bank overfitting the development banks 12 public benchmarks overfitting the exam as a whole Frozen scorer and rule, diff filter editing the judge, training on banks Reviewer agent, human inspection violations the program misses 
+
+Table 1. Controls on evaluator search. 
+
+Engineers. An engineer turns one specification into code and a training recipe from the current champion, with at most 1.5 hours of training on four GPUs. If the job fails, it reads the log and repairs the candidate once. 
+
+Shared memory. A ledger records every candidate: its idea, the proposing role, its development score on each di-mension, the decision and the reason for a rejection. Pro-posers and the leader read it every round, so they combine ideas that worked and drop ideas that failed. This memory, together with training from the champion, makes the search recursive: each round starts from what earlier rounds found. A fixed program trains and scores each candidate and applies the acceptance rule. 
+
+Reviewer. The reviewer reads the code changes of each candidate that the rule accepts and can veto it for rule vi-olations, such as training on bank questions or benchmark data. A candidate becomes champion only if it passes both the rule and the review. 
+
+3.3. Nash bargaining acceptance 
+
+We treat each dimension i as a player with utility ui =
+
+si − di. Here, si is the score of the candidate. The dis-agreement point di is the score of the start model minus a small tolerance. A candidate replaces the champion when it meets three conditions. First, each dimension stays above its floor ( ui > 0). Second, the main dimensions improve on average, with no large drop on any of them; once they saturate, they stay within 0.005 (Appendix A.3). Third, the weighted log Nash product increases: 
+
+P 
+
+> i
+
+wi log( si − di) > P 
+
+> i
+
+wi log( schamp  
+
+> i
+
+− di). (1) The main dimensions are physics, consistency, smoothness, dynamics and real, and each has weight 1. The guard di-mensions have smaller weights. The rule suits competing dimensions for two reasons. First, it penalizes proximity to a dimension’s floor, because log ui falls quickly as ui → 0.Second, the Nash comparison is invariant to positive rescal-ing of each utility. Floors and drop limits separately specify score tolerances. Family guards additionally bound score drops within each defect family (Appendix A.3). 
+
+3.4. Human supervision and search controls 
+
+Humans construct the exam, score the start model on each family, and replace saturated or noisy families. During a run, they review decisions and reasons for rejection. Be-tween stages, they revise the exam. When a stage-1 candi-date raised smoothness by giving up the time-reversal fam-ily, they added guards for single families; when the stage-1 gains did not reach real generated videos, they added real-video questions (Sec. 4.3). At the end, they judge the gen-erated videos in a blind study (Sec. 5). The search uses four layers of controls (Tab. 1). A large and diverse exam : 64 question types over nine dimensions, in two development banks from disjoint sources. Each pair is asked in both orders and as separate ratings to measure or-der sensitivity and single-video judgments. Floors and fam-ily guards constrain score drops. A hidden test bank with other clips, prompts and defect types scores only champi-ons and never decides acceptance. Agents have no access to its questions. One stage-2 prompt names a weakness ob-served on the stage-1 test bank. Excluding the 36 questions on that weakness raises the score from 0.906 to 0.916 . Pub-lic benchmarks : 12 benchmarks assess transfer beyond the exam. MVBench supplies separate videos for the general guard and public evaluation (Appendix D). Review of the verifier boundary : the scorer and the rule run from a frozen copy that agents cannot edit, the program rejects any code change that refers to development or test assets, the reviewer agent can veto every accepted change, and humans inspect the recipe of every champion. 
+
+Two stages. The loop ran in two stages. Stage 1 uses injected defects, motion from optical flow and the seman-tics, quality and human-preference guards. Stage 2 starts from the last stage-1 champion. It adds the real dimension, the general guard, more subtle defect versions and family guards (Appendix A). The champions carry over, and the rule keeps its form, with guards for the new families. Hu-mans designed this second exam after seeing where the first was too coarse; this curriculum step is the human part of the system. Public-benchmark gains concentrate in this second stage (Sec. 4.3). 
+
+## 4. Evaluating the EVA-RSI design 
+
+4.1. Setup 
+
+We start from Qwen3-VL-8B-Instruct [2] and run EVA-RSI in two stages, with 170 candidates over 88 rounds. Stage 2 continues from the last stage-1 champion with the larger question bank (Sec. 3). Each candidate trains for at most 1.5 hours. The agents run on Claude Opus 5.5, with fallbacks when it is unavailable (Appendix A). The loop used 944 B200 GPU hours. We score all eight champions on a hidden test bank of 3,450 questions. 4B 1 2 3 4 5 6 7 8
+
+Champion 
+
+0.4 0.6 0.8 1.0 
+
+> 0.46
+> EVA-RSI
+
+Stage 1 Stage 2 
+
+(a) Hidden test, every champion 
+
+> Main mean Real videos Smoothness
+
+0 20 40 60 80 
+
+Round 
+
+0.70 0.75 0.80 0.85 0.90 0.95 
+
+> Main mean (dev)
+> Qwen3-VL-8B
+> EVA-RSI
+
+Stage 1 Stage 2 
+
+(b) All candidates (dev) 
+
+> Rejected candidate Champion
+
+B 1 2 3 4 5 6 7 8
+
+Champion 
+
+0.4 0.5 0.6 0.7 0.8 0.9 
+
+> Mean rank score
+> Qwen3.8-27B
+> EVA-RSI
+
+Stage 1 Stage 2 
+
+(c) Public benchmarks (15 metrics) 
+
+> Hidden-test score
+
+Figure 3. RSI improves the evaluator over rounds. (a) Normalized score of each champion on the hidden test bank. (b) Scored candidates (grey) and champions (blue) on the development banks, which change at the start of stage 2. (c) Mean rank score on 12 public benchmarks, against all evaluators except VideoReward (Appendix D). The development banks determine the final champion. Smoothness · camera shake fixed by RSI                        
+
+> A✗
+> B✓
+> P(B) rating A / B
+> Qwen3-VL-8B 0.39 4.82 / 4.37
+> EVA-RSI 1.00 2.50 /3.98
+> Physics · object size jump fixed by RSI
+> A✗
+> B✓
+> P(B) rating A / B
+> Qwen3-VL-8B 0.09 2.66 / 2.80
+> EVA-RSI 0.96 3.12 /4.34
+> Real video · physics fixed by RSI
+> A✗
+> B✓
+> P(B) rating A / B
+> Qwen3-VL-8B 0.43 2.48 / 1.60
+> EVA-RSI 1.00 2.03 /3.71
+
+Figure 4. Test-bank pairs before and after RSI. B is the correct answer in each pair. P is the probability that each model gives to B. Left: close-up of four consecutive frames; dashed lines mark a fixed position. Middle: objects suddenly change size. Right: people and boxes vanish and reappear. Dimension Qwen3-VL-8B After stage 1 EVA-RSI Gain Physics 0.739 0.881 0.858 +0 .119 
+
+Consistency 0.877 0.977 0.997 +0 .120 
+
+Smoothness 0.461 0.841 0.888 +0 .427 
+
+Dynamics 0.769 0.904 0.923 +0 .154 
+
+Real videos 0.684 0.755 0.863 +0 .179 
+
+Semantics 0.988 0.992 0.992 +0 .004 
+
+Quality 0.968 0.993 0.996 +0 .028 
+
+Human pref. 0.624 0.640 0.660 +0 .036 
+
+General 0.685 0.726 0.726 +0 .041 
+
+Table 2. Normalized scores on the hidden test bank. Top: main dimensions. Bottom: guard dimensions. Chance is 0.5 for pair-wise questions. 
+
+4.2. The exam guides evaluator improvement 
+
+Figure 3a shows the test score of each champion. The mean over the main dimensions rises from 0.706 to 0.906 .The largest gain is where Qwen3-VL-8B was weakest (Tab. 2): smoothness rises from 0.461 to 0.888 . At the same 54-frame input length, Qwen3-VL-8B stays near chance. Dynamics and physics also rise, so the evaluator judges both how much a video moves and whether its motion is plausi-ble; physics peaks in stage 1 and gives back part of its gain in stage 2. Scores also rise on real videos labeled by human raters. The gains hold for single-video ratings, and pairwise answers depend less on video order. No guard dimension drops from the starting model on the test bank. Figure 4 shows test pairs before and after RSI. 
+
+The gains reach unseen defects. The test bank holds ten defect families of physics, consistency and smoothness that never appear in the development banks or the training data, such as teleporting objects, texture swaps and local frame shuffles. On these families, the score rises from 0.754 to 
+
+0.913 (gain: 0.159 , 95% interval [0 .116 , 0.200] ), with the largest gain on smoothness. The gain also holds without the questions that the stage-1 test bank shares (Appendix A.4). 
+
+4.3. Dynamics on public benchmarks 
+
+Table 4 compares EVA-RSI with our stage-1 champion and 19 open models, trained video evaluators and proprietary models on the dynamics parts of two public benchmarks. In VideoScore-Bench [17], models rate the dynamic degree 5Stage Champion Role Round Recipe in one sentence Test gain 1 c007 dynamics 5 A weight average (“soup”) of three earlier candidates, which keeps their gains with less drift in human preference. 
+
++0 .068 
+
+1 c009 physics 5 A weight soup plus a short LoRA polish with graded time-reversal labels and new physics and consistency defect families; proposed in the same round as c007 and judged against it after c007 was accepted. 
+
++0 .142 
+
+1 c022 physics 14 A direction-aware vision tower: a time-antisymmetric change to the patch em-bedding, trained on motion and direction labels, language model frozen. 
+
++0 .153 
+
+1 c029 semantics 17 Composes c022’s vision tower with the language model of c021, at a higher res-olution. 
+
++0 .158 
+
+1 c046 human 26 The best 32-frame vision tower plus a language-model LoRA, with a repair step for human preference and semantics. 
+
++0 .166 
+
+2 c001 human 1 Fine-tuning on real generated videos with human labels, with base-model anchors for text alignment and replay of earlier defect families. 
+
++0 .190 
+
+2 c033 general 16 A polish that adds position-debiased base-model answers on multiple-choice questions, which keeps general understanding. 
+
++0 .196 
+
+2 c071 (EVA-RSI) physics 30 An arrow-of-time teacher (is this clip played forward or backward?), built from about 2,400 forward and reversed training clips at 54 frames and 230 ,400 pixels, with a dynamics re-fit. 
+
++0 .200 
+
+Table 3. The eight champions found by RSI. Role: the agent that proposed the candidate. Test gain: main mean minus the start model on the hidden test bank. 
+
+Model VideoScore-Bench VBench EVA-RSI (ours) 0.611 0.906 
+
+After stage 1 (ours) 0.564 0.781 Qwen3-VL-8B (start) 0.538 0.812 Qwen3-VL-32B 0.495 0.875 Qwen3.8-27B (thinking) 0.453 0.750 InternVL3.5-8B [54] 0.433 0.750 VideoScore2 [18] 0.534 0.406 UnifiedReward-7B [57] 0.486 0.500 VideoReward −0.311 0.312 Claude Opus 5.5 0.549 0.781 GPT-5.6 Sol 0.575 0.844 Muse Spark 1.3 0.512 0.844 Grok 4.6 0.549 0.781 Gemini 4 Argon 0.480 0.719 
+
+Table 4. Video dynamics on public benchmarks. Spearman correlation with human dynamics scores (VideoScore-Bench) and preference accuracy on dynamics pairs (VBench). 80 videos and 16 pairs from 6 prompts. Bold: highest observed score among 21 models (Tab. S7). 
+
+of generated videos, and we report the Spearman correla-tion with human ratings. In VBench [22], models pick the more dynamic of two generated videos, as human annota-tors did. All models use their default inference settings (Ap-pendix D). 
+
+EVA-RSI leads on the evaluated dynamics subsets. It has the highest point estimate among 21 models on both metrics (Tab. 4). All three stage-2 champions exceed the proprietary models on these two metrics. Table S7 in Ap-pendix D gives the full comparison on 12 public bench-marks, where proprietary models lead on the overall mean and EVA-RSI leads all open models. Figure 3c scores each 
+
+Outcome Stage 1 Stage 2 All Accepted 5 3 8Scored and rejected 41 38 79 main gain too small 31 32 63 dimension below floor 10 5 15 a family guard – 1 1Not scored 34 49 83 training job failed 23 29 52 implementation rejected 11 9 20 driver restart 0 6 6unfinished 0 5 5Total 80 90 170 
+
+Table 5. Outcomes of the 170 candidates. Each rejected candi-date counts under the first rule that it failed. 
+
+champion on all 15 evaluation metrics of these benchmarks; the public score rises from 0.39 to 0.71 , almost all in stage 2. 
+
+Stage 2 improves public-benchmark performance. 
+
+Without real-video questions, stage 1 raises the hidden-test score from 0.706 to 0.872 , with the public score remaining near its starting level (Fig. 3a,c). Stage 2 combines human-labeled real videos with subtler defects and new guards; its first champion raises the public score. 
+
+4.4. Coordinating improvement across dimensions 
+
+Of the 170 candidates, 8 became champions (Tabs. 3 and 5). The hidden-test point estimate rises at every change of champion; three of eight steps remain significant after Holm correction (Appendix A.2). In stage 1, the agents averaged the weights of earlier can-6didates, made the vision encoder sensitive to the direction of time, and added defect pairs in which both clips move at the same speed. In stage 2, they fine-tuned on real gener-ated videos, used the base model’s answers as anchors, and trained on forward and reversed clips at the same 54-frame length used for evaluation. EVA-RSI adds an arrow-of-time teacher to the previous champion (Appendix B). The dy-namics score rises most when the agents add graded time-reversal labels in round 5. 
+
+Improvement with skill retention. One LoRA trained once on all the loop’s training data, including the stage-2 pools (Union SFT), reaches 0.889 on test and 0.558 on hu-man preference, versus 0.906 and 0.660 for EVA-RSI; its public score is 0.53 against 0.71 . Adding anchors satis-fies the rule but reaches 0.848 and 0.844 across two seeds (Appendix A.6). These controls expose the trade-off ad-dressed by coordinated search: fitting the pooled data im-proves motion scores, while retaining other skills requires further recipe choices. In a non-recursive control, the same agents trained each candidate from Qwen3-VL-8B using the same data and ac-ceptance rule. They saw earlier proposals’ titles and roles, but no scores or outcomes. One of ten proposals failed a budget check; the other nine missed human-preference or general-understanding floors. EVA-RSI outperformed the development-selected candidate and all four tested candi-dates on the hidden test (Tab. S6). 
+
+The final recipe uses inherited capabilities. Replaying the c033 recipe directly from Qwen3-VL-8B yields test means of 0.757 and 0.756 across two seeds; c033 trained along the champion chain reaches 0.902 (Tabs. S3 and S6). The difference is pronounced on smoothness: 0.514 and 
+
+0.505 from direct training versus 0.850 along the chain. The recipe thus uses accumulated vision and motion capabili-ties. Compute differs: 944 GPU hours for EVA-RSI, 384 for Union SFT, 352 per Union + anchors seed and 212 for the non-recursive search, stopped after observed stagnation. The controls assess the complete search design at these bud-gets. 
+
+4.5. Lessons from running RSI 
+
+Exam coverage shapes the gains. Real-video scores stayed between 0.700 and 0.755 through stage 1; the first champion under the expanded stage-2 exam raised the score to 0.852 . Returns diminish on a fixed exam. All stage-2 candidates scored after EVA-RSI landed within 0.004 of it, motivating a broader exam for future search (more in Ap-pendix C). 
+
+## 5. EVA-RSI as a reward and a data filter 
+
+We use EVA-RSI as an RL reward and as a filter for training data. Both pipelines increase motion in generated videos;                                                                                                   
+
+> Reward Upd. Dyn. ↑Flow ↑Obj. ↑Adh. ↑Elem. ↑
+> None (start) 00.579 13.77 1.43 3.668 0.745 Qwen3-VL-8B, seed 1 50 0.790 15.64 1.67 3.741 0.762 Qwen3-VL-8B, seed 2 50 0.749 14.97 1.49 3.684 0.751 EVA-RSI, seed 1 50 0.848 17.64 1.76 3.730 0.761 EVA-RSI, seed 2 50 0.892 19.81 2.03 3.714 0.757 Qwen3-VL-8B, seed 1 100 0.770 14.93 1.37 3.754 0.761 Qwen3-VL-8B, seed 2 100 0.700 13.48 1.34 3.671 0.748 EVA-RSI, seed 1 100 0.913 20.53 1.88 3.675 0.750 EVA-RSI, seed 2 100 0.892 17.59 1.62 3.519 0.712 VideoReward (fair), seed 1 50 0.351 7.94 0.82 3.041 0.617 VideoReward (fair), seed 2 50 0.271 7.33 0.69 2.956 0.604 VideoReward 50 0.289 6.73 0.70 2.575 0.522 VideoReward 120 0.095 4.06 0.52 1.690 0.307
+> Trained to the full budget (500 GPU hours)
+> Qwen3-VL-8B 346 0.778 21.08 2.00 1.841 0.265 EVA-RSI 342 0.987 26.34 2.79 3.114 0.616
+
+Table 6. RL with different rewards (630 test videos). Dyn.: dynamic degree. Obj.: object motion. Adh. and Elem.: judge scores. VideoReward (fair): same penalties and settings as EVA-RSI. VideoReward: stress test without penalties.                           
+
+> Question vs. Qwen3-VL-8B vs. VideoReward (fair) More motion 0.77 [0 .68 ,0.85] 0.85 [0 .75 ,0.94]
+> Better overall 0.73 [0 .65 ,0.80] 0.69 [0 .55 ,0.82]
+> Visual quality 0.71 [0 .63 ,0.79] 0.66 [0 .51 ,0.79]
+> Prompt adherence 0.73 [0 .65 ,0.80] 0.71 [0 .58 ,0.82]
+
+Table 7. Human study at update 50 (training seed 1) , share of answers for EVA-RSI (0.5: no preference). Six raters; 48 and 24 pairs. 
+
+human raters prefer the RL results at update 50. 
+
+5.1. RL reward 
+
+All runs fine-tune Wan2.1 T2V-1.3B [50] with Diffusion-ART [49], a group-based policy-gradient method; all runs share the settings that we chose in pilots with EVA-RSI, and only the reward model changes. The EVA-RSI reward sums its 1–5 ratings for dynamics, physics, smoothness and quality, with fixed penalties for flicker and uneven global motion (Appendix E). We compare it with the evaluator be-fore RSI, Qwen3-VL-8B, which reads the same 54 frames, so the two rewards differ only in their weights. We also run VideoReward [32] with the same penalties and settings (fair) and without penalties (stress test). We measure mo-tion with VBench [22] dynamic degree (RAFT [47]), op-tical flow [13] and object motion , the flow that remains after we remove camera motion. A blind Qwen3.8-27B judge rates prompt adherence . We test on 630 videos from VBench and VidProM [53] prompts, and confirm each re-sult on 300 MovieGenBench [44] prompts. 7“A steam train moving on a mountainside” “A panda standing on a surfboard in the ocean…” “a bicycle gliding through a snowy  fi eld”       
+
+> Qwen3-VL-8B
+> before RSI
+> VideoReward EVA-RSI
+> after RSI
+> 4.8 8.7 5.0
+> 1.2 1.6 0.8
+> 11.7 33.2 10.5
+
+Figure 5. Same prompt and seed; only the reward changes (update 50). EVA-RSI keeps the scene and gives the most motion. VideoRe-ward: visual and motion quality, without penalties. Corner: optical flow. 
+
+More motion. All 32 motion tests pass after Holm cor-rection: for both seeds, updates 50 and 100 and both prompt sets, EVA-RSI gives more motion than the start model and than Qwen3-VL-8B (Tab. 6, Appendix E.1). Object motion rises in every comparison after camera motion is removed. The gain tracks the loop: the stage-1 champion increases motion over Qwen3-VL-8B at update 50; EVA-RSI sustains a significant lead at update 100 (Appendix E). At update 50, adherence matches Qwen3-VL-8B; it falls with longer training (Appendix E). 
+
+Better motion. Six raters compared pairs of videos from training seed 1 at update 50 with the same prompt and sampling seed. We randomized their left–right order and counted ties as half a vote. Raters judged EVA-RSI videos to move more than Qwen3-VL-8B videos and to be better overall, in visual quality and in adherence (Tab. 7). When they see more motion in the EVA-RSI video, they also pre-fer it overall in nine of ten answers. 
+
+Motion quality beyond flow magnitude. A raw optical-flow reward with the same settings moves more than EVA-RSI at update 50, but its videos jitter more, and by update 100 EVA-RSI leads it in both motion and adherence (Ap-pendix E). 
+
+VideoReward reduces motion under these settings. 
+
+VideoReward, which is anti-correlated with human dynam-ics ratings (Tab. 4), does the opposite. Its matched-setting run reduces dynamic degree to 0.351 and 0.271 from the start model’s 0.579 (Tab. 6), and raters prefer EVA-RSI over it on motion and overall. Without penalties, it collapses to still close-ups of faces (Figs. 1 and 5). 
+
+5.2. Data filter 
+
+We fine-tune Wan2.1 on 50k clips picked by a pipeline that ranks clips with EVA-RSI after flow and caption filters, and on 50k random clips from a different pool, with the same recipe to evaluate the selection pipeline (Appendix F). The                   
+
+> Picked −random Step 1,500 Step 3,000 Dynamic degree ↑+0 .143 ∗+0 .277 ∗
+> Optical flow ↑+3 .47 ∗+7 .38 ∗
+> Adherence ↑+0 .10 +0 .03
+> Elements ↑+0 .022 −0.001
+> Dyn. degree, picked / random 0.867 / 0.723 0.873 / 0.597
+
+Table 8. Selection pipeline incorporating EVA-RSI versus ran-dom data (300 prompts). ∗: 95% interval excludes zero. 
+
+flow threshold and caption filter select moving clips without scene cuts. The two training sets differ in source composi-tion and share about one fifth of their clips. We evaluate both models on the same 300 prompts. After 3,000 steps, the model trained on selected data produces motion in 87% 
+
+of its videos, compared with 60% for the model trained on random data, with an adherence difference of +0 .03 whose 95% interval includes zero (Tab. 8). 
+
+5.3. Limitations and future work 
+
+The main limitation of EVA-RSI is its verifier exam. Con-trolled edits simplify motion failures and differ from the distribution of real generated videos, where defects inter-act with scene content and intent. Construction-defined tar-gets describe individual edits. Human-labeled real videos broaden exam coverage; complex, interacting failures re-main a target for expansion. Future work should build richer exams from generator failures, validate targets with human judgments, and test transfer across generators. 
+
+## 6. Conclusion 
+
+EVA-RSI explores how recursive improvement can extend to video evaluation through two designs: a constructed-target exam supplies feedback, and dimension-specific agents with Nash-based acceptance coordinate compet-ing objectives. The resulting search improves temporal judgments while retaining guarded skills, transfers to un-seen defects, and produces an evaluator that benefits video generation through RL rewards and data selection. This 8study establishes the practical promise of evaluator self-improvement and identifies richer, human-validated exams as a central direction for further progress. 
+
+## Acknowledgments 
+
+We thank Tinghui Zhou, Jiapeng Tang, Haiyue Yu, Charles Shang, and Kris Kitani for helpful discussions. 
+
+## LLM Usage Statement 
+
+Generative AI tools (Codex, Claude Code) assisted with language editing and figure preparation. The authors de-signed these protocols, audited their outputs, verified the reported results, and take full responsibility for the paper. 
+
+## References 
+
+[1] Piyush Bagad, Makarand Tapaswi, and Cees G.M. Snoek. Test of Time: Instilling Video-Language Models with a Sense of Time. In CVPR , pages 2503–2516, 2023. 2 [2] Shuai Bai, Yuxuan Cai, Ruizhe Chen, Keqin Chen, Xionghui Chen, Zesen Cheng, Lianghao Deng, Wei Ding, Chang Gao, Chunjiang Ge, Wenbin Ge, Zhifang Guo, Qidong Huang, Jie Huang, Fei Huang, Binyuan Hui, Shutong Jiang, Zhao-hai Li, Mingsheng Li, Mei Li, Kaixin Li, Zicheng Lin, Jun-yang Lin, Xuejing Liu, Jiawei Liu, Chenglong Liu, Yang Liu, Dayiheng Liu, Shixuan Liu, Dunjie Lu, Ruilin Luo, Chenxu Lv, Rui Men, Lingchen Meng, Xuancheng Ren, Xingzhang Ren, Sibo Song, Yuchong Sun, Jun Tang, Jianhong Tu, Jian-qiang Wan, Peng Wang, Pengfei Wang, Qiuyue Wang, Yux-uan Wang, Tianbao Xie, Yiheng Xu, Haiyang Xu, Jin Xu, Zhibo Yang, Mingkun Yang, Jianxin Yang, An Yang, Bowen Yu, Fei Zhang, Hang Zhang, Xi Zhang, Bo Zheng, Humen Zhong, Jingren Zhou, Fan Zhou, Jing Zhou, Yuanzhi Zhu, and Ke Zhu. Qwen3-VL Technical Report. arXiv preprint arXiv:2511.21631 , 2025. 1, 2, 4, 19 [3] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, Humen Zhong, Yuanzhi Zhu, Mingkun Yang, Zhao-hai Li, Jianqiang Wan, Pengfei Wang, Wei Ding, Zheren Fu, Yiheng Xu, Jiabo Ye, Xi Zhang, Tianbao Xie, Zesen Cheng, Hang Zhang, Zhibo Yang, Haiyang Xu, and Jun-yang Lin. Qwen2.5-VL Technical Report. arXiv preprint arXiv:2502.13923 , 2025. 19 [4] Hritik Bansal, Zongyu Lin, Tianyi Xie, Zeshun Zong, Michal Yarom, Yonatan Bitton, Chenfanfu Jiang, Yizhou Sun, Kai-Wei Chang, and Aditya Grover. VideoPhy: Evaluating Phys-ical Commonsense for Video Generation. In ICLR , pages 102075–102121, 2025. 2 [5] Hritik Bansal, Clark Peng, Yonatan Bitton, Roman Golden-berg, Aditya Grover, and Kai-Wei Chang. VideoPhy-2: A Challenging Action-Centric Physical Commonsense Evalua-tion in Video Generation. In ICLR , pages 118456–118470, 2026. 2, 3, 18 [6] Kevin Black, Michael Janner, Yilun Du, Ilya Kostrikov, and Sergey Levine. Training Diffusion Models with Reinforce-ment Learning. In ICLR , pages 4965–4987, 2024. 1 [7] Andreas Blattmann, Tim Dockhorn, Sumith Kulal, Daniel Mendelevitch, Maciej Kilian, Dominik Lorenz, Yam Levi, Zion English, Vikram Voleti, Adam Letts, Varun Jampani, and Robin Rombach. Stable Video Diffusion: Scaling Latent Video Diffusion Models to Large Datasets. arXiv preprint arXiv:2311.15127 , 2023. 1 [8] Mu Cai, Reuben Tan, Jianrui Zhang, Bocheng Zou, Kai Zhang, Feng Yao, Fangrui Zhu, Jing Gu, Yiwu Zhong, Yuzhang Shang, Yao Dou, Jaden Park, Jianfeng Gao, Yong Jae Lee, and Jianwei Yang. TemporalBench: Bench-marking Fine-grained Temporal Understanding for Multi-modal Video Models. arXiv preprint arXiv:2410.10818 ,2024. 2 [9] Jun Shern Chan, Neil Chowdhury, Oliver Jaffe, James Aung, Dane Sherburn, Evan Mays, Giulio Starace, Kevin Liu, Leon Maksin, Tejal Patwardhan, Aleksander Madry, and Lilian Weng. MLE-bench: Evaluating Machine Learning Agents on Machine Learning Engineering. In ICLR , pages 50466– 50494, 2025. 2 [10] Daniel Cores, Michael Dorkenwald, Manuel Mucientes, Cees G. M. Snoek, and Yuki M Asano. Lost in Time: A New Temporal Benchmark for VideoLLMs. In BMVC , 2025. 2 [11] Yaxin Du, Xiyuan Yang, Zhifan Zhou, Yujie Ge, Cheng Wang, Jiajun Wang, Sijie Chen, Zehui Liu, Yuxin Zhang, Weicheng Gu, Julian Zhang, Zixing Lei, and Siheng Chen. RSI-Master: Structuring Experiments to Guide Autonomous Model Improvement. arXiv preprint arXiv:2609.35561 ,2026. 2 [12] Yaxin Du, Xiyuan Yang, Zhifan Zhou, Wanxu Liu, Zixing Lei, Zimeng Chen, Fenyi Liu, Haotian Wu, Yuzhu Cai, Zexi Liu, Xinyu Zhu, WenHao Wang, Linfeng Zhang, Chen Qian, and Siheng Chen. DataMaster: Data-Centric Autonomous AI Research. arXiv preprint arXiv:2605.10906 , 2026. 2 [13] Gunnar Farnebäck. Two-frame motion estimation based on polynomial expansion. In Proceedings of the 13th Scandina-vian Conference on Image Analysis , pages 363–370, 2003. 7[14] Chaoyou Fu, Yuhan Dai, Yongdong Luo, Lei Li, Shuhuai Ren, Renrui Zhang, Zihan Wang, Chenyu Zhou, Yunhang Shen, Mengdan Zhang, Peixian Chen, Yanwei Li, Shao-hui Lin, Sirui Zhao, Ke Li, Tong Xu, Xiawu Zheng, En-hong Chen, Caifeng Shan, Ran He, and Xing Sun. Video-MME: The First-Ever Comprehensive Evaluation Bench-mark of Multi-modal LLMs in Video Analysis. In CVPR ,pages 24108–24118, 2025. 2 [15] Caglar Gulcehre, Tom Le Paine, Srivatsan Srinivasan, Kse-nia Konyushkova, Lotte Weerts, Abhishek Sharma, Aditya Siddhant, Alex Ahern, Miaosen Wang, Chenjie Gu, Wolf-gang Macherey, Arnaud Doucet, Orhan Firat, and Nando de Freitas. Reinforced Self-Training (ReST) for Language Modeling. arXiv preprint arXiv:2308.08998 , 2023. 2 [16] Daya Guo, Dejian Yang, Haowei Zhang, Junxiao Song, Peiyi Wang, Qihao Zhu, Runxin Xu, Ruoyu Zhang, Shirong Ma, Xiao Bi, Xiaokang Zhang, Xingkai Yu, Yu Wu, Z. F. Wu, Zhibin Gou, Zhihong Shao, Zhuoshu Li, Ziyi Gao, Aixin Liu, Bing Xue, Bingxuan Wang, Bochao Wu, Bei Feng, Chengda Lu, Chenggang Zhao, Chengqi Deng, Chong Ruan, Damai Dai, Deli Chen, Dongjie Ji, Erhang Li, Fangyun 
+
+9Lin, Fucong Dai, Fuli Luo, Guangbo Hao, Guanting Chen, Guowei Li, H. Zhang, Hanwei Xu, Honghui Ding, Huazuo Gao, Hui Qu, Hui Li, Jianzhong Guo, Jiashi Li, Jingchang Chen, Jingyang Yuan, Jinhao Tu, Junjie Qiu, Junlong Li, J. L. Cai, Jiaqi Ni, Jian Liang, Jin Chen, Kai Dong, Kai Hu, Kaichao You, Kaige Gao, Kang Guan, Kexin Huang, Kuai Yu, Lean Wang, Lecong Zhang, Liang Zhao, Litong Wang, Liyue Zhang, Lei Xu, Leyi Xia, Mingchuan Zhang, Minghua Zhang, Minghui Tang, Mingxu Zhou, Meng Li, Miaojun Wang, Mingming Li, Ning Tian, Panpan Huang, Peng Zhang, Qiancheng Wang, Qinyu Chen, Qiushi Du, Ruiqi Ge, Ruisong Zhang, Ruizhe Pan, Runji Wang, R. J. Chen, R. L. Jin, Ruyi Chen, Shanghao Lu, Shangyan Zhou, Shanhuang Chen, Shengfeng Ye, Shiyu Wang, Shuiping Yu, Shunfeng Zhou, Shuting Pan, S. S. Li, Shuang Zhou, Shao-qing Wu, Tao Yun, Tian Pei, Tianyu Sun, T. Wang, Wangding Zeng, Wen Liu, Wenfeng Liang, Wenjun Gao, Wenqin Yu, Wentao Zhang, W. L. Xiao, Wei An, Xiaodong Liu, Xiaohan Wang, Xiaokang Chen, Xiaotao Nie, Xin Cheng, Xin Liu, Xin Xie, Xingchao Liu, Xinyu Yang, Xinyuan Li, Xuecheng Su, Xuheng Lin, X. Q. Li, Xiangyue Jin, Xiaojin Shen, Xi-aosha Chen, Xiaowen Sun, Xiaoxiang Wang, Xinnan Song, Xinyi Zhou, Xianzu Wang, Xinxia Shan, Y. K. Li, Y. Q. Wang, Y. X. Wei, Yang Zhang, Yanhong Xu, Yao Li, Yao Zhao, Yaofeng Sun, Yaohui Wang, Yi Yu, Yichao Zhang, Yi-fan Shi, Yiliang Xiong, Ying He, Yishi Piao, Yisong Wang, Yixuan Tan, Yiyang Ma, Yiyuan Liu, Yongqiang Guo, Yuan Ou, Yuduan Wang, Yue Gong, Yuheng Zou, Yujia He, Yun-fan Xiong, Yuxiang Luo, Yuxiang You, Yuxuan Liu, Yuyang Zhou, Y. X. Zhu, Yanping Huang, Yaohui Li, Yi Zheng, Yuchen Zhu, Yunxian Ma, Ying Tang, Yukun Zha, Yuting Yan, Z. Z. Ren, Zehui Ren, Zhangli Sha, Zhe Fu, Zhean Xu, Zhenda Xie, Zhengyan Zhang, Zhewen Hao, Zhicheng Ma, Zhigang Yan, Zhiyu Wu, Zihui Gu, Zijia Zhu, Zijun Liu, Zilin Li, Ziwei Xie, Ziyang Song, Zizheng Pan, Zhen Huang, Zhipeng Xu, Zhongyu Zhang, and Zhen Zhang. DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning. Nature , 645(8081):633–638, 2025. 2 [17] Xuan He, Dongfu Jiang, Ge Zhang, Max Ku, Achint Soni, Sherman Siu, Haonan Chen, Abhranil Chandra, Ziyan Jiang, Aaran Arulraj, Kai Wang, Quy Duc Do, Yuansheng Ni, Bo-han Lyu, Yaswanth Narsupalli, Rongqi Fan, Zhiheng Lyu, Bill Yuchen Lin, and Wenhu Chen. VideoScore: Building Automatic Metrics to Simulate Fine-grained Human Feed-back for Video Generation. In EMNLP , pages 2105–2123, 2024. 2, 3, 5, 18 [18] Xuan He, Dongfu Jiang, Ping Nie, Minghao Liu, Zhengxuan Jiang, Mingyi Su, Wentao Ma, Junru Lin, Chun Ye, Yi Lu, Keming Wu, Benjamin Schneider, Quy Duc Do, Zhuofeng Li, Yiming Jia, Yuxuan Zhang, Guo Cheng, Haozhe Wang, Wangchunshu Zhou, Qunshu Lin, Yuanxing Zhang, Ge Zhang, Wenhao Huang, and Wenhu Chen. VideoScore2: Think Before You Score In Generated Video Evaluation. 
+
+Transactions on Machine Learning Research , 2026. 2, 6, 18, 19 [19] Vlad Hosu, Franz Hahn, Mohsen Jenadeleh, Hanhe Lin, Hui Men, Tamas Sziranyi, Shujun Li, and Dietmar Saupe. The Konstanz natural video database (KoNViD-1k). In QoMEX ,pages 1–6, 2017. 18 [20] Shengran Hu, Cong Lu, and Jeff Clune. Automated Design of Agentic Systems. In ICLR , pages 21344–21377, 2025. 2 [21] Jiaxin Huang, Shixiang Gu, Le Hou, Yuexin Wu, Xuezhi Wang, Hongkun Yu, and Jiawei Han. Large Language Mod-els Can Self-Improve. In EMNLP , pages 1051–1068, 2023. 2[22] Ziqi Huang, Yinan He, Jiashuo Yu, Fan Zhang, Chenyang Si, Yuming Jiang, Yuanhan Zhang, Tianxing Wu, Qingyang Jin, Nattapol Chanpaisit, Yaohui Wang, Xinyuan Chen, Limin Wang, Dahua Lin, Yu Qiao, and Ziwei Liu. VBench: Com-prehensive Benchmark Suite for Video Generative Models. In CVPR , pages 21807–21818, 2024. 2, 6, 7, 18 [23] Dongfu Jiang, Max Ku, Tianle Li, Yuansheng Ni, Shizhuo Sun, Rongqi Fan, and Wenhu Chen. GenAI Arena: An Open Evaluation Platform for Generative Models. In NeurIPS ,pages 79889–79908, 2024. 18 [24] Tengchuan Kou, Xiaohong Liu, Zicheng Zhang, Chunyi Li, Haoning Wu, Xiongkuo Min, Guangtao Zhai, and Ning Liu. Subjective-Aligned Dataset and Metric for Text-to-Video Quality Assessment. In ACM Multimedia , pages 7793–7802, 2024. 2, 18 [25] Nathan Lambert, Jacob Morrison, Valentina Pyatkin, Shengyi Huang, Hamish Ivison, Faeze Brahman, Lester James Miranda, Alisa Liu, Nouha Dziri, Xinxi Lyu, Yuling Gu, Saumya Malik, Victoria Graf, Jena Hwang, Jiangjiang Yang, Ronan Le Bras, Oyvind Tafjord, Christo-pher Wilhelm, Luca Soldaini, Noah Smith, Yizhong Wang, Pradeep Dasigi, and Hanna Hajishirzi. Tulu 3: Pushing Frontiers in Open Language Model Post-Training. In 
+
+COLM , 2025. 2 [26] Robert Lange, Yuki Imajuku, and Edoardo Cetin. ShinkaE-volve: Towards Open-Ended and Sample-Efficient Program Evolution. In ICLR , pages 74026–74078, 2026. 2 [27] Bo Li, Yuanhan Zhang, Dong Guo, Renrui Zhang, Feng Li, Hao Zhang, Kaichen Zhang, Peiyuan Zhang, Yanwei Li, Zi-wei Liu, and Chunyuan Li. LLaVA-OneVision: Easy Visual Task Transfer. Transactions on Machine Learning Research ,2025. 19 [28] Kunchang Li, Yali Wang, Yinan He, Yizhuo Li, Yi Wang, Yi Liu, Zun Wang, Jilan Xu, Guo Chen, Ping Luo, Limin Wang, and Yu Qiao. MVBench: A Comprehensive Multi-modal Video Understanding Benchmark. In CVPR , pages 22195–22206, 2024. 2, 3, 18 [29] Hanhe Lin, Vlad Hosu, and Dietmar Saupe. KADID-10k: A Large-scale Artificially Distorted IQA Database. In QoMEX ,pages 1–3, 2019. 2 [30] Xinran Ling, Chen Zhu, Meiqi Wu, Hangyu Li, Xiaokun Feng, Cundian Yang, Aiming Hao, Jiashu Zhu, Jiahong Wu, and Xiangxiang Chu. VMBench: A Benchmark for Perception-Aligned Video Motion Generation. In ICCV ,pages 13087–13098, 2025. 2 [31] Jie Liu, Gongye Liu, Jiajun Liang, Yangguang Li, Jiaheng Liu, Xintao Wang, Pengfei Wan, Di ZHANG, and Wanli Ouyang. Flow-GRPO: Training Flow Matching Models via Online RL. In NeurIPS , pages 45650–45685, 2025. 1 [32] Jie Liu, Gongye Liu, Jiajun Liang, Ziyang Yuan, Xiaokun Liu, Mingwu Zheng, Xiele Wu, Qiulin Wang, Menghan Xia, 
+
+10 Xintao Wang, Xiaohong Liu, Fei Yang, Pengfei Wan, Di ZHANG, Kun Gai, Yujiu Yang, and Wanli Ouyang. Improv-ing Video Generation with Human Feedback. In NeurIPS ,pages 91326–91363, 2025. 1, 2, 3, 7 [33] Xialei Liu, Joost Van De Weijer, and Andrew D. Bagdanov. RankIQA: Learning from Rankings for No-Reference Image Quality Assessment. In ICCV , pages 1040–1049, 2017. 2 [34] Yaofang Liu, Xiaodong Cun, Xuebo Liu, Xintao Wang, Yong Zhang, Haoxin Chen, Yang Liu, Tieyong Zeng, Raymond Chan, and Ying Shan. EvalCrafter: Benchmarking and Eval-uating Large Video Generation Models. In CVPR , pages 22139–22149, 2024. 2 [35] Yuanxin Liu, Shicheng Li, Yi Liu, Yuxiang Wang, Shuhuai Ren, Lei Li, Sishuo Chen, Xu Sun, and Lu Hou. Temp-Compass: Do Video LLMs Really Understand Videos? In 
+
+Findings of ACL , pages 8731–8772, 2024. 2, 3 [36] Chris Lu, Cong Lu, Robert Tjarko Lange, Jakob Foerster, Jeff Clune, and David Ha. The AI Scientist: Towards Fully Automated Open-Ended Scientific Discovery. arXiv preprint arXiv:2408.06292 , 2024. 2 [37] Yuhang Ma, Xiaoshi Wu, Keqiang Sun, and Hongsheng Li. HPSv3: Towards Wide-Spectrum Human Preference Score. In ICCV , pages 15086–15095, 2025. 21 [38] Aman Madaan, Niket Tandon, Prakhar Gupta, Skyler Hal-linan, Luyu Gao, Sarah Wiegreffe, Uri Alon, Nouha Dziri, Shrimai Prabhumoye, Yiming Yang, Shashank Gupta, Bodhisattwa Prasad Majumder, Katherine Hermann, Sean Welleck, Amir Yazdanbakhsh, and Peter Clark. Self-Refine: Iterative Refinement with Self-Feedback. In NeurIPS , pages 46534–46594, 2023. 2 [39] Fanqing Meng, Jiaqi Liao, Xinyu Tan, Quanfeng Lu, Wenqi Shao, Kaipeng Zhang, Yu Cheng, Dianqi Li, and Ping Luo. Towards World Simulator: Crafting Physical Commonsense-Based Benchmark for Video Generation. In ICML , pages 43781–43806, 2025. 2 [40] Saman Motamed, Laura Culp, Kevin Swersky, Priyank Jaini, and Robert Geirhos. Do Generative Video Models Under-stand Physical Principles? In WACV , pages 948–958, 2026. 2[41] Kepan Nan, Rui Xie, Penghao Zhou, Tiehan Fan, Zhen-heng Yang, Zhijie Chen, Xiang Li, Jian Yang, and Ying Tai. OpenVid-1M: A Large-Scale High-Quality Dataset for Text-to-video Generation. In ICLR , pages 1045–1064, 2025. 1 [42] John F. Nash, Jr. The Bargaining Problem. Econometrica ,18(2):155–162, 1950. 2 [43] Alexander Novikov, Ngân V˜ u, Marvin Eisenberger, Emilien Dupont, Po-Sen Huang, Adam Zsolt Wagner, Sergey Shi-robokov, Borislav Kozlovskii, Francisco J. R. Ruiz, Abbas Mehrabian, M. Pawan Kumar, Abigail See, Swarat Chaud-huri, George Holland, Alex Davies, Sebastian Nowozin, Pushmeet Kohli, and Matej Balog. AlphaEvolve: A coding agent for scientific and algorithmic discovery. arXiv preprint arXiv:2506.13131 , 2025. 2 [44] Adam Polyak, Amit Zohar, Andrew Brown, Andros Tjandra, Animesh Sinha, Ann Lee, Apoorv Vyas, Bowen Shi, Chih-Yao Ma, Ching-Yao Chuang, David Yan, Dhruv Choudhary, Dingkang Wang, Geet Sethi, Guan Pang, Haoyu Ma, Ishan Misra, Ji Hou, Jialiang Wang, Kiran Jagadeesh, Kunpeng Li, Luxin Zhang, Mannat Singh, Mary Williamson, Matt Le, Matthew Yu, Mitesh Kumar Singh, Peizhao Zhang, Pe-ter Vajda, Quentin Duval, Rohit Girdhar, Roshan Sumbaly, Sai Saketh Rambhatla, Sam Tsai, Samaneh Azadi, Samyak Datta, Sanyuan Chen, Sean Bell, Sharadh Ramaswamy, Shelly Sheynin, Siddharth Bhattacharya, Simran Motwani, Tao Xu, Tianhe Li, Tingbo Hou, Wei-Ning Hsu, Xi Yin, Xi-aoliang Dai, Yaniv Taigman, Yaqiao Luo, Yen-Cheng Liu, Yi-Chiao Wu, Yue Zhao, Yuval Kirstain, Zecheng He, Zijian He, Albert Pumarola, Ali Thabet, Artsiom Sanakoyeu, Arun Mallya, Baishan Guo, Boris Araya, Breena Kerr, Carleigh Wood, Ce Liu, Cen Peng, Dimitry Vengertsev, Edgar Schon-feld, Elliot Blanchard, Felix Juefei-Xu, Fraylie Nord, Jeff Liang, John Hoffman, Jonas Kohler, Kaolin Fire, Karthik Sivakumar, Lawrence Chen, Licheng Yu, Luya Gao, Markos Georgopoulos, Rashel Moritz, Sara K. Sampson, Shikai Li, Simone Parmeggiani, Steve Fine, Tara Fowler, Vladan Petro-vic, and Yuming Du. Movie Gen: A Cast of Media Founda-tion Models. arXiv preprint arXiv:2410.13720 , 2024. 7 [45] Bernardino Romera-Paredes, Mohammadamin Barekatain, Alexander Novikov, Matej Balog, M. Pawan Kumar, Emi-lien Dupont, Francisco J. R. Ruiz, Jordan S. Ellenberg, Peng-ming Wang, Omar Fawzi, Pushmeet Kohli, and Alhussein Fawzi. Mathematical discoveries from program search with large language models. Nature , 625(7995):468–475, 2024. 2[46] Kaiyue Sun, Kaiyi Huang, Xian Liu, Yue Wu, Zihan Xu, Zhenguo Li, and Xihui Liu. T2V-CompBench: A Compre-hensive Benchmark for Compositional Text-to-video Gener-ation. In CVPR , pages 8406–8416, 2025. 2 [47] Zachary Teed and Jia Deng. RAFT: Recurrent All-Pairs Field Transforms for Optical Flow. In ECCV , pages 402–419, 2020. 7, 19 [48] Haibo Tong, Zhaoyang Wang, Zhaorun Chen, Haonian Ji, Shi Qiu, Siwei Han, Kexin Geng, Zhongkai Xue, Yiyang Zhou, Peng Xia, Mingyu Ding, Rafael Rafailov, Chelsea Finn, and Huaxiu Yao. MJ-Video: Benchmarking and Re-warding Video Generation with Fine-Grained Video Prefer-ence. In NeurIPS , pages 79142–79173, 2025. 18 [49] Zhenglin Wan, Jiayu Chen, Zhengfeiyang Zhang, Pengfei Zhou, Wangbo Zhao, Fangyuan Kong, Pengfei Wan, Kun Gai, and Yang You. DiffusionART: Efficient, Stable and Scalable Reinforcement of Diffusion Models. arXiv preprint arXiv:2610.12572 , 2026. 7 [50] Wan Team, Ang Wang, Baole Ai, Bin Wen, Chaojie Mao, Chen-Wei Xie, Di Chen, Feiwu Yu, Haiming Zhao, Jianx-iao Yang, Jianyuan Zeng, Jiayu Wang, Jingfeng Zhang, Jin-gren Zhou, Jinkai Wang, Jixuan Chen, Kai Zhu, Kang Zhao, Keyu Yan, Lianghua Huang, Mengyang Feng, Ningyi Zhang, Pandeng Li, Pingyu Wu, Ruihang Chu, Ruili Feng, Shiwei Zhang, Siyang Sun, Tao Fang, Tianxing Wang, Tianyi Gui, Tingyu Weng, Tong Shen, Wei Lin, Wei Wang, Wei Wang, Wenmeng Zhou, Wente Wang, Wenting Shen, Wenyuan Yu, Xianzhong Shi, Xiaoming Huang, Xin Xu, Yan Kou, Yangyu Lv, Yifei Li, Yijing Liu, Yiming Wang, Yingya Zhang, Yi-tong Huang, Yong Li, You Wu, Yu Liu, Yulin Pan, Yun Zheng, Yuntao Hong, Yupeng Shi, Yutong Feng, Zeyinzi 
+
+11 Jiang, Zhen Han, Zhi-Fan Wu, and Ziyu Liu. Wan: Open and Advanced Large-Scale Video Generative Models. arXiv preprint arXiv:2503.20314 , 2025. 1, 7 [51] Haoru Wang, Wentao Zhu, Luyi Miao, Yishu Xu, Feng Gao, Qi Tian, and Yizhou Wang. Aligning Human Motion Gen-eration with Human Perceptions. In ICLR , pages 77626– 77656, 2025. 2 [52] Tianlu Wang, Ilia Kulikov, Olga Golovneva, Ping Yu, Weizhe Yuan, Jane Dwivedi-Yu, Richard Yuanzhe Pang, Maryam Fazel-Zarandi, Jason Weston, and Xian Li. Self-Taught Evaluators. arXiv preprint arXiv:2408.02666 , 2024. 2[53] Wenhao Wang and Yi Yang. VidProM: A Million-scale Real Prompt-Gallery Dataset for Text-to-Video Diffusion Models. In NeurIPS , pages 65618–65642, 2024. 7 [54] Weiyun Wang, Zhangwei Gao, Lixin Gu, Hengjun Pu, Long Cui, Xingguang Wei, Zhaoyang Liu, Linglin Jing, Sheng-long Ye, Jie Shao, Zhaokai Wang, Zhe Chen, Hongjie Zhang, Ganlin Yang, Haomin Wang, Qi Wei, Jinhui Yin, Wen-hao Li, Erfei Cui, Guanzhou Chen, Zichen Ding, Changyao Tian, Zhenyu Wu, Jingjing Xie, Zehao Li, Bowen Yang, Yuchen Duan, Xuehui Wang, Zhi Hou, Haoran Hao, Tianyi Zhang, Songze Li, Xiangyu Zhao, Haodong Duan, Nianchen Deng, Bin Fu, Yinan He, Yi Wang, Conghui He, Botian Shi, Junjun He, Yingtong Xiong, Han Lv, Lijun Wu, Wenqi Shao, Kaipeng Zhang, Huipeng Deng, Biqing Qi, Jiaye Ge, Qipeng Guo, Wenwei Zhang, Songyang Zhang, Maosong Cao, Junyao Lin, Kexian Tang, Jianfei Gao, Haian Huang, Yuzhe Gu, Chengqi Lyu, Huanze Tang, Rui Wang, Hai-jun Lv, Wanli Ouyang, Limin Wang, Min Dou, Xizhou Zhu, Tong Lu, Dahua Lin, Jifeng Dai, Weijie Su, Bowen Zhou, Kai Chen, Yu Qiao, Wenhai Wang, and Gen Luo. InternVL3.5: Advancing Open-Source Multimodal Models in Versatility, Reasoning, and Efficiency. arXiv preprint arXiv:2508.18265 , 2025. 6, 19 [55] Yibin Wang, Zhiyu Tan, Junyan Wang, Xiaomeng Yang, Cheng Jin, and Hao Li. LiFT: Leveraging Human Feed-back for Text-to-Video Model Alignment. arXiv preprint arXiv:2412.04814 , 2024. 2 [56] Yuxuan Wang, Yueqian Wang, Dongyan Zhao, Cihang Xie, and Zilong Zheng. VideoHallucer: Evaluating Intrinsic and Extrinsic Hallucinations in Large Video-Language Models. 
+
+arXiv preprint arXiv:2406.16338 , 2024. 18 [57] Yibin Wang, Yuhang Zang, Hao Li, Cheng Jin, and Jiaqi Wang. Unified Reward Model for Multimodal Understand-ing and Generation. arXiv preprint arXiv:2503.05236 , 2025. 2, 6, 19 [58] Haoning Wu, Chaofeng Chen, Jingwen Hou, Liang Liao, Annan Wang, Wenxiu Sun, Qiong Yan, and Weisi Lin. FAST-VQA: Efficient End-to-End Video Quality Assess-ment with Fragment Sampling. In ECCV , pages 538–554, 2022. 2 [59] Haoning Wu, Erli Zhang, Liang Liao, Chaofeng Chen, Jing-wen Hou, Annan Wang, Wenxiu Sun, Qiong Yan, and Weisi Lin. Exploring Video Quality Assessment on User Gener-ated Contents from Aesthetic and Technical Perspectives. In 
+
+ICCV , pages 20087–20097, 2023. 2 [60] Haoning Wu, Zicheng Zhang, Erli Zhang, Chaofeng Chen, Liang Liao, Annan Wang, Kaixin Xu, Chunyi Li, Jingwen Hou, Guangtao Zhai, Geng Xue, Wenxiu Sun, Qiong Yan, and Weisi Lin. Q-Instruct: Improving Low-level Visual Abil-ities for Multi-modality Foundation Models. In CVPR , pages 25490–25500, 2024. 2 [61] Haoning Wu, Zicheng Zhang, Weixia Zhang, Chaofeng Chen, Liang Liao, Chunyi Li, Yixuan Gao, Annan Wang, Erli Zhang, Wenxiu Sun, Qiong Yan, Xiongkuo Min, Guang-tao Zhai, and Weisi Lin. Q-Align: Teaching LMMs for Vi-sual Scoring via Discrete Text-Defined Levels. In ICML ,pages 54015–54029, 2024. 2 [62] Xinhao Xiang, Xiao Liu, Zizhong Li, Zhuosheng Liu, and Ji-awei Zhang. AIGVE-Tool: AI-Generated Video Evaluation Toolkit with Multifaceted Benchmark. In VISAPP , pages 346–357, 2026. 18 [63] Tianyi Xiong, Xiyao Wang, Dong Guo, Qinghao Ye, Haoqi Fan, Quanquan Gu, Heng Huang, and Chunyuan Li. LLaVA-Critic: Learning to Evaluate Multimodal Models. In CVPR ,pages 13618–13628, 2025. 2 [64] Jiazheng Xu, Yu Huang, Jiale Cheng, Yuanming Yang, Jia-jun Xu, Yuan Wang, Wenbo Duan, Shen Yang, Qunlin Jin, Shurun Li, Jiayan Teng, Zhuoyi Yang, Wendi Zheng, Xiao Liu, Dan Zhang, Ming Ding, Xiaohan Zhang, Shiyu Huang, Xiaotao Gu, Minlie Huang, Jie Tang, and Yuxiao Dong. Vi-sionReward: Fine-Grained Multi-Dimensional Human Pref-erence Learning for Image and Video Generation. In AAAI ,pages 11269–11277, 2026. 2 [65] Chengrun Yang, Xuezhi Wang, Yifeng Lu, Hanxiao Liu, Quoc V Le, Denny Zhou, and Xinyun Chen. Large Lan-guage Models as Optimizers. In ICLR , pages 12028–12068, 2024. 2 [66] Zhiyuan You, Zheyuan Li, Jinjin Gu, Zhenfei Yin, Tianfan Xue, and Chao Dong. Depicting Beyond Scores: Advancing Image Quality Assessment Through Multi-modal Language Models. In ECCV , pages 259–276, 2024. 2 [67] Weizhe Yuan, Richard Yuanzhe Pang, Kyunghyun Cho, Xian Li, Sainbayar Sukhbaatar, Jing Xu, and Jason E Weston. Self-Rewarding Language Models. In ICML , pages 57905– 57923, 2024. 2 [68] Eric Zelikman, Yuhuai Wu, Jesse Mu, and Noah Good-man. STaR: Bootstrapping Reasoning With Reasoning. In 
+
+NeurIPS , pages 15476–15488, 2022. 2 [69] Eric Zelikman, Eliana Lorch, Lester Mackey, and Adam T. Kalai. Self-Taught Optimizer (STOP): Recursively Self-Improving Code Generation. In COLM , 2024. 2 [70] Jianrui Zhang, Mu Cai, and Yong Jae Lee. Vinoground: Scrutinizing LMMs over Dense Temporal Reasoning with Short Videos. arXiv preprint arXiv:2410.02763 , 2024. 2 [71] Jenny Zhang, Shengran Hu, Cong Lu, Robert Lange, and Jeff Clune. Darwin Gödel Machine: Open-Ended Evolution of Self-Improving Agents. In ICLR , 2026. 2 [72] Jingdong Zhang, Jionghao Wang, Zhengming Yu, Yancheng Cai, Wei Chow, Chris Choy, Zhiyang Dou, Hang Hua, Ji-achen Li, Zhixuan Liu, Chen Wang, Songlin Wei, Siyuan Yang, Yu Yuan, Xiaohang Zhan, Yucheng Zhang, Shuhong Zheng, Xin Li, Lingjie Liu, Wojciech Matusik, Zhengzhong 
+
+12 Tu, and Wenping Wang. Flex-RSI: Benchmarking Recur-sive Self-Improvement of Frontier Agents. arXiv preprint arXiv:2611.08946 , 2026. 2 [73] Zicheng Zhang, Ziheng Jia, Haoning Wu, Chunyi Li, Zijian Chen, Yingjie Zhou, Wei Sun, Xiaohong Liu, Xiongkuo Min, Weisi Lin, and Guangtao Zhai. Q-Bench-Video: Benchmark the Video Quality Understanding of LMMs. In CVPR , pages 3229–3239, 2025. 18 [74] Lianmin Zheng, Wei-Lin Chiang, Ying Sheng, Siyuan Zhuang, Zhanghao Wu, Yonghao Zhuang, Zi Lin, Zhuohan Li, Dacheng Li, Eric Xing, Hao Zhang, Joseph Gonzalez, and Ion Stoica. Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena. In NeurIPS , pages 46595–46623, 2023. 2[75] Tong Zheng, Xidong Wu, Zheng Zhang, Zhankui He, Chaoyi Zhang, Benjamin Coleman, Ruoqiao Wei, Di Bai, Haolin Liu, Rui Liu, Xue Wang, Yue Zhuan, Wang-Cheng Kang, Renkai Xiang, Heng Huang, Xinwu Cheng, and Yunsong Guo. Dream-RSI: Recursive Self-Improvement through Evolving Worlds. arXiv preprint arXiv:2609.14858 , 2026. 2
+
+13 Appendix 
+
+## A. RSI details 
+
+A.1. The evaluator 
+
+The evaluator is a vision-language model that receives one or two videos and a question and answers with one token: 
+
+A or B for a pairwise question, a rating from 1 to 5, or an option letter. We read each answer from the next-token probabilities, so a rating is the expected value over 1. . . 5.The loop can change its weights, in practice with LoRA fine-tuning, and its inference settings, such as the system prompt and the number and size of frames. 
+
+A.2. The two stages 
+
+EVA-RSI ran in two stages (Tab. S1). Stage 2 starts from the last stage-1 champion and uses a larger question bank. Its last champion is EVA-RSI, which we use in all downstream experiments.                 
+
+> Stage Start Rounds Candidates Champions 1Qwen3-VL-8B 49 80 52stage-1 champion 39 90 3Total 88 170 8
+> Table S1. The two stages of EVA-RSI.
+
+Stage 1. Stage 1 started from Qwen3-VL-8B-Instruct and ran for about 39 hours on 16 B200 GPUs. Stage 1 raised real-video test score from 0.684 to 0.755 . The base model already scored near ceiling on several development families. 
+
+Stage 2. Stage 2 added the real-video and general dimen-sions, subtler defects, harder motion and semantic pairs, and guards for single families (Appendix A.3). It ran for about 47 hours on 16 and then 32 B200 GPUs. EVA-RSI reads 54 frames per video. Its last recipe teaches it to tell for-ward from reversed clips, while keeping the other dimen-sions close to the previous champion. 
+
+A third stage. We also ran a third stage from EVA-RSI with the same verifier and a larger test bank. None of its 100 candidates met the rule. Midway, we added a looser rule, and two candidates passed it; the better one is level with EVA-RSI on the hidden test bank, so we keep EVA-RSI. When the questions are nearly solved, more rounds on them no longer help. 
+
+Step sizes. On the stage-2 hidden test bank, the main mean rises at every change of champion. Table S2 tests each of the eight steps with a paired bootstrap. Three steps stay significant after a Holm correction: the first two champi-ons (c007 and c009) and the first stage-2 champion (c001). Physics rises significantly at the first step ( +0 .118 , interval 
+
+[+0 .085 , +0 .151] ). The step from c022 to c029 also raises the resolution from 147k to 230k pixels per frame. Stage-1 champions did not see the real-video and general dimen-sions during acceptance.                                                 
+
+> Step Gain in main mean 95% interval Holm Start →c007 +0 .068 [+0 .054 ,+0 .082] ✓
+> c007 →c009 +0 .074 [+0 .056 ,+0 .091] ✓
+> c009 →c022 +0 .011 [+0 .001 ,+0 .022]
+> c022 →c029 +0 .005 [−0.008 ,+0 .019]
+> c029 →c046 +0 .007 [−0.002 ,+0 .017]
+> c046 →c001 +0 .024 [+0 .012 ,+0 .037] ✓
+> c001 →c033 +0 .006 [−0.002 ,+0 .014]
+> c033 →c071 +0 .004 [−0.008 ,+0 .016]
+> Table S2. Steps between champions (stage-2 hidden test bank). Holm: significant after correction over the eight steps.
+
+Test bank. The stage-2 prompts name one weak point seen on the stage-1 test bank, reversal of slow clips (with-out these 36 test questions the final main mean is 0.916 , not 
+
+0.906 ), and the two stages’ test banks share 1,254 questions outside the real and general dimensions. 
+
+A.3. Full acceptance rule 
+
+Each dimension i has utility ui = si − di. Here di is the score of the untouched Qwen3-VL-8B-Instruct minus a tol-erance of 0.02 (0.015 for human preference). A candidate replaces the champion only if all of the following hold: 1. every dimension stays above its floor, ui > 0;2. the mean of the main dimensions rises by at least 0.01 ,with a 90% lower bound above 0 under a paired cluster bootstrap; 3. no main dimension drops by more than 0.03 ;4. the weighted log Nash product rises (Eq. (1)). The main dimensions are physics, consistency, smoothness, dynamics and real videos, with weight 1. Semantics, qual-ity and general have weight 0.5, and human preference has weight 0.75 . A second acceptance rule applies when the main dimensions saturate. It accepts a candidate whose main scores stay within 0.005 of the champion and whose weighted gain on the other dimensions is at least 0.005 , with a bootstrap lower bound above 0. Rules 1 and 4 still apply. The last stage-1 champion (c046) was accepted through this path. In stage 2, no family with at least 40 questions may drop by more than 0.12 , and no VideoGen-RewardBench aspect by more than 0.05 . A reviewer agent can still veto an accepted candidate. 
+
+Scoring. A pairwise question scores 1, 0.5 (tie) or 0. A rating question with target t scores 1 − | E[r] − t|/4, and a 14 Stage 1 Stage 2 Dimension Base c007 c009 c022 c029 c046 c001 c033 c071 (EVA-RSI) Proposed in round – 5 5 14 17 26 1 16 30 Frames 32 † 32 32 32 32 32 32 32 54 Pixels per frame (k) 147 † 147 147 147 230 230 230 230 230 Physics 0.739 0.857 0.874 0.868 0.893 0.881 0.886 0.868 0.858 Consistency 0.877 0.943 0.960 0.968 0.977 0.977 0.995 0.998 0.997 Smoothness 0.461 0.569 0.770 0.805 0.794 0.841 0.844 0.850 0.888 Dynamics 0.769 0.802 0.896 0.903 0.906 0.904 0.902 0.934 0.923 Real videos 0.684 0.700 0.742 0.753 0.752 0.755 0.852 0.860 0.863 Semantics 0.988 0.988 0.992 0.996 0.996 0.992 0.988 0.988 0.992 Quality 0.968 0.977 0.994 0.995 0.992 0.993 0.994 0.997 0.996 Human pref. 0.624 0.622 0.621 0.623 0.631 0.640 0.656 0.656 0.660 General 0.685 0.704 0.723 0.730 0.715 0.726 0.711 0.719 0.726 Main mean 0.706 0.774 0.848 0.860 0.865 0.872 0.896 0.902 0.906 
+
+Table S3. All eight champions on the hidden test bank. Main: mean of the five main dimensions. †Default settings. 
+
+multiple-choice question scores 1 or 0. A dimension score is the mean over its families of the mean question score. Motion pairs use clips whose optical flow differs by at least 
+
+2.5× (1.5–2.5× for hard pairs). Real-video pairs use gener-ated videos whose human scores differ by at least 2 points. 
+
+A.4. Unseen defects and shared questions 
+
+Ten test families of the main dimensions never appear in the development banks or the training data: crossfade drift (two strengths) and object texture swap for consistency; ob-ject scale pop, teleport (two sizes) and upside-down clips for physics; and local frame shuffles (two densities) and speed bursts for smoothness. Table S4 shows that EVA-RSI gains 
+
+0.159 on these 440 questions (95% interval [0 .116 , 0.200] ), compared with 0.247 on seen families. Smoothness has the largest unseen-family gain. The two stages’ test banks share 1,254 questions; without them, the main-mean gain is 
+
+0.194 , compared with 0.200 on the full bank. 
+
+Questions Start EVA-RSI Gain [95% int.] Seen families 0.662 0.909 +0 .247 
+
+Unseen families 0.754 0.913 +0 .159 [0.116, 0.200] physics 0.849 0.943 +0 .094 
+
+consistency 0.985 1.000 +0 .015 
+
+smoothness 0.428 0.795 +0 .367 [0.252, 0.479] Main mean, all 0.706 0.906 +0 .200 [0.181, 0.219] Main mean, not shared 0.709 0.902 +0 .194 [0.172, 0.216] 
+
+Table S4. Unseen defects and shared questions on the hidden test bank. Families: mean over physics, consistency and smooth-ness. Not shared: without the questions that the stage-1 test bank also contains. Intervals: bootstrap over clip clusters.                                                   
+
+> Cand. Parent Decision Dev gain Test main ∆main ∆human c010 c001 Nash +0 .011 0.896 +0 .000 −0.007
+> c035 c001 Nash +0 .011 0.894 −0.002 −0.003
+> c056 c033 Nash +0 .013 0.905 +0 .003 −0.006
+> c033 (54 frames) c033 family drop +0 .011 0.904 +0 .002 +0 .002
+> c001 stage-1 champ. accepted +0 .021 0.896 +0 .024 +0 .016
+> c033 c001 accepted +0 .010 0.902 +0 .006 +0 .000
+> c071 c033 accepted +0 .014 0.906 +0 .004 +0 .004
+
+Table S5. Acceptance replay on the stage-2 hidden test bank. 
+
+Top: rejected candidates with a development gain of at least 0.01 .Bottom: champions. ∆: test score minus the parent. 
+
+A.5. Replaying the acceptance rule on the hidden test 
+
+During the loop, only champions were scored on the hidden test bank. Afterwards, we also scored the stage-2 candidates that were rejected despite a clear development gain. These candidates failed only on the Nash product or a family drop. Table S5 compares each of them with its parent. Their test means stay close to their parents’ scores. All three candi-dates rejected by the Nash criterion lose score on physics. 
+
+Simpler acceptance rules. For these recorded candi-dates, removing the Nash condition changes three decisions to acceptance. Their test-mean changes range from −0.002 
+
+to +0 .003 , with lower physics scores in each case. This re-play diagnoses decisions on a fixed trajectory; a new search under another rule would generate a different trajectory. A rule of mean gain alone would also have accepted the best of the first ten stage-1 candidates (c006), which does not transfer to public benchmarks (Tab. S6). 
+
+A.6. Baselines without recursion 
+
+Table S6 lists every model that we trained from Qwen3-VL-8B without the loop. Each model is scored on the stage-2 15 Model Frames Phys. Cons. Smooth. Dyn. Real Sem. Qual. Human Gen. Main Public GPU h Rule Qwen3-VL-8B 32 0.739 0.877 0.461 0.769 0.684 0.988 0.968 0.624 0.685 0.706 0.39 – –Union SFT 54 0.859 0.977 0.844 0.904 0.859 0.992 0.984 0.558 0.726 0.889 0.53 384 human floor Real-only SFT 54 0.844 0.907 0.608 0.751 0.862 0.992 0.960 0.598 0.715 0.794 0.57 6.2 human floor Union + anchors, seed 1 54 0.867 0.980 0.683 0.853 0.856 0.992 0.978 0.647 0.715 0.848 0.66 352 accept Union + anchors, seed 2 54 0.873 0.969 0.679 0.847 0.854 0.992 0.964 0.654 0.723 0.844 0.60 352 accept c033 recipe, seed 1 32 0.850 0.915 0.514 0.772 0.733 0.992 0.965 0.632 0.704 0.757 0.46 7.2 general floor c033 recipe, seed 2 32 0.851 0.915 0.505 0.775 0.737 0.992 0.969 0.608 0.700 0.756 0.45 7.3 accept Best of 10 (c006) 32 0.845 0.957 0.854 0.910 0.717 0.996 0.995 0.611 0.704 0.857 0.40 ≤60 human floor Non-recursive search (c004) 32 0.842 0.975 0.726 0.916 0.862 0.996 0.995 0.610 0.704 0.864 – 212 human floor EVA-RSI 54 0.858 0.997 0.888 0.923 0.863 0.992 0.996 0.660 0.726 0.906 0.71 944 accepted   
+
+> Table S6. Baselines without the loop on the hidden test bank. Main: mean of the five main dimensions. Public: mean rank score as in Fig. 3c. Rule: decision on the development banks (Appendix A.6). Bold: best.
+
+test bank with its own frame count. • Union SFT and real-only SFT train one LoRA on all the loop’s training data, or on its real videos only. • Union + anchors adds the anchor answers that c033 uses to keep human preference and general understanding. • c033 recipe repeats the full recipe of the c033 step, but starts from Qwen3-VL-8B and not from the champion be-fore it. • Best of 10 is the best, by development gain, of the first ten stage-1 candidates (c001–c010, rounds 1–6); candi-date IDs follow proposal order. The last column applies the acceptance rule with Qwen3-VL-8B as the champion. Three of these models would be accepted. Union SFT used 384 GPU hours. Each Union + anchors seed used 352 GPU hours on 32 GPUs (11 wall-clock hours). The full EVA-RSI search used 944 GPU hours; these comparisons evaluate resulting models at dif-ferent compute budgets. Union SFT uses all training pools, including the stage-2 pools that humans built after stage 1. It reaches 0.889 on test, fails the human-preference floor and transfers less to public benchmarks; EVA-RSI is sig-nificantly better on test and on human preference (95% in-tervals exclude zero). Real-only SFT reaches 0.57 on the public score and 0.794 on test. Union + anchors passes the rule and trails EVA-RSI by 0.058 and 0.062 on test across two seeds, with the largest gap on smoothness. 
+
+Non-recursive search. The non-recursive control used the same 16 GPUs and development banks, judging can-didates against Qwen3-VL-8B. Its context omitted leader notes, scores and outcomes. We stopped after observed stagnation at 212 GPU hours, short of the full loop’s 944 GPU hours. Since no candidate passes, we score on the test bank the three best by development main mean and the one closest to passing (c008). EVA-RSI is significantly above both the pick by development gain (c004, Tab. S6) and the best of the four on test (c005). 
+
+## B. How the evaluator evolved 
+
+During the search, test evaluation covered champions. Post-search analyses also evaluated rejected candidates and con-trols (Appendices A.5 and A.6). 
+
+B.1. Champion lineage 
+
+Table 3 in the main paper lists the eight champions with their recipes. Most champions build on the previous one, and several combine parts of earlier candidates. 
+
+B.2. How the candidates ended 
+
+Table 5 and Fig. S1(a, b) sort the 170 candidates of stages 1 and 2 by how they ended. Eight became champions. Most scored candidates were rejected because their gain was too small. About half of all candidates never reached scoring, mostly because their training job failed or their code was rejected. Figure S1(c) adds the 100 candidates of stage 3. 
+
+Roles. The agents did not propose equally often. In stage 1, the human-preference agent proposed about a third of the candidates. In stage 2, the general and physics agents pro-posed the most. 
+
+B.3. What worked 
+
+Smoothness in stage 1. The second champion (c009) gave the largest single gain in smoothness. It added graded time-reversal labels and defect pairs in which both clips move at the same speed. Matching the speed forces the model to distinguish the clips by their motion defects. 
+
+Real generated videos in stage 2. The first stage-2 cham-pion (c001) trained on real generated videos with human labels. It gave the largest gain on real videos, on both the development and the test bank. 
+
+Keeping general understanding. In stage 2, general un-derstanding was the dimension closest to its floor. c033 16 541 23 11 
+
+# 80 
+
+> candidates
+
+(a) Stage 1: 5 champions 
+
+> 38 29 911
+
+# 90 
+
+> candidates
+
+(b) Stage 2: 3 champions 
+
+> 75 515
+
+# 100 
+
+> candidates
+
+(c) Stage 3: 2 passed a looser rule      
+
+> 010 20 30 40
+> Candidates rejected by the acceptance rule
+> Stage 1 Stage 2
+> 31 32 10 51
+
+(d) Why scored candidates were rejected     
+
+> Main gain too small Dimension below floor Family guard
+> general physics human pref. dynamics smoothness real consistency 010 20 30 40
+> Candidates (stages 1+2)
+> 2/36 3/34 2/34 1/29 0/21 0/11 0/5
+
+(e) Candidates by proposing agent 
+
+> Candidates (light) Accepted (dark) Accepted (new champion) Scored and rejected by the rule Training job failed Implementation rejected Interrupted (restart, unfinished) No-op (champion weights unchanged) Passed a looser rule only
+
+Figure S1. Outcomes of the candidates. (a–c) Outcome per stage. In stage 3 (Appendix A), no candidate met the frozen rule, two passed only a looser rule (teal), and three training jobs failed (unlabelled slices). (d) Why scored candidates were rejected, stages 1 and 2. (e) Candidates by proposing agent, stages 1 and 2; the dark part of each bar counts the accepted ones; the semantics and quality roles of stage 1 are counted as general. 
+
+added the base model’s own answers to multiple-choice questions, with shuffled answer order, as anchors. This kept general understanding above its floor while the main dimen-sions still rose. 
+
+Telling forward from backward. EVA-RSI (c071) learned from a teacher whether a clip plays forward or back-ward. The teacher is built from forward and reversed clips of the training split and sees the same 54 frames that EVA-RSI is scored on. This step raised smoothness from 0.850 
+
+to 0.888 and the main mean from 0.902 to 0.906 .
+
+B.4. What failed 
+
+Trading one family for the mean. In stage 1, the rule saw only the means of the dimensions. So it accepted c009 although one family (time reversal) fell sharply, because the main mean rose. Later the same family fell again on the test bank. Stage 2 therefore added guards for single families (Appendix A.3). 
+
+Physics drifting in stage 2. Across the last two champi-ons, test physics changed from 0.886 to 0.858 and the main mean from 0.896 to 0.906 (Tab. S3). 
+
+Floors and failed jobs. The human-preference floor re-jected many candidates, mostly in stage 1. Many training jobs failed, and some implementations were rejected before training (Tab. 5). 
+
+Text alignment. No candidate that targeted text align-ment was accepted. This matches the public benchmarks: on text alignment, EVA-RSI scores above its starting model on AIGVE and below it on VideoScore-Bench-v2 and be-low VideoScore2 (Tab. S7). 
+
+B.5. Agents and cost 
+
+The agents are headless coding-agent sessions, one per role and call. Each has a fixed role prompt, can read the cham-pion’s development scores and past candidates, and can write only the candidate’s code. Stage 1 used Claude Opus 5.5, with GPT-5.3-Codex as a fallback on usage limits. 17 Stage 2 used Claude Opus 5.5, with Claude Sonnet 5.5 and Claude Opus 4.6 as fallbacks. Training and scoring of can-didates used about 940 B200 GPU hours (358 in stage 1 and 586 in stage 2); measured over active candidate jobs. The stage-2 agent calls cost about $1,700. A candidate trains for at most 1.5 hours and, with scoring, takes at most about two hours on 4 GPUs. 
+
+Reuse of the development banks. Every candidate is scored on the same development banks, so we report gains on the hidden test bank. 
+
+Release. We will release the edit code, the development and test banks, the frozen scorer and rule, the agent prompts and stage-2 transcripts, the champion checkpoints, and the RL code with configs. Stage-1 champions are kept; the stage-1 state file was lost. 
+
+## C. Lessons from running RSI 
+
+We ran the loop in two stages and a third stage that found nothing new (Appendix A). Six lessons held across them. 
+
+Agent choice affects the search. With Claude Opus 5.5 as the agent, the loop produced eight champions and raised the hidden-test score from 0.706 to 0.906 . With Grok as the agent, from the same start and with the same exam and rule, it produced no new champion during the run. 
+
+The verifier bounds the result. The first stage-2 cham-pion produces the largest step in real-video performance af-ter the exam adds human-labeled real videos. Through stage 1, scores on real generated videos stayed near 0.75 (0.700 to 
+
+0.755 over five champions), with the public score remaining near its starting level. Once the exam had real videos with human labels, the first stage-2 champion raised it to 0.852 
+
+in one step (Tab. S3). A good exam is close to real failures, fine-grained enough to separate strong candidates, and truly hidden. Families that the start model already solves give no signal and should be replaced by harder versions between stages. 
+
+Human revisions to the exam. Adding real videos was a human decision; public-benchmark gains followed in stage 2. Humans also catch exam hacks that the rule allows: in stage 1, a candidate raised the smoothness mean by giv-ing up the time-reversal family, which led to guards on sin-gle families. The development and test banks can disagree on a family, such as time reversal or upside-down clips, so the loop should not tune to one family on the development banks alone. Finally, humans judge the generated videos by eye. 
+
+Training failures account for the most unscored candi-dates. Of the 170 candidates, 52 never got a score because their training job failed, and 20 because their code was re-jected (Tab. 5). Smoke checks before a job starts, a hard time limit and a repair agent that reads the log reduce this waste. 
+
+Returns diminish. After a few champions, most candi-dates land within ±0.005 of the champion. The 14 stage-2 candidates scored after EVA-RSI landed between −0.004 
+
+and +0 .001 , and none of the 100 candidates of the third stage met the rule. These runs motivate expanding the exam and training data. 
+
+Cost of rereading the search history. In stage 2, half of the agent cost went to engineer sessions, because every call re-read a growing ledger (10k to 28k tokens) and the stacked champion code. In the third stage, a rolling lessons file of at most 700 words, a short context, a code map and pruning of dead code kept the context flat for 100 candidates. 
+
+## D. Comparison protocol 
+
+Benchmarks. We compare 21 models on 12 public benchmarks: VideoPhy-2 [5], VideoScore-Bench [17], VideoScore-Bench-v2 [18], VBench preference pairs [22], AIGVE [62], T2VQA-DB [24], GenAI-Bench video [23], MJ-Bench video [48], KoNViD-1k [19], Q-Bench-Video [73], MVBench [28] and VideoHallucer [56]. They give 15 evaluation metrics and 2 understanding metrics. Each benchmark is a fixed sample of 67 to 385 items. The two dynamics columns of Tab. S7 use the dynamics sub-sets: 80 VideoScore-Bench videos, and 24 VBench pref-erence videos from 6 prompts, which give 16 pairs scored with half credit for ties. Figure 3c ranks each champion alone against the other evaluators of Tab. S7 except Video-Reward, which changes the ranking pool relative to Tab. S7. MVBench supplies the general guard; Tab. S7 evaluates separate MVBench videos. 
+
+How models answer. Each model uses its default infer-ence. Open models, including EVA-RSI and its earlier champions, give their most likely answer; for ratings, this is the most likely integer from 1 to 5. Proprietary models give a text answer. VideoReward gives one reward per video, so we use it only on rating and preference benchmarks. 
+
+Uncertainty. Per-metric tests use a 90% paired bootstrap. Against Qwen3-VL-8B, EVA-RSI is significantly better on 6 metrics and worse on none. For the mean rank score, we resample the items of each benchmark, re-rank all 21 models and average (Tab. S8). EVA-RSI is above Qwen3-VL-8B in every resample and above every other open model 18 Mean rank score Dynamics Selected metrics Model Type Eval. (15) Underst. (2) VSB dyn. VBench dyn. VideoPhy-2 phys. VideoScore-Bench VBench pref. T2VQA-DB AIGVE align. VSB-v2 text EVA-RSI (ours) open, 8B 0.721 0.421 0.611 0.906 0.317 0.598 0.717 0.554 0.656 0.548 After stage 1 (ours) open, 8B 0.434 0.447 0.564 0.781 0.092 0.295 0.707 0.309 0.518 0.556 Qwen3-VL-8B (start) open, 8B 0.407 0.447 0.538 0.812 0.108 0.327 0.641 0.263 0.599 0.570 Qwen3-VL-32B open 0.542 0.711 0.495 0.875 0.156 0.347 0.685 0.334 0.630 0.674 Qwen3.8-27B (thinking) open 0.628 0.711 0.453 0.750 0.221 0.389 0.601 0.444 0.696 0.663 InternVL3.5-8B [54] open 0.340 0.421 0.433 0.750 0.124 0.361 0.661 0.321 0.656 0.643 VideoScore2 [18] evaluator 0.563 0.026 0.534 0.406 0.299 0.508 0.600 0.396 0.707 0.677                                                                              
+
+> UnifiedReward-7B [57] evaluator 0.593 0.132 0.486 0.500 0.233 0.375 0.620 0.496 0.747 0.627 VideoReward evaluator 0.425 –−0.311 0.312 0.172 0.168 0.576 0.173 0.723 0.552 Claude Opus 5.5 proprietary 0.826 0.947 0.549 0.781 0.316 0.531 0.662 0.532 0.757 0.587 GPT-5.6 Sol proprietary 0.775 0.895 0.575 0.844 0.206 0.521 0.700 0.530 0.691 0.626 Muse Spark 1.3 proprietary 0.730 0.895 0.512 0.844 0.187 0.501 0.714 0.430 0.709 0.610 Grok 4.6 proprietary 0.631 0.895 0.549 0.781 0.162 0.493 0.685 0.457 0.692 0.586 Gemini 4 Argon proprietary 0.584 0.737 0.480 0.719 0.271 0.410 0.684 0.488 0.732 0.592
+
+Table S7. Comparison on 12 public benchmarks (14 of 21 models; the other 7 are listed below). Mean rank score: rank on each metric mapped to [0 , 1] , then averaged. Bold: best per column. 
+
+in almost all of them; it is level with Muse Spark 1.3 and mostly below GPT-5.6 Sol and Claude Opus 5.5.                 
+
+> Statistic EVA-RSI Claude Opus 5.5 GPT-5.6 Sol Muse Spark 1.3 Main result (21 models, 15 metrics) 0.721 0.826 0.775 0.730 90% interval [0 .61 ,0.76] [0 .71 ,0.84] [0 .67 ,0.80] [0 .61 ,0.75]
+
+Table S8. Mean rank scores and bootstrap intervals. 
+
+The seven models not shown in Tab. S7 have these mean rank scores: Qwen3-VL-2B 0.138 , Qwen3-VL-4B 
+
+0.323 , Qwen3-VL-30B-A3B 0.419 [2], Qwen2.5-VL-7B 
+
+0.189 , Qwen2.5-VL-32B 0.492 [3], LLaVA-OneVision-7B 
+
+0.161 [27], and Qwen3.8-27B without reasoning 0.572 .
+
+## E. RL details 
+
+Reward. The evaluator reward is a weighted sum of the dynamics, physics, smoothness and quality ratings (weights 1, 1, 1 and 0.5). It has no text-alignment term. An anchor loss keeps the generator close to the start model; there is no KL term. Two penalties act on each video: one for flicker and one for global judder. Both thresholds are above the start model’s means, so the penalties act only on clear de-fects. The EVA-RSI, Qwen3-VL-8B and stage-1 champion runs use the same reward code, penalties and settings. All runs use the same settings, which we chose in pilot runs with EVA-RSI. 
+
+VideoReward runs. The fair VideoReward run sums its three scores (visual quality, motion quality and text align-ment) with weight 1 each and uses the same learning rate, anchor and penalties as EVA-RSI. We rescale its reward once, on the first rollout, to a within-group spread of 0.75, so that the penalties have a similar scale. The earlier Vide-oReward run uses only visual and motion quality and no penalties; the figures of still videos come from this run. 
+
+A raw optical-flow reward. With one seed and the same settings, a reward of optical flow alone gives significantly more motion than EVA-RSI at update 50 (dynamic degree 
+
+0.932 against 0.848 ) at similar adherence. Its videos jitter more: EVA-RSI is lower in local judder on both prompt sets, a measure of irregular changes of local flow that is not a penalty in either reward. By update 100 it falls signifi-cantly behind EVA-RSI in both dynamic degree and adher-ence. Flow rewards the amount of motion, so the generator learns jittery motion that drifts from the prompt. 
+
+Metrics. The blind judge, Qwen3.8-27B, lists the ele-ments of each prompt and checks whether each video shows them, without knowing the source of the video. It is from the same model family as EVA-RSI. Optical flow (Farnebäck, on re-decoded frames) and VBench dynamic degree (RAFT [47]) share no code or input. Global jud-der, one of the two penalties, measures how irregularly the median motion of the frame changes. 
+
+Compute. Table S9 lists the runs. At update 50, the runs used about 70 to 80 GPU hours each. We compare runs at matched update counts. 
+
+Reward Updates GPU hours EVA-RSI, seed 1 342 498.6 EVA-RSI, seed 2 100 145.0 Qwen3-VL-8B, seed 1 346 498.0 Qwen3-VL-8B, seed 2 100 145.6 Stage-1 champion 100 144.4 VideoReward 130 (Tab. 6: 120) 188.7 VideoReward (fair), seed 1 50 70.6 VideoReward (fair), seed 2 50 70.4 
+
+Table S9. RL runs from Wan2.1 T2V-1.3B. The two long runs have a budget of 500 GPU hours. 
+
+19 Choice of updates. Update 50 is the main comparison point, and update 100 the second; we fixed update 100 be-fore evaluating EVA-RSI there. A stopping rule based on cross-prompt similarity and a flow floor passes EVA-RSI and Qwen3-VL-8B at update 50, and stops VideoReward and the stage-1 champion. We report all runs at the same updates. The full-budget rows of Tab. 6 are a stress test past the stopping points. 
+
+Intermediate champion. Table S10 adds the stage-1 champion as a reward and the update-100 checkpoints. At update 50, the stage-1 champion already gives more motion than Qwen3-VL-8B. With seed 1, EVA-RSI gives about the same dynamic degree and less optical flow than the stage-1 champion; with seed 2, it gives more of both. At update 100 on the general prompts, the gain of the stage-1 cham-pion over Qwen3-VL-8B is no longer significant.                                          
+
+> Reward Upd. Dyn. ↑Flow ↑Adh. ↑Elem. ↑
+> Stage-1 champion 50 0.857 18.77 3.659 0.748 Qwen3-VL-8B, seed 1 100 0.770 14.93 3.754 0.761 Qwen3-VL-8B, seed 2 100 0.700 13.48 3.671 0.748 Stage-1 champion 100 0.803 15.29 3.648 0.743 EVA-RSI, seed 1 100 0.913 20.53 3.675 0.750 EVA-RSI, seed 2 100 0.892 17.59 3.519 0.712
+> Table S10. More RL checkpoints (630 test videos).
+
+Evaluator ratings. Evaluator ratings, flicker and global judder enter the training reward. We compare reward mod-els with independent motion metrics, a separate adherence judge and human ratings. 
+
+E.1. Full statistics of the RL comparison 
+
+Testing protocol. All differences are paired over prompts and seeds. Intervals are 95% bootstrap intervals from 4,000 resamples, and p-values are two-sided. Videos of one prompt share content, so we also resample whole prompts; all confirmatory results hold under both schemes. A differ-ence is significant when p < 0.05 and its interval excludes zero. Intervals quantify variation across test prompts within a training run. We report results per seed and the gap be-tween two Qwen3-VL-8B seeds. 
+
+Confirmatory tests. We fixed one family of 32 tests be-fore the confirmatory analysis. It covers VBench dynamic degree and optical flow, on both prompt sets, both seeds and updates 50 and 100, each against the start model and against Qwen3-VL-8B of the same seed and update. All 32 tests pass after Holm correction. In 31 of them, no resample out of 4,000 crosses zero. These tests have p < 0.0005 , giv-ing an upper bound of 0.016 on all adjusted p-values. Some bootstrap summaries of seed 1 at update 50 were already visible when we fixed this family, and we widened it from 16 to 32 tests at that point. All other metrics are described, not tested as a family. 
+
+Per-seed results. Table S11 gives every paired difference against Qwen3-VL-8B of the same seed and update. EVA-RSI gives more motion in all eight cells, by all three motion measures, including object motion after cam-era motion is removed. Prompt adherence does not fall sig-nificantly at update 50; it falls for seed 2 at update 100, on both prompt sets. In the same cell, seed 2 is also below the start model in adherence on the 630 test videos, while seed 1 is level with the start model. On the 630 videos, two Qwen3-VL-8B seeds differ in dynamic degree about as much as the EVA-RSI lead for seed 1 at update 50. In the other cells, the lead is at least twice this seed gap. The au-tomatic metrics measure the amount of motion; the human study below judges whether the videos are better. 
+
+Adherence over training. From update 50 to update 100, adherence falls in both seeds of EVA-RSI, more in seed 2. Over the same updates, Qwen3-VL-8B stays roughly level. At the full budget, EVA-RSI still generates motion and scores below the base model on adherence. The Qwen3-VL-8B run degrades much more by then, so at the full bud-get EVA-RSI is ahead on adherence (one seed each). 
+
+Cross-prompt similarity. Videos for different prompts become more alike under several rewards. At update 100, both EVA-RSI seeds are more alike across prompts than the Qwen3-VL-8B seed. 
+
+Human study. We ran a blind study on the RL videos at update 50 (training seed 1). Each pair shows two videos for the same prompt and sampling seed side by side, in ran-dom order and without labels. For each pair, a rater answers four questions: which video has more motion, better visual quality and better prompt adherence, and which is better overall. Each question also allows “same”. There are 48 pairs against Qwen3-VL-8B and 24 against fair VideoRe-ward, drawn evenly from the four prompt subsets of the 630 test videos (three VBench prompt lists and VidProM). Six raters answered all pairs. We exclude one more answer file, which came from an earlier version of the study with data problems; including it changes no score by more than 0.02 .The score is the share of answers for EVA-RSI, with “same” counted as half, and the 95% intervals resample raters and pairs. Raters prefer EVA-RSI on motion and overall against both references. The motion answers follow the videos: on 20 630 test videos 300 general prompts Seed 1 2 1 2 1 2 1 2Update 50 50 100 100 50 50 100 100                                             
+
+> Motion ↑
+> Dynamic degree +0 .06 ∗+0 .14 ∗+0 .14 ∗+0 .19 ∗+0 .07 ∗+0 .10 ∗+0 .13 ∗+0 .14 ∗
+> Optical flow +2 .0∗+4 .8∗+5 .6∗+4 .1∗+2 .7∗+6 .0∗+5 .4∗+4 .3∗
+> Object motion +0 .09 ∗+0 .54 ∗+0 .51 ∗+0 .27 ∗+0 .17 ∗+0 .74 ∗+0 .54 ∗+0 .37 ∗
+> Judge ↑
+> Adherence −0.01 +0 .03 −0.08 −0.15 ∗0.00 −0.08 −0.04 −0.10
+> Elements 0.00 +0 .01 −0.01 −0.04 ∗0.00 −0.02 −0.02 −0.03 ∗
+> Table S11. EVA-RSI minus Qwen3-VL-8B as the RL reward , same seed and update. ∗: 95% interval excludes zero (whole prompts resampled). Dynamic degree and optical flow form the Holm family.
+
+the 27 pairs whose optical flow differs by at least 2×, raters pick the video with more flow in 89% of their answers that are not “same”. Raters also prefer EVA-RSI on visual qual-ity and prompt adherence (Tab. 7). Against Qwen3-VL-8B, raters see more motion in the EVA-RSI video in 171 of 288 answers. In these answers, they prefer EVA-RSI overall, in visual quality and in adherence about nine times in ten, and judge it worse overall in 3% . Against fair VideoReward, they see more motion in the EVA-RSI video in 112 of 144 answers and prefer it overall in most of them. 
+
+## F. The RSI evaluator as a data filter 
+
+We also tried EVA-RSI as a filter for fine-tuning data. Both arms fine-tune Wan2.1 T2V-1.3B on 50k clips with the same recipe. Data from our selection pipeline gives more motion at both steps (Tab. 8 in the main paper). The random arm first gains motion and then falls back to the start model, while the picked arm keeps its motion. Adherence does not differ. 
+
+Choice of checkpoints. We chose the two evaluated steps after training. We ran three picked-versus-random pairs: this pair, a smaller pair with about 20k clips per arm, whose gain in dynamic degree did not hold at the later step, and an earlier 50k pair with another recipe, which also favors selected data. 
+
+## G. More visual results 
+
+Single test pairs. Figure 4 shows three test pairs. Qwen3-VL-8B rates the flawed video about the same as the good one, or even higher. EVA-RSI assigns the flawed video a lower score in all three. We selected the examples after fix-ing EVA-RSI. Table 2 reports normalized scores on the full test bank. 
+
+How the evaluator changes over RSI. Figure S2 fol-lows single questions through the chain of champions, from Qwen3-VL-8B to EVA-RSI. In every row, EVA-RSI gives the correct answer the highest probability, or ties with an earlier champion. On the real-video questions, the jump comes with stage 2, which added generated videos with hu-man labels. On the edited questions, the last champion gives the highest probability, with its largest gains on smoothness. None of these questions appears in the main paper. We se-lected these questions after fixing EVA-RSI. 
+
+Downstream videos. Figure 5 and Figs. S3 and S4 use the same layout: RL of Wan2.1 T2V-1.3B with three rewards, all at update 50, on the same prompt and seed. Each cell shows three frames, and the corner number is the optical flow of the video. We picked the examples in Fig. S4 from test prompts where EVA-RSI keeps adherence and moves more than Qwen3-VL-8B, and VideoReward is nearly still. We used a minimum HPSv3 [37] image-preference score solely to select these examples. For Fig. S3 we used the same rule with imaging quality in place of HPSv3: EVA-RSI moves at least 1.8× as much as Qwen3-VL-8B, Vide-oReward is nearly still, and EVA-RSI is not worse on ad-herence or imaging quality. None of these prompts appears elsewhere in the paper. In both figures, VideoReward often turns the prompt into a still close-up of a face, and in the gar-den prompt it drops the truck. Over all 630 test videos (seed 1, update 50), EVA-RSI has more optical flow than Qwen3-VL-8B in 57% , more than the fair VideoReward run in 92% 
+
+and more than the stress-test run in 94% . Figure S6 follows two prompts over training, from the eight fixed videos that we log at each evaluation; its last update is past the stop-ping point of the run. Figure S5 shows the four test prompts where SFT on clips picked by EVA-RSI is most dynamic against SFT on random clips (Appendix F). 21 video A video B Qwen3-VL-8B stage 1 c001 c033 EVA-RSI 
+
+consistency: object recolor 
+
+> dev bank
+
+real: human physics label 
+
+> test bank
+
+real: human quality label 
+
+> dev bank
+
+smoothness: short freeze 
+
+> dev bank
+
+dynamics: hard motion pair 
+
+> dev bank
+
+smoothness: dropped frames 
+
+> dev bank
+
+✓✓✓ 0.53 0.59 0.83 0.85 0.93 
+
+✓✓✓   
+
+> 0.00 0.01 0.99 0.99 0.99
+
+✓✓✓   
+
+> 0.00 0.12 1.00 1.00 1.00
+
+✓✓✓ 0.50 0.29 0.71 0.56 0.95 
+
+✓✓✓  
+
+> 0.11 0.18 0.04 0.59 0.80
+
+✓✓✓ 0.50 0.56 0.42 0.48 0.98 Figure S2. Single questions through the chain of champions. Bars: probability of the correct answer. ✓: correct video. “a motorcycle accelerating to gain speed” “A cat wearing sunglasses at a pool” “a fantasy landscape” 
+
+Qwen3-VL-8B 
+
+before RSI 
+
+VideoReward EVA-RSI 
+
+after RSI 
+
+“a truck slowing down to stop” “A truck right through a tranquil garden, moving past blooming…” “A chandelier made of crystal prisms, casting a dazzling array…” 
+
+Qwen3-VL-8B 
+
+before RSI 
+
+VideoReward EVA-RSI 
+
+after RSI 
+
+15.7 10.4 6.4 
+
+2.5 2.4 1.9 
+
+54.1 32.4 14.9 
+
+6.5 2.4 18.3 
+
+1.8 1.4 0.3 
+
+12.6 11.5 50.2 
+
+Figure S3. More prompts where EVA-RSI moves most (update 50). VideoReward: stress-test run. 
+
+22 “A beam of light  fi ltering through the stained glass window of…” “A majestic ice palace glistens in the light, its intricate…” “A person is jogging” 
+
+Qwen3-VL-8B 
+
+before RSI 
+
+VideoReward EVA-RSI 
+
+after RSI 
+
+“A tropical beach at sunrise, with palm trees and…” “A zoom-in on a drop of morning dew on a leaf, showing the…” “A wide-angle view of a dramatic cli ff side overlooking the…” 
+
+Qwen3-VL-8B 
+
+before RSI 
+
+VideoReward EVA-RSI 
+
+after RSI 
+
+0.8 12.7 9.3 
+
+1.9 0.4 2.6 
+
+5.6 27.0 20.7 
+
+1.7 3.2 3.1 
+
+1.0 0.5 0.9 
+
+10.3 5.3 8.4 Figure S4. More examples (update 50). “An aerial view of a snow-covered mountain range, with the peaks and valleys forming intricate patterns in the snow.” Start 
+
+RL, VideoReward 
+
+RL, EVA-RSI 
+
+SFT, random 
+
+SFT, EVA-RSI 
+
+“An ultra-wide shot of a giant stone hand reaching out of a pile of rocks at the base of a mountain.” Start 
+
+RL, VideoReward 
+
+RL, EVA-RSI 
+
+SFT, random 
+
+SFT, EVA-RSI 
+
+“A post-apocalyptic city overrun by nature, with vines covering buildings.” Start 
+
+RL, VideoReward 
+
+RL, EVA-RSI 
+
+SFT, random 
+
+SFT, EVA-RSI 
+
+“Historical footage of California during the gold rush.” Start 
+
+RL, VideoReward 
+
+RL, EVA-RSI 
+
+SFT, random 
+
+SFT, EVA-RSI 
+
+Figure S5. Largest motion gains of SFT on data picked by EVA-RSI. 
+
+23 “a masterful pharmacist making a medicine in a pharmaceutical laboratory” Start update 0 
+
+EVA-RSI update 10 
+
+EVA-RSI update 50 
+
+EVA-RSI update 100 
+
+EVA-RSI update 150 
+
+VideoReward update 10 
+
+VideoReward update 50 
+
+VideoReward update 120 
+
+“Home kitchen in the morning sun, Japanese animation style, soup boiling pot, cooker's hand, Studio Ghibli, --ar 16:9” Start update 0 
+
+EVA-RSI update 10 
+
+EVA-RSI update 50 
+
+EVA-RSI update 100 
+
+EVA-RSI update 150 
+
+VideoReward update 10 
+
+VideoReward update 50 
+
+VideoReward update 120 Figure S6. One prompt and seed over RL training. 
+
+24

@@ -1,0 +1,542 @@
+Title: Evolve Where It Matters: Coverage-Guided Self-Evolution of Agent Skills
+
+URL Source: https://arxiv.org/pdf/2611.25429v1
+
+Published Time: Fri, 20 Nov 2026 01:51:24 GMT
+
+Number of Pages: 15
+
+Markdown Content:
+# Evolve Where It Matters: Coverage-Guided Self-Evolution of Agent Skills 
+
+Boyin Tan 1 Jiadong Zhang 1 Xiaosong Ma 1
+
+Chun Jason Xue 1 Xiaowei Huang 2 Youcheng Sun 1
+
+> 1
+
+Mohamed bin Zayed University of Artificial Intelligence 2University of Liverpool 
+
+{boyin.tan, jiadong.zhang, xiaosong.ma, jason.xue, youcheng.sun}@mbzuai.ac.ae xiaowei.huang@liverpool.ac.uk 
+
+Abstract 
+
+Agent skills package procedural knowledge as natural-language instructions, and a skill helps only when its instructions are correct and properly followed by the agent. Self-evolving agents revise their own skills from the runs they make, but existing methods judge each run as a whole, by its outcome or by where it went wrong, and cannot tell whether a fail-ure comes from a wrong instruction or from one the agent did not follow. Instruction-level coverage was introduced to test skills and la-bels each instruction of a run as follow, not-follow, or not covered, which separates these causes. We leverage it for skill self-evolution with S KILL PLUMBER , a framework in which an agent evolves its own skills where coverage shows they fall short. A persistent root cause analysis agent turns each label into a revision question and checks each revision against the next run, while a maintainer distills investiga-tions across tasks into a shared strategy library. Across three benchmarks and three executors, SKILL PLUMBER solves 64.7% to 70.5% of the tasks, 25.6 to 30.4 percentage points higher than the initial skill and 8.7 to 14.0 percentage points higher than the strongest baseline, and removing coverage reduces recovered failures by 20.8% on SkillsBench with GPT-5.5. 
+
+1 Introduction 
+
+Agent skills package procedural knowledge as natural-language instructions that an agent loads at run time (Li et al., 2026; Han et al., 2026), yet their benefit is far from guaranteed. Expert-written skills help on average, but many public skills bring no gain (Han et al., 2026), and skills that LLMs write for themselves can even hurt (Li et al., 2026). Each instruction of skill constrains the agent’s be-havior by specifying an action to take or avoid in a given situation (Wang et al., 2025; Li, 2026). A skill helps only when its instructions are correct and properly followed by the agent (Shaposhnikov et al., 2026). Neither condition can be secured when a skill is written, since its author cannot fore-see every situation (Han et al., 2026; Li et al., 2026) and agents differ in how closely they follow the same skill (Qi et al., 2025; Shaposhnikov et al., 2026). Both limitations surface only when the skill runs. Self-evolving agents therefore revise their own skills from the runs they make (Wang et al., 2023; Zhang et al., 2025), much as a program is debugged against its tests (Chen et al., 2023), so that experience accumulates in the skill rather than in the model weights without retraining the model or asking a human to read traces. Revising skills from execution feedback in this way yields clear gains in task success (Liu et al., 2026; Zhang et al., 2026; Alzubi et al., 2026; Kang and Wen, 2026; Feng et al., 2026). Although these methods differ in how they de-cide to change a skill, none of them can tell whether a failed run was caused by a wrong instruction or by a useful instruction the agent failed to fol-low. Diagnosis-driven methods have a model read the failed trace and rewrite the skill guided by re-pair principles, validation scores, or a teacher’s corrected continuation (Liu et al., 2026; Alzubi et al., 2026; Feng et al., 2026), and evaluator-driven methods replace the sparse outcome with surrogate checks or learned rubrics (Zhang et al., 2026; Kang and Wen, 2026). Both judge the execution as a whole (Figure 1a), and a diagnosis that blames an instruction infers the blame from the failure rather than checking whether the agent followed it. Yet the two causes call for different revisions. A wrong instruction must be corrected, whereas an unfol-lowed one may be right and only needs to be easier to follow. Confusing them leads self-evolution to rewrite correct guidance or to repeat guidance the agent will ignore again. In program debugging, code coverage supplies exactly this information, since knowing which 1arXiv:2611.25429v1 [cs.CL] 19 Nov 2026 (a) Run-level feedback: an outcome and a long trajectory                           
+
+> trajectory · steps 33–37 of 38
+> [33] think Sum all orders into one settlement total.
+> bash head -3 orders.csv out order_id,amount,currency A17,19.90,EUR . . . [34] think All orders are in EUR, so no conversion is needed.
+> bash python settle.py err KeyError: ’EUR ’ [35] think The currency code has a trailing space; strip it.
+> [36] bash python settle.py out Total: EUR 48,213.07 [37] think The error is fixed and the total is rounded; submit.
+> verifier FAIL but which instruction in SKILL.md should change?
+> (b) Instruction-level coverage of the same run
+> SKILL.md evidence
+> 1Read each order’s currency follow at step [33]
+> 2Settle the total in USD not-follow at step [34]
+> 3Round the total to cents follow at step [36]
+> 4Subtract any refunds not covered no refund arose
+> +Revise 2: Settle the total in USD, converting even when all orders share one currency.
+
+Figure 1: Run-level feedback and instruction-level coverage of the same failed run. (a) The outcome and trajectory show that the run failed, but tie none of its steps to an instruction of the skill. (b) Coverage maps the run onto every instruction of SKILL.md . The agent followed the currency and rounding instructions, never met a situation calling for the refund instruction, and did not follow the USD instruction at step 34, which the revision below targets. 
+
+statements a failing run executed narrows the search for the fault (Jones and Harrold, 2005; Wong et al., 2016). Skill Coverage (Tan et al., 2026) brings this idea to agent skills. It labels an instruc-tion not covered if the situation it addresses never arose during a run, and otherwise follow or not-follow by whether the agent acted on it. We lever-age this coverage signal for skill self-evolution. A failure under a followed instruction calls the in-struction into question, while a not-follow label points to the agent’s adherence, so the labels tell the reviser which cause to investigate and where a skill may need to change. In Figure 1b, cover-age labels the currency and rounding instructions follow, the refund instruction not covered because no order was refunded, and the USD instruction not-follow at step 34 where the agent decided that no conversion was needed. On this basis, we build SKILL PLUMBER , in which an agent evolves its own skills by chang-ing the instructions that coverage implicates. Acoverage judge labels every instruction from the trace without seeing whether the run passed. Aroot cause analysis (RCA) agent then turns each label into a question, asking whether a not-follow instruction is worth following, whether a followed one is itself wrong, and whether one not covered is relevant at all. In Figure 1b, asking why the USD instruction was skipped reveals that the agent saw no need to convert a single currency, so the revision requires conversion even then. Beyond the labeled instructions, it also looks in the trace for guidance the skill lacks. Because the same RCA agent per-sists across revisions, it can revisit earlier skills and runs and retract a revision that did not work. A maintainer distills investigations across tasks into a shared library of strategies for diagnosing failures and editing skills, so that later tasks evolve their skills with what earlier tasks have learned. We evaluate S KILL PLUMBER on SkillsBench (Li et al., 2026), SkillLearnBench (Zhong et al., 2026), and a hard subset of SWE-Skills-Bench (Han et al., 2026), with GPT-5.5 in Codex, Opus 4.8 in Claude Code, and DeepSeek-V4-Pro in OpenHands as executors. With every executor, SKILL PLUMBER solves the most tasks, 134 to 146 of the 207, which is 53 to 63 more than the ini-tial self-generated skill and 18 to 29 more than the strongest baseline. Removing instruction-level cov-erage reduces the recovered failures by 20.8% on SkillsBench with GPT-5.5. Our contributions are as follows: • We turn instruction-level coverage from a mea-sure for testing skills into a signal for skill self-evolution that shows where a skill should change. • We present S KILL PLUMBER , a framework for coverage-guided skill self-evolution. A persistent RCA agent turns coverage labels into revision questions and checks each revision against the next run, and a maintainer shares strategies across tasks. • On three benchmarks with three executors, SKILL PLUMBER outperforms existing skill self-evolution methods, and removing coverage re-duces recovery. 
+
+2 Related Work 
+
+Evaluating agent skills. SkillsBench, Skill-LearnBench, and SWE-Skills-Bench measure whether skills help through paired runs with de-terministic verifiers (Li et al., 2026; Zhong et al., 2026; Han et al., 2026), and skill-derived rubrics separate instruction following from goal comple-tion (Shaposhnikov et al., 2026), in line with 2instruction-following benchmarks (Zhou et al., 2023; Qi et al., 2025). Skill Coverage intro-duced instruction-level coverage with an LLM judge (Zheng et al., 2023) and explored strengthen-ing the instructions that agents failed to follow (Tan et al., 2026). S KILL PLUMBER extends this direc-tion to skill self-evolution through persistent, multi-round revision that corrects wrong guidance, adds missing instructions, and reassesses earlier edits. 
+
+Self-evolving agents and skills. Agents improve without weight updates through verbal reflec-tion (Shinn et al., 2023; Madaan et al., 2023), experience and workflow memories (Zhao et al., 2023; Wang et al., 2024b; Suzgun et al., 2025), skill libraries and manuals (Wang et al., 2023; Chen et al., 2024), curated playbooks (Zhang et al., 2025), and optimized prompts (Yang et al., 2023; Khattab et al., 2023; Yuksekgonul et al., 2024; Agrawal et al., 2025). Skill-level methods revise a skill from execution feedback, guided by re-pair principles (Liu et al., 2026), co-evolved sur-rogate verifiers (Zhang et al., 2026), or validation scores (Alzubi et al., 2026). They judge each run as a whole, whereas S KILL PLUMBER revises a skill from how the agent used each instruction. 
+
+3 Instruction-Level Coverage 
+
+We adopt the applicability-adherence distinction of Skill Coverage (Tan et al., 2026). Each action-able instruction is expressed as an applicability condition and a required or prohibited behavior, following the EARS template (Mavin et al., 2009). Each observed occurrence of the condition is la-beled follow if the execution satisfies the behavior and not-follow otherwise, and an instruction whose condition never clearly occurs is not covered . For a skill St, public task x, and trace τt, we denote the report by 
+
+Ct = Coverage( St, x, τ t). (1) In our use, the coverage judge receives these inputs without the verifier feedback. It neither explains failures nor proposes edits, so the diagnosis re-mains with the RCA agent, which can inspect and challenge each label. S KILL PLUMBER turns each label into a question that guides an edit, asking of a not-follow instruction whether following it would help and how to make it easier to follow, of a fol-lowed one whether it is itself wrong, and of one not covered whether it matters for the task. The same labels can thus lead to different repairs, correcting a 
+
+Algorithm 1 Coverage-guided skill self-evolution 
+
+Require: Task x, skill S0, initial run (τ0, y 0),executor A, revision budget R, library Bv 
+
+> 1:
+
+t ← 0; initialize the task’s RCA session  
+
+> 2:
+
+H ← { (S0, τ 0, y 0)} 
+
+> 3:
+
+while ¬ Pass( yt) ∧ t < R do  
+
+> 4:
+
+Ct ← Coverage( St, x, τ t) 
+
+> 5:
+
+Add Ct to H; resume the RCA session  
+
+> 6:
+
+if t > 0 then  
+
+> 7:
+
+RCA: review (ht, p t) against 
+
+(τt, y t, C t) 
+
+> 8:
+
+end if  
+
+> 9:
+
+RCA: diagnose using x, H, and Bv 
+
+> 10:
+
+RCA: submit S TOP or 
+
+(St+1 , h t+1 , p t+1 ) 
+
+> 11:
+
+if the RCA agent submits S TOP then  
+
+> 12:
+
+return St 
+
+> 13:
+
+end if  
+
+> 14:
+
+Retain the hypothesis, prediction, and edit in H 
+
+> 15:
+
+(τt+1 , y t+1 ) ← RunFresh( A, x, S t+1 ) 
+
+> 16:
+
+Add (St+1 , τ t+1 , y t+1 ) to H 
+
+> 17:
+
+t ← t + 1  
+
+> 18:
+
+end while  
+
+> 19:
+
+return St
+
+wrong instruction, clarifying one the agent skipped, or pruning one the task never needs, which turns coverage from a measure for testing skills into a signal for revising them. 
+
+4 Coverage-Guided Skill Self-Evolution 
+
+In S KILL PLUMBER , the executor’s own model evolves its skill for a given task from its own execu-tions, without human input. With executor A, task 
+
+x, and verifier V , it seeks the skill that maximizes the expected verifier outcome over the executor’s runs within a budget of R revisions, 
+
+S⋆ = arg max  
+
+> S
+
+Eτ ∼A(S, x )
+
+V (x, τ ). (2) Each execution yields a single sample of this ob-jective, a pass or a fail, which shows whether the skill worked but not which instruction to change. SKILL PLUMBER therefore evolves the skill through a persistent investigation of its exe-cutions, guided by coverage. Figure 2 gives an overview and Algorithm 1 the control flow for one task. A root cause analysis (RCA) agent revises the skill, a fresh execution tests each revision, and a maintainer shares strategies across tasks. 3St+1 : next revision 
+
+Execute 
+
+SKILL.md (skill St)    
+
+> 1. Read each currency
+> 2. Settle the total in USD
+> 3. Round the total to cents
+> 4. Subtract any refunds
+
+Executor agent        
+
+> fresh environment
+> >_ Trajectory τt
+> Step 4 read order ...
+> Step 33 currency = EUR ...
+> Step 34 no conversion needed
+> Step 36 round to cents ...
+> Step 38 report total ...
+> ...
+
+verifier FAIL 
+
+Instruction-Level Coverage             
+
+> outcome-blind: never sees y t
+> 1433 34 36 38 ... ... ...
+> I1when an order is read must record its currency follow
+> [4], [33] reads the currency
+> I2when orders are summed must convert to USD not-follow
+> [34] “all EUR no conversion needed”
+> I3when a total is reported must round to cents follow
+> [36] rounds to cents
+> I4when an order is refunded must subtract it not covered
+> no refund in τ t
+
+Coverage-Guided Revision 
+
+RCA agent    
+
+> (persistent workspace per task)
+> Each state poses a question
+> not-follow Would following it help?
+> follow Is it wrong or too vague?
+> not covered Is it relevant to this task?
+
++ What guidance is missing from the skill?   
+
+> Output: Revised skill S t+1
+> diagnoses Bv
+
+Maintainer   
+
+> (after each batch of tasks)
+> keeps a shared strategy library B v
+> ⋮⋮⋮⋮⋮
+> steps of τ t
+> PASS → end
+> Translation Judge
+
+Figure 2: Overview of S KILL PLUMBER . A persistent RCA agent uses coverage, execution traces, and permitted verifier feedback to diagnose a failure and revise the skill. It records its hypothesis and expected effect; a fresh execution provides evidence for the next revision decision. A maintainer shares investigative strategies across tasks. Coverage supplies instruction-use evidence to this self-evolution process. 
+
+4.1 Persistent State and Information Access 
+
+One RCA session serves each task across all its revisions, so the agent can revisit earlier evidence and change its explanation. Its workspace H starts with S0 and its run (τ0, y 0) and accumulates every executed skill and its differences, trace τt, veri-fier feedback yt, and coverage report Ct, together with the agent’s hypotheses, predictions, notes, and analysis scripts. Pass( yt) holds when this feedback reports that V (x, τ t) is a pass. The agent also reads 
+
+Bv, the version of the strategy library that the main-tainer has built from earlier task. Hidden test code, expected answers, and verifier logs are withheld. Each revision is executed by a fresh executor that receives only the public task and the revised skill, without the RCA history or the library. All steps marked RCA in Algorithm 1 are prompted operations within this session, while the host retains artifacts, launches executions, and enforces the budget. As in SkillRevise and Co-EvoSkills, revision stops at the first pass. A single pass is one sample of the objective in Equation 2, so we also replay the returned skills. 
+
+4.2 Coverage-Guided Diagnosis and Revision Reviewing the preceding revision. When t > 0,the RCA agent first reviews the hypothesis ht and prediction pt recorded when it proposed St. The prompt asks the agent to compare its expected ef-fect with the observed trace τt, verifier feedback 
+
+yt, and coverage report Ct. It considers whether the revised guidance affected execution as expected and what the result implies for its preceding expla-nation of the failure. Compliance with an edited instruction does not by itself confirm that explana-tion. This assessment informs the next diagnosis; for the initial run ( t = 0 ), there is no preceding revision to review. 
+
+Diagnosing the failure. The agent then diag-noses the failure using the public task x, accumu-lated evidence H, and strategies Bv. It inspects Ct
+
+alongside the corresponding instructions, trace, and verifier feedback. The coverage report connects the instruction wording to supporting execution steps. The RCA prompt uses these connections to orga-nize the investigation: • For not-follow , assess whether compliance would have helped, then inspect the trace for why the instruction was not followed. The resulting hy-pothesis may concern the instruction’s wording, applicability, conflicts with other guidance, or suitability for the task. • For follow , inspect the behavior produced by fol-lowing the instruction and its relation to the ob-served failure. Consider whether the guidance is incorrect, misleading, or insufficient in that context. 4• For not covered , assess whether the instruction addresses a relevant situation that was absent from the run. Its absence alone does not justify removing the instruction. The agent also inspects the trajectory for missing guidance, which has no existing instruction to re-ceive a coverage label. When the trace supports a different interpretation of a coverage judgment, the agent records its disagreement and uses the underlying evidence in its diagnosis. 
+
+Submitting a revision or stopping. The RCA agent submits either S TOP or (St+1 , h t+1 , p t+1 ).The hypothesis ht+1 states the explanation moti-vating the proposed changes. The prediction pt+1 
+
+records their expected effect on the next execution. The revised skill St+1 may clarify an instruction or its applicability condition, correct or remove mis-leading guidance, add a missing step, or retract an earlier change. If the agent judges that no further edit is worthwhile, it submits S TOP .
+
+4.3 Cross-Task Strategy Maintenance 
+
+Algorithm 1 takes the strategy library Bv as input; updates to this library occur outside the task-level self-evolution loop. Tasks are processed in batches of three. After each batch, a maintainer with its own persistent session reads the batch’s diagnoses, edits, and verifier feedback and updates Bv with strategies for investigating failures and revising skills. The library is initially empty. RCA agents in later batches consult these strate-gies as advice and may decline to apply them when they do not fit the current evidence. The executor and coverage judge do not receive the library. Each RCA workspace retains the investigation of its own task, while the maintainer shares investigative ex-perience across tasks. 
+
+5 Experimental Setup 
+
+Benchmarks and executors. We evaluate on three benchmarks built to measure whether agent skills help. We use all 87 tasks of SkillsBench (Li et al., 2026), which span professional domains. SkillLearnBench (Zhong et al., 2026) groups re-lated instances into task families, and we use 50 of them. SWE-Skills-Bench (Han et al., 2026) poses software-engineering tasks in real repositories, and we use its 70-task hard subset SWE-Skills-Bench-Hard. All three are designed around skills, and each scores every task with a deterministic verifier, which gives revision a pass or fail signal without an LLM grader. Appendix A describes the bench-marks and the subsets, which follow SkillRevise. Executors are GPT-5.5 with Codex, Opus 4.8 with Claude Code, and DeepSeek-V4-Pro with Open-Hands (Wang et al., 2024a). Appendix D lists the model and reasoning effort of every component. 
+
+Protocol. We follow the per-task repair set-ting of SkillRevise (Liu et al., 2026) and Co-EvoSkills (Zhang et al., 2026). A skill is revised for the task it serves, from executions of that task and the verdict of its verifier, and the result is the skill that solves the task, much as a program is re-paired against its own tests (Chen et al., 2023) or an agent retries a task with feedback (Shinn et al., 2023). This setting targets skills that are reused on the same task, so revision and evaluation share the task by design rather than splitting it into train-ing and test sets. The initial skill S0 of each task is written by the executor’s own model with the authoring stage of SkillRevise (Liu et al., 2026) before any execution, so it reflects no verifier feed-back. Appendix B gives the details. For a given executor, all revision methods start from the same 
+
+S0 and share its original execution and evaluation. A task that passes with S0 needs no revision. A failed task receives at most five revision rounds. In each round the revised skill is executed by a fresh executor that receives only the skill and the task, and revision stops at the first pass. 
+
+Metrics. A task counts as solved only if its veri-fier passes, and partial reward earns no credit. We report the tasks solved within five revision rounds, and their difference from S0 is the number of initial failures a method recovers. 
+
+Baselines. No skill runs the executor without any skill, and initial skill runs it with S0. We compare with SkillRevise (Liu et al., 2026), which diagnoses each failure with a memory of repair principles and returns the best executed candidate, and Co-EvoSkills (Zhang et al., 2026), which evolves a skill with a surrogate verifier and submits candi-dates that pass it to the benchmark verifier; within our compute budget, CoEvoSkills runs with GPT-5.5 only. Both baselines start from the same S0 and its execution as S KILL PLUMBER , and Appendix C describes how we run them. Our comparisons with them therefore hold under this shared protocol. 5SkillsBench SkillLearnBench SWE-Skills-Hard Overall Executor Method Succ. ∆pp Succ. ∆pp Succ. ∆pp Succ. No skill 39/87 — 19/50 — 30/70 — 88/207 Initial skill S0 35/87 −4.60 21/50 +4.00 34/70 +5.71 90/207 SkillRevise 52/87 +14.94 36/50 +34.00 36/70 +8.57 124/207 CoEvoSkills 52/87 +14.94 29/50 +20.00 42/70 +17.14 123/207 GPT-5.5 
+
+Codex 
+
+SKILL PLUMBER 59/87 +22.99 39/50 +40.00 45/70 +21.43 143/207 
+
+No skill 32/87 — 14/50 — 39/70 — 85/207 Initial skill S0 34/87 +2.30 16/50 +4.00 40/70 +1.43 90/207 SkillRevise 48/87 +18.39 32/50 +36.00 48/70 +12.86 128/207 Opus 4.8 
+
+Claude Code 
+
+SKILL PLUMBER 54/87 +25.29 39/50 +50.00 53/70 +20.00 146/207 
+
+No skill 35/87 — 9/50 — 29/70 — 73/207 Initial skill S0 30/87 −5.75 13/50 +8.00 28/70 −1.43 71/207 SkillRevise 44/87 +10.34 29/50 +40.00 32/70 +4.29 105/207 DeepSeek-V4-Pro 
+
+OpenHands 
+
+SKILL PLUMBER 54/87 +21.84 32/50 +46.00 48/70 +27.14 134/207 
+
+Table 1: Tasks solved with at most five revisions, and the change over no skill in percentage points. All revision methods start from the same S0, and bold marks the best method for each executor. Within our compute budget, CoEvoSkills is run with GPT-5.5 only. R1 R2 R3 R4 R5 0816 24   
+
+> Tasks repaired
+> 17 24
+> SkillsBench
+> R1 R2 R3 R4 R5 0612 18
+> 815 18
+> SkillLearnBench
+> R1 R2 R3 R4 R5 04812
+> 2811
+> SWE-Hard
+> SkillRevise CoEvoSkills SkillPlumber
+
+Figure 3: Initial failures repaired by each revision round with GPT-5.5 and Codex. A round of CoEvoSkills is one check against the benchmark verifier. 
+
+Method SB SLB SWE All SkillRevise 4.1 3.3 4.8 4.1 CoEvoSkills 10.0 10.7 14.8 11.6 verifier checks 2.0 2.5 1.4 2.0 SKILL PLUMBER 3.3 2.4 4.1 3.4 Initial failures 52 29 36 117 
+
+Table 2: Revisions per initial failure with GPT-5.5. Ver-ifier checks count the revisions of CoEvoSkills that it checks against the benchmark verifier. SB, SLB, and SWE abbreviate the benchmarks of Table 1. 
+
+6 Results 
+
+6.1 Main Results SKILL PLUMBER solves the most tasks with ev-ery executor. In Table 1 it leads on every bench-mark with all three executors. The lead does not come from trading one set of recoveries for another. With GPT-5.5, S KILL PLUMBER also recovers 30 of the 34 initial failures that SkillRevise recovers and 25 of the 33 that CoEvoSkills recovers, with Opus 4.8 it recovers 32 of SkillRevise’s 38, and with DeepSeek-V4-Pro it recovers 29 of SkillRe-vise’s 34. The initial skills alone barely improve on no skill and fall below it on SkillsBench with GPT-5.5 and with DeepSeek-V4-Pro, so the gains come from revision rather than from having a skill. 
+
+Each baseline falls behind on one benchmark, while S KILL PLUMBER leads on all three. With GPT-5.5, SkillRevise recovers 2 of the 36 initial failures on SWE-Skills-Bench-Hard, fewer than CoEvoSkills, and CoEvoSkills recovers 8 of the 29 on SkillLearnBench, about half as many as Skill-Revise. S KILL PLUMBER ranks first on all three, so its gains hold across the three kinds of task we test. 
+
+SKILL PLUMBER widens its lead after the first round. In Figure 3 S KILL PLUMBER adds more repairs after the first round than SkillRevise and Co-EvoSkills on every benchmark. CoEvoSkills makes most of its repairs in the first round and almost none after the third, while SkillRevise keeps adding re-pairs at a slower pace. On SWE-Skills-Bench-Hard SKILL PLUMBER starts behind CoEvoSkills and overtakes it from the third round. 
+
+SKILL PLUMBER recovers more with fewer re-visions. Table 2 shows that S KILL PLUMBER needs fewer revisions per initial failure than both base-lines although it recovers more tasks, 3.4 against 4.1 for SkillRevise and 11.6 for CoEvoSkills. Part of the difference comes from stopping. The RCA agent of S KILL PLUMBER ends the revision of 17 tasks on its own when its investigation finds no worthwhile edit, whereas SkillRevise spends all 64 0 4 8 12           
+
+> Initial failures recovered by one side only w/o Coverage w/o Maintainer SkillRevise CoEvoSkills 7217 +5
+> 4320 +1
+> 8116 +7
+> 10 314 +7
+> Both Net Only the comparison Only SkillPlumber
+
+Figure 4: Tasks recovered by only S KILL PLUMBER or only the comparison on the 52 GPT-5.5 SkillsBench initial failures. Net is their difference. 
+
+five rounds on every task it cannot repair. 
+
+6.2 Ablation Study 
+
+We remove one component of S KILL PLUMBER 
+
+at a time on the 52 SkillsBench initial failures with GPT-5.5, and Figure 4 compares each variant with S KILL PLUMBER task by task. w/o Coverage 
+
+drops instruction extraction and the judge. Its RCA agent still reads the complete trajectories, verifier feedback, and earlier skills, and can analyze them with its own scripts under the same configuration and revision budget, so the variant removes the instruction-level labels rather than trajectory analy-sis. It thus serves as the trajectory-analysis control for Coverage, and about two thirds of the extra re-vision tokens of S KILL PLUMBER go to producing the coverage record rather than to a longer inves-tigation, as Appendix G details. w/o Maintainer 
+
+drops the maintainer and its strategy library. 
+
+Removing Coverage costs the most recover-ies. Without it, recovery falls from 24 to 19 tasks, and S KILL PLUMBER recovers seven tasks that w/o Coverage misses while missing only two that it recovers. The gap persists under replay, where the returned skills of S KILL PLUMBER pass 22.0 tasks per replay in Table 3, against 17.0 for those of w/o Coverage . The two variants each recover 13 tasks in the first round, and the gap opens only in later rounds. Appendix E gives the recoveries of each variant by round. Removing the maintainer changes recovery by only one task, so the gain of SKILL PLUMBER rests on Coverage rather than on the shared strategy library. 
+
+The recoveries of S KILL PLUMBER persist un-der replay. Every method stops revising at the first passing execution, so a task gets several chances and counts as recovered once any of them passes. The original count therefore resembles a pass@ k
+
+score, so a skill that passes once by luck still counts                         
+
+> Skill Original Mean@3 Pass@3 Kept Again Initial skill S007.0 11 n/a n/a SkillRevise 17 7.3 12 41.2% 11 CoEvoSkills 17 13.0 14 76.5% 14
+> w/o Coverage 19 17.0 20 86.0% 18 SKILL PLUMBER 24 22.0 27 86.1% 24
+
+Table 3: Replaying the returned skills three times on the 52 GPT-5.5 SkillsBench initial failures. Original counts the tasks recovered in the revision run, Mean@3 and Pass@3 count the tasks passed on average and at least once over the three replays. Kept and Again are computed on the originally recovered tasks only. Kept is their average number of replay passes divided by Original, and Again counts those that pass in at least one replay. 
+
+as a recovery. To separate reliable repairs from lucky ones, we freeze the skill each method returns on these 52 tasks, execute it three more times with fresh executors, and replay S0 the same way. Since a replay may also pass a task that was never recov-ered, we measure how many recoveries persist only on the tasks each method originally recovered. In Table 3, the replay mean of SkillRevise falls to the level of S0, and only 41.2% of its recoveries per-sist, so its final skills add little over S0 on average in this setting. S KILL PLUMBER keeps 86.1% of its recoveries on average, and every one of its 24 recovered tasks passes again in at least one replay. 
+
+w/o Coverage keeps a similar share of its recov-eries but recovers fewer tasks, so it stays below SKILL PLUMBER by the same margin as in the orig-inal run, by 5.0 tasks per replay with a 95% paired task-bootstrap interval of 0.3 to 9.7. 
+
+SKILL PLUMBER still leads when S0 gets as many chances. Executed five more times on all 87 SkillsBench tasks, S0 passes 48, 44, and 45 tasks at least once with the three executors, against 59, 54, and 54 for S KILL PLUMBER , as Appendix F details. 
+
+6.3 Does Coverage Drive the Revisions? 
+
+The ablation shows that removing Coverage lowers recovery, but not how Coverage acts. We therefore examine the edits themselves, which give many more observations than task recovery. We follow the full method’s 182 RCA decisions on the 52 GPT-5.5 SkillsBench initial failures (174 edits and 8 stops) from reading the coverage record to the ed-its that follow. Table 4 collects the measurements, all computed by fixed rules over the RCA sessions and skill versions without a model (Appendix H). 7Rate, % Full w/o Cov.               
+
+> Coverage read before editing 100.0 –R1, not-follow lines edited 51.9 25.0 R1, follow lines edited 22.1 23.4 Own previous lines rewritten 46.4 37.4 labeled not-follow 56.7 –labeled follow 40.8 –Other lines rewritten 4.1 3.3
+
+Table 4: How the RCA agent uses Coverage on the 52 GPT-5.5 SkillsBench initial failures. The first row is a share of decisions and the others are shares of skill lines. The R1 rows score both variants with the same labels. Own previous lines are those the agent added in the preceding revision, and w/o Coverage has no labels for them. 
+
+The RCA agent reads Coverage. A rule over the agent’s shell commands finds a read of the cur-rent coverage record before the first edit in all 182 decisions of the full method. 
+
+Coverage moves edits toward not-follow instruc-tions. Violated instructions may simply be the obvious ones to change, so we compare the two variants at R1, where both start from byte-identical 
+
+S0 evidence for all 52 tasks and only one receives Coverage. Each variant also reads the strategy li-brary built from its own earlier tasks, which itself reflects whether Coverage was available, so the comparison measures Coverage as it acts in the method, including through the strategies learned with it. Scored with the same labels, Coverage doubles the edit rate of not-follow lines, a differ-ence of 26.9 points with a 95% task-bootstrap inter-val (Efron, 1979) of 14.3 to 40.4, and leaves follow lines unchanged. In 13 tasks only the agent with Coverage edits a not-follow line, against 1 task for the agent without it, p = 0 .002 by an exact Mc-Nemar test (McNemar, 1947). These tests concern which instructions the agent edits, not whether the task is recovered. 
+
+The agent revisits its own edits by their labels. 
+
+From R2 on, the coverage record judges the skill the agent submitted in the previous revision, so the instructions it added also receive labels. A followed instruction in a run that still failed may be wrong, and a not-follow one may be hard to follow. The agent rewrites almost half of its own previous lines but few others, and among its own lines more of those labeled not-follow, a difference of 15.9 points with an interval of 1.5 to 32.0. Opus 4.8 DeepSeek-V4-Pro  
+
+> 010 20 30
+> Solved of 52
+> 11 926 17 12 922 18 No skill Own S 0
+> Own SkillPlumber Transfer
+
+Figure 5: Tasks solved out of the 52 GPT-5.5 SkillsBench initial failures. Own S0 and Own SKILL PLUMBER are the initial skill of each executor and the skill S KILL PLUMBER revises with it, and Trans-fer executes the skills that S KILL PLUMBER revised with GPT-5.5. 
+
+6.4 Cross-Model Transfer 
+
+We execute the final S KILL PLUMBER skills pro-duced with GPT-5.5 on the 52 SkillsBench initial failures, unchanged and once, with each other ex-ecutor, and compare them with no skill, the ex-ecutor’s own S0, and the skills S KILL PLUMBER 
+
+revises with that executor. Every count in Figure 5 reflects a single execution of the final skill on the target executor. In Figure 5, the transferred skills solve 17 of the 52 tasks with Opus 4.8 and 18 with DeepSeek-V4-Pro, 8 and 9 more than each execu-tor’s own S0, which itself falls below no skill, so the gain comes from what revision added. Revising with the executor itself helps more, solving 26 and 22 tasks, so part of what revision learns is specific to the executor whose coverage record drove it. 
+
+7 Conclusion 
+
+We leveraged instruction-level coverage, which la-bels each instruction of a skill as follow, not-follow, or not covered from the execution trace, for skill self-evolution and built S KILL PLUMBER , in which a persistent RCA agent turns these labels into ques-tions for revising the skill. Across three bench-marks and three executors, S KILL PLUMBER out-performs existing skill self-evolution methods, and removing coverage costs more recovered tasks than removing the maintainer. Our analyses show that coverage steers revision toward the instructions the agent did not follow. We believe that knowing how an agent used each instruction is as basic to im-proving skills as code coverage is to debugging programs. 8Limitations 
+
+Coverage labels come from a model. The judge can mislabel an instruction, as any LLM judge can. Skill Coverage validates an LLM judge for the same labeling task against human labels (Tan et al., 2026), and stronger judges would sharpen the signal without changing the framework. 
+
+Agentic revision spends more tokens. The RCA agent, the judge, and the maintainer are agent sessions, so S KILL PLUMBER spends more tokens on revision than methods that revise with a single model call, and most of these tokens are context re-read within a session. The gains do not come from a larger budget alone. The variant without Coverage keeps the same agent and round limit, so the extra tokens of S KILL PLUMBER go mainly to producing Coverage itself. Counting the execu-tor runs that verify each revision, S KILL PLUMBER 
+
+uses about twice as many tokens as SkillRevise and CoEvoSkills, recovers more tasks than both, and spends a comparable number of tokens per recovered task. Appendix G gives the accounting. 
+
+The setting follows prior work on skill revision. Like SkillRevise and CoEvoSkills, SKILL PLUMBER revises a skill by executing it re-peatedly on its task and uses a verifier to decide when to stop. Coverage itself needs only an exe-cution trace and never the outcome, so it can also describe how agents use skills where no verifier exists, such as in deployment logs, and revising skills from such traces is a natural next step. 
+
+SKILL PLUMBER revises the instructions of a skill. Coverage is defined over the natural-language instructions of SKILL.md , and S KILL PLUMBER 
+
+leaves scripts and other resources bundled with a skill unchanged. Code coverage applies to such scripts directly, so combining it with instruction-level coverage could extend revision to the whole skill. 
+
+Ethical Considerations 
+
+Skill revision changes instructions that govern tool use and artifact creation. Execution should remain within authorized task environments, and private evaluators should be isolated from the revision agent. Traces and released artifacts require re-view for credentials, identifying paths, and sen-sitive task content; redistribution must respect re-source licenses. AI assistance was used for litera-ture lookup, argument organization, English draft-ing, LaTeX preparation, and method-figure gen-eration. Human authors remain responsible for checking the manuscript and evidence. 
+
+References 
+
+Lakshya A. Agrawal, Shangyin Tan, Dilara Soylu, Noah Ziems, Rishi Khare, Krista Opsahl-Ong, Ar-nav Singhvi, Herumb Shandilya, Michael J Ryan, Meng Jiang, Christopher Potts, Koushik Sen, A. Di-makis, Ion Stoica, Dan Klein, Matei A. Zaharia, and O. Khattab. 2025. GEPA: Reflective Prompt Evolution Can Outperform Reinforcement Learning. 
+
+Preprint , arXiv:2507.19457. Salaheddin Alzubi, N. Provenzano, Jaydon Bingham, Wei-Yuan Chen, and Tu Vu. 2026. EvoSkill: Au-tomated Skill Discovery for Multi-Agent Systems. 
+
+Preprint , arXiv:2603.02766. Minghao Chen, Yihang Li, Yan-Ting Yang, Shiyu Yu, Binbin Lin, and Xiaofei He. 2024. AutoManual: Constructing Instruction Manuals by LLM Agents via Interactive Environmental Learning. In Neural Information Processing Systems .Xin-Yun Chen, Maxwell Lin, Nathanael Schärli, and Denny Zhou. 2023. Teaching Large Language Mod-els to Self-Debug. In International Conference on Learning Representations .B. Efron. 1979. Bootstrap Methods: Another Look at the Jackknife. Annals of Statistics , 7:1–26. Yi-Chun Feng, Jia-Wei Wang, and Hao Sun. 2026. A Wrong Turn Does Not Ruin the Journey: Deviation-Guided Skill Self-Evolution for LLM Agents. 
+
+Preprint , arXiv:2609.29154. Tingxu Han, Y. Zhang, Wei Song, Chun-Rong Fang, Zhen-Yu Chen, Youcheng Sun, and Li-Jie Hu. 2026. SWE-Skills-Bench: Do Agent Skills Actually Help in Real-World Software Engineering? Preprint ,arXiv:2603.15401. James A. Jones and M. J. Harrold. 2005. Empirical eval-uation of the tarantula automatic fault-localization technique. In International Conference on Auto-mated Software Engineering .Hao Kang and Ming Wen. 2026. SkillLift: Learning Dense Rubrics from Sparse Oracles for Efficient Skill Evolution. Preprint , arXiv:2609.15396. O. Khattab, Arnav Singhvi, Paridhi Maheshwari, Zhiyuan Zhang, Keshav Santhanam, Sri Vard-hamanan, Saiful Haq, Ashutosh Sharma, Thomas T. Joshi, Hanna Moazam, Heather Miller, Matei Za-haria, and Christopher Potts. 2023. DSPy: Com-piling Declarative Language Model Calls into Self-Improving Pipelines. Preprint , arXiv:2310.03714. Ming-Hao Li. 2026. HEXIS: Compiling Agent Skills into Extended Finite State Machines. Preprint ,arXiv:2609.30123. 
+
+9Xiangyi Li, Wen-Bo Chen, Yimin Liu, Sheng-Han Zheng, Xiaokun Chen, Yifeng He, Yubo Li, B. You, Haotian Shen, Jiankai Sun, Shuyi Wang, Qun-Hong Zeng, Di Wang, Xuandong Zhao, Xiaojun Wu, Yuan-Li Wang, Roey Ben Chaim, Zong-Lin Di, Yi Gao, and 23 others. 2026. SkillsBench: Benchmarking How Well Agent Skills Work Across Diverse Tasks. 
+
+Preprint , arXiv:2602.12670. Yuxuan Liu, Zhao-Chen Su, Lin Xie, Yuhao Zhang, Qing Zong, Jiahe Guo, Zhong-Wei Xie, Yiyan Ji, Yauwai Yim, Hong-Yu Luo, Xiyu Ren, Chenyu Ruan, Haoran Li, and Yang-Qiu Song. 2026. Skill-Revise: Improving LLM-Authored Agent Skills via Trace-Conditioned Skill Revision. Preprint ,arXiv:2606.01139. Aman Madaan, Niket Tandon, Prakhar Gupta, Skyler Hallinan, Luyu Gao, Sarah Wiegreffe, Uri Alon, Nouha Dziri, Shrimai Prabhumoye, Yiming Yang, Shashank Gupta, Bodhisattwa Prasad Majumder, Katherine Hermann, S. Welleck, A. Yazdanbakhsh, and Peter Clark. 2023. Self-Refine: Iterative Re-finement with Self-Feedback. In Neural Information Processing Systems .Alistair Mavin, Philip Wilkinson, Adrian Harwood, and Mark Novak. 2009. Easy Approach to Requirements Syntax (EARS). In IEEE International Requirements Engineering Conference .Q. McNemar. 1947. Note on the sampling error of the difference between correlated proportions or percent-ages. Psychometrika , 12:153–157. Yunjia Qi, Hao Peng, Xiaozhi Wang, Amy Xin, Youfeng Liu, Bin Xu, Lei Hou, and Juan-Zi Li. 2025. AGEN-TIF: Benchmarking Instruction Following of Large Language Models in Agentic Scenarios. Preprint ,arXiv:2505.16944. Maksim Shaposhnikov, N. Fortuin, Simon Stipcich, Maria I. Gorinova, Amy Heineike, and Robert S. Willoughby. 2026. A Framework for Evaluating Agentic Skills at Scale. Preprint , arXiv:2606.17819. Noah Shinn, Federico Cassano, Edward Berman, A. Gopinath, Karthik Narasimhan, and Shunyu Yao. 2023. Reflexion: language agents with verbal rein-forcement learning. In Neural Information Process-ing Systems .M. Suzgun, Mert Yuksekgonul, Federico Bianchi, Daniel Jurafsky, and James Zou. 2025. Dynamic Cheatsheet: Test-Time Learning with Adaptive Mem-ory. In Conference of the European Chapter of the Association for Computational Linguistics .Boyin Tan, Xiaowei Huang, and Youcheng Sun. 2026. Skill Coverage: A test adequacy metric for agent skills. Preprint , arXiv:2606.20659. Guanzhi Wang, Yuqi Xie, Yunfan Jiang, A. Mandlekar, Chaowei Xiao, Yuke Zhu, Linxi (Jim) Fan, and Anima Anandkumar. 2023. Voyager: An Open-Ended Embodied Agent with Large Language Mod-els. Transactions on Machine Learning Research .Hao-Yu Wang, Christopher M. Poskitt, and Jun Sun. 2025. AgentSpec: Customizable Runtime Enforce-ment for Safe and Reliable LLM Agents. In Pro-ceedings of the 2026 IEEE/ACM 48th International Conference on Software Engineering .Xingyao Wang, Boxuan Li, Yufan Song, Frank F. Xu, Xiangru Tang, Ming-Chen Zhuge, Jiayi Pan, Yue-Qi Song, Bo-Wen Li, Jaskirat Singh, Hoang H. Tran, Fuqiang Li, Ren Ma, Mingzhang Zheng, Bill Qian, Yanjun Shao, Niklas Muennighoff, Yi-Zhe Zhang, Binyuan Hui, and 5 others. 2024a. OpenHands: An Open Platform for AI Software Developers as Gener-alist Agents. In International Conference on Learn-ing Representations .Zora Zhiruo Wang, Jia-Yuan Mao, Daniel Fried, and Graham Neubig. 2024b. Agent Workflow Memory. In International Conference on Machine Learning .W. E. Wong, Ruizhi Gao, Yi-hao Li, Rui Abreu, and Franz Wotawa. 2016. A Survey on Software Fault Localization. IEEE Transactions on Software Engi-neering , 42:707–740. Chengrun Yang, Xue-Zhi Wang, Yifeng Lu, Hanxiao Liu, Quoc V. Le, Denny Zhou, and Xin-Yun Chen. 2023. Large Language Models as Optimizers. In In-ternational Conference on Learning Representations .Mert Yuksekgonul, Federico Bianchi, Joseph Boen, Sheng Liu, Zhi Huang, Carlos Guestrin, and James Zou. 2024. TextGrad: Automatic "Differentiation" via Text. Preprint , arXiv:2406.07496. Han-Rong Zhang, Shi-Chen Fan, Henry Peng Zou, Yan-Kai Chen, Zhenting Wang, Jia-Yuan Zhou, Cheng-Ze Li, Wei-Chieh Huang, Yi-Fei Yao, Ke-Ning Zheng, Xue Liu, Xiao-Xiao Li, and Philip S. Yu. 2026. CoEvoSkills: Self-Evolving Agent Skills via Co-Evolutionary Verification. Preprint ,arXiv:2604.01687. Qizheng Zhang, Chang-Ran Hu, Shubhangi Upasani, Bo-Yuan Ma, Feng-Lu Hong, Vamsidhar Kamanuru, Jay Rainton, Chen Wu, Meng-Meng Ji, Han-Chen Li, Urmish Thakker, James Zou, and K. Olukotun. 2025. Agentic Context Engineering: Evolving Con-texts for Self-Improving Language Models. Preprint ,arXiv:2510.04618. Andrew Zhao, Daniel Huang, Quentin Xu, Matthieu Lin, Y. Liu, and Gao Huang. 2023. ExpeL: LLM Agents Are Experiential Learners. In AAAI Conference on Artificial Intelligence .Lian-Min Zheng, Wei-Lin Chiang, Ying Sheng, Si-Yuan Zhuang, Zhanghao Wu, Yonghao Zhuang, Zi Lin, Zhuo-Han Li, Da-Cheng Li, E. Xing, Haotong Zhang, Joseph E. Gonzalez, and Ion Stoica. 2023. Judging LLM-as-a-judge with MT-Bench and Chatbot Arena. In Neural Information Processing Systems .Shan Zhong, Yi Lu, Jing-Jie Ning, Yi Wan, Li-Hang Feng, Y. Ao, Leonardo F. R. Ribeiro, Markus Dreyer, 
+
+10 Sean Ammirati, and Chen-Yan Xiong. 2026. Skil-lLearnBench: Benchmarking Continual Learning Methods for Agent Skill Generation on Real-World Tasks. Preprint , arXiv:2604.20087. Jeffrey Zhou, Tianjian Lu, Swaroop Mishra, Sid-dhartha Brahma, Sujoy Basu, Yi Luan, Denny Zhou, and Le Hou. 2023. Instruction-Following Evaluation for Large Language Models. Preprint ,arXiv:2311.07911. 
+
+A Benchmarks 
+
+SkillsBench. SkillsBench (Li et al., 2026) mea-sures how well agent skills work across diverse tasks. Each task pairs an instruction and an envi-ronment with task skills and a deterministic verifier, and the tasks span professional domains from sci-ence and finance to software engineering and office work. The benchmark has been updated since Skill-Revise (Liu et al., 2026) and CoEvoSkills (Zhang et al., 2026) were evaluated, so our task set differs from both. We use the 87 tasks of the default task set of SkillsBench v1.1 (release tag v1.1 ). Skill-Revise used an earlier 86-task snapshot, and Co-EvoSkills reports 85 tasks. Our 87 tasks share 79 with SkillRevise’s 86. The other seven of SkillRe-vise’s tasks are no longer in the v1.1 default set, six having moved to its separate set of extra tasks and one having been removed, and eight of our tasks are not among SkillRevise’s 86. Some shared tasks also changed their instructions, skills, or environ-ments between the two versions. Our SkillsBench numbers are therefore not directly comparable with those reported by SkillRevise and CoEvoSkills, while all methods in our tables run on the same 87 tasks. 
+
+SkillLearnBench. SkillLearnBench (Zhong et al., 2026) evaluates methods that generate agent skills on real-world tasks. It organizes tasks into families with several instances each and scores them with benchmark-specific scripts. We use, without resampling, the 50 instances released with SkillRevise, which describes them as a random subset spanning the main task families. They come from 10 families with 3 to 6 instances each. Each instance is a standalone task without context from its sibling instances, and only verifier success is scored, so SkillLearnBench’s LLM-judged metrics are not used. The release does not include the sampling seed or selection file, so the subset cannot be redrawn from the original benchmark, and we reuse the released list as is. 
+
+SWE-Skills-Bench-Hard. SWE-Skills-Bench (Han et al., 2026) asks whether agent skills help in real-world software engineering. It pairs software-engineering tasks in real repositories with skills from several families. We use, again without change, the 70-task hard subset released with SkillRevise, ten tasks from each of seven skill families. SkillRevise selected tasks on which direct completion and self-generated skills are weak, so that adding a generated skill does not already solve them; its release does not state a numeric threshold. Each task keeps the original prompt, repository, environment, and tests, and the reference skills of the source benchmark are not exposed to any method. 
+
+B Initial Skills 
+
+We generate S0 with the initial skill authoring stage released with SkillRevise (Liu et al., 2026), using the same authoring template on all three bench-marks. The template asks the model to write a reusable procedure for the task family that keeps only behavior-changing guidance, makes the work-flow order and checkpoints explicit, validates in-puts and tools before acting, and includes fallback handling and constraints. Its inputs are the task family, the task instruction, the acceptance criteria, and the four repair principles most relevant to the task, retrieved from a fixed bank of seven principles released with SkillRevise, which the model uses as guidance rather than text to copy. The output is a single Markdown skill with a purpose, con-ditions for use, a procedure, and constraints and pitfalls. The skill must not contain task-specific answers, hidden verifier values, or unverified paths. Authoring happens in an isolated workspace before any execution, so the author sees neither the envi-ronment, the tests, nor any reference skill of the benchmark, and S0 reflects no trajectory or veri-fier feedback. During execution, the skills bundled with SkillsBench tasks are removed, so S0 is the only skill the executor sees. Each executor’s model writes its own S0, which is then executed by that executor and shared by every revision method run with it. 
+
+C Baseline Implementation 
+
+After each execution, S KILL PLUMBER and Skill-Revise receive the same verifier feedback, in the form that the SkillRevise release provides. Co-EvoSkills, as in its release, evolves the skill against 11 its own surrogate verifier and learns from the bench-mark verifier only whether a submitted skill passes. 
+
+SkillRevise. We run the code released by the SkillRevise authors (Liu et al., 2026) unmodified and with its default configuration, starting from the same S0 and S0 execution as S KILL PLUMBER .The only change is the revision cap, which we raise from three to five rounds to match the other meth-ods, and each revised skill is executed by the same fresh executor and verifier. When a revision passes, it is returned and revision stops. When none passes, SkillRevise returns the executed candidate with the highest utility, and this is the skill we report and replay. SkillRevise recovers few initial failures on SWE-Skills-Bench-Hard in our runs, although every one of its executions there ends with a veri-fier verdict. Its own paper likewise reports smaller gains on this benchmark than on the others and attributes them to repository-specific, long-horizon failures being harder to repair. 
+
+CoEvoSkills. We run the released CoEvoSkills package (Zhang et al., 2026) with two changes. First, the release provides a background document for each SkillsBench task, written and audited by the CoEvoSkills authors and not part of the bench-mark. Its generator and surrogate verifier both read the document while evolving the skill, and only the final evaluation runs without it. No other method in our comparison receives such a document, so we leave the document directory empty. Second, the release evolves each skill from scratch, starting from an empty skill directory and a skill-creator meta-skill. Every other method revises a given skill, so we instead seed CoEvoSkills with the same 
+
+S0 and its execution, leaving the task instruction unchanged. Everything else follows the release. Our results therefore compare with CoEvoSkills as adapted to this protocol and do not extend to its original framework with background documents. 
+
+D Implementation Details 
+
+Within each executor setting, the executor’s model also performs every model call of the revision meth-ods, including S0 authoring, instruction extraction, the Coverage judge, the RCA agent, the main-tainer, and the revision calls of SkillRevise and CoEvoSkills. Table 5 lists the models and their rea-soning effort. Principle retrieval for S0 authoring and SkillRevise uses Qwen3-Embedding-4B, and SkillRevise’s diagnosis makes no model call.                                    
+
+> Setting Model Effort GPT-5.5 gpt-5.5 medium Opus 4.8 claude-opus-4-8 high DeepSeek-V4-Pro deepseek-v4-pro-0813 medium
+> Table 5: Model and reasoning effort in each execu-tor setting. For GPT-5.5, calls that set no effort use the provider default, which our request logs record as medium.
+> Round Ours w/o Coverage w/o Maintainer Skill-Revise CoEvo-Skills R1 13 13 15 810 R2 19 15 19 11 14 R3 21 15 21 13 16 R4 23 17 22 16 17 R5 24 19 23 17 17
+> Table 6: Initial failures recovered within each number of revision rounds on the 52 GPT-5.5 SkillsBench initial failures, for S KILL PLUMBER , denoted Ours, and the comparisons of Figure 4. A round of CoEvoSkills is one check against the benchmark verifier.
+
+SKILL PLUMBER processes the tasks of each benchmark in alphabetical order of their names, in batches of three, and the maintainer updates the strategy library after each batch. Because each alternative setting would require rerunning every revision, which is costly, we do not ablate the batch size or the task order. The complete prompts, con-figurations, and run records will be released with our code. 
+
+E Ablation Details 
+
+E.1 Repair Dynamics 
+
+Table 6 compares first-time and cumulative recov-eries at R1–R5. Each task counts only at its first success, and unexecuted post-success rounds are not treated as failures. 
+
+w/o Coverage removes instruction extraction and the judge; its RCA agent keeps the task, all executed skills, trajectories, verifier feedback, its workspace, and the maintained library, and its in-structions no longer mention Coverage. Seven tasks are recovered only with Coverage and two only without it. Extraction and Coverage account for 66.6M of the full method’s 285.9M revision tokens, against 189.9M for w/o Coverage ; Ap-pendix G details the accounting. w/o Maintainer 
+
+keeps Coverage and the persistent RCA agent but has no strategy library, so its tasks are not processed in batches. 12 SB SLB SWE Ending Tasks Rounds Tasks Rounds Tasks Rounds Pass 24 44 18 29 11 26 Own stop 8 30 7 22 2 8Budget spent 20 100 4 20 23 115 Total 52 174 29 71 36 149 
+
+Table 7: Revisions of S KILL PLUMBER on the GPT-5.5 initial failures by how each task ended. SB, SLB, and SWE denote SkillsBench, SkillLearnBench, and SWE-Skills-Bench-Hard.                   
+
+> Stopped task Rounds
+> SkillsBench
+> civ6-adjacency-optimizer 2crystallographic-wyckoff-position-analysis 4earthquake-plate-calculation 4latex-formula-extraction 4mario-coin-counting 4quantum-numerical-simulation 4sec-financial-report 4xlsx-recover-data 4
+> SkillLearnBench
+> anthropic-poster-design-3 3dependency-vulnerability-check-1 3fix-security-bug-1 4stock-data-visualization-1 2stock-data-visualization-4 4video-object-counting-1 2video-object-counting-3 4
+> SWE-Skills-Bench-Hard
+> swe-batch2-add-malli-schemas 4swe-batch9-dbt-transformation-patterns 4
+
+Table 8: Tasks on which the RCA agent of SKILL PLUMBER stopped on its own with GPT-5.5, and the revisions completed before the stop. 
+
+E.2 Autonomous Stops and Completed Rounds 
+
+Table 7 breaks down the revisions of SKILL PLUMBER on the GPT-5.5 initial fail-ures by how each task ended, and Table 8 lists the tasks on which its RCA agent stopped on its own. A stop is a decision of the RCA agent and does not execute a further skill, so it is not counted as a revision. Across the 117 initial failures, SKILL PLUMBER uses 394 of the 117 × 5 = 585 
+
+revision opportunities. Stopping at the first pass leaves 166 of the rest unused and stopping on its own leaves 25. These are unused opportunities rather than measured savings, since a round of SKILL PLUMBER also runs Coverage and the RCA agent. 
+
+E.3 Use of the Strategy Library 
+
+To see whether RCA agents use the strategy library, we examine every RCA decision of the full method on the 52, 29, and 36 GPT-5.5 initial failures of SkillsBench, SkillLearnBench, and SWE-Skills-Bench-Hard. A decision reads a lesson if its tool log opens a library entry, and cites a lesson if its di-agnosis lists the entry as evidence. Table 9 reports the shares among decisions made while the library is non-empty. Agents read and cite lessons in most decisions, often lessons written for a different type of task or several batches earlier. Whether a deci-sion cites a lesson is not associated with whether its revision succeeds, so these shares describe use of the library rather than benefit.               
+
+> SB SLB SWE Decisions that read a lesson 78% 79% 86% Decisions that cite a lesson 65% 73% 98% Citations from another task type 100% 62% 36% Citations five or more batches later 37% 31% 46%
+
+Table 9: Use of the strategy library by RCA decisions with GPT-5.5. SB, SLB, and SWE denote SkillsBench, SkillLearnBench, and SWE-Skills-Bench-Hard. 
+
+F Repeated Executions of the Initial Skill 
+
+Our protocol gives each failed task up to five re-vision rounds and counts it as solved once any ex-ecution passes, so the success counts in Table 1 contain an element of luck. A task could pass in a later round only because the executor happens to succeed, not because the revision fixed anything. To measure how much of the gain this alone can explain, we give S0 the same chances. On all 87 SkillsBench tasks and with each executor, we exe-cute the unchanged S0 five more times, each with a fresh executor configured as in its original execu-tion, and count a task as solved if any of the five executions passes, which gives a pass@5 score for 
+
+S0. Executions that time out count as failures, as in the original runs. Table 10 reports the results. The five execu-tions of S0 pass between 26 and 35 tasks with GPT-5.5, so luck does affect the counts. Even so, the pass@5 of S0 stays 11, 10, and 9 tasks be-low S KILL PLUMBER with GPT-5.5, Opus 4.8, and DeepSeek-V4-Pro. Counting the original execution as well gives S0 six chances on every task, as many as a failed task receives under S KILL PLUMBER ,and the gap narrows only to 8, 9, and 8 tasks. The 13 GPT-5.5 Opus 4.8 DeepSeek                                           
+
+> S0original execution 35 34 30
+> S0range over five 26–35 27–33 28–33
+> S0mean over five 31.2 29.6 30.8
+> S0pass@5 48 44 45
+> S0pass@5 + original 51 45 46
+> S0passed all five 20 17 16 SKILL PLUMBER 59 54 54
+> Initial failures 52 53 57 passed by S0at least once 16 11 16 recovered by S KILL PLUMBER 24 20 24 never passed by S0912 11
+
+Table 10: Five more executions of S0 on the 87 Skills-Bench tasks. Pass@5 counts the tasks passed in at least one of the five executions, and pass@5 + original also counts the original execution. S KILL PLUMBER counts the tasks solved in Table 1. 
+
+advantage of S KILL PLUMBER also does not rest on the initial failures that S0 can pass by chance. Among the initial failures it recovers, 9, 12, and 11 are tasks on which all five executions of S0 fail. 
+
+G Token Usage 
+
+We count the tokens of every model call that each method makes on the GPT-5.5 initial failures, both while revising the skill and in the executor runs that execute and verify each revision, since every revi-sion must be executed to be checked. No skill and 
+
+S0 are shared by all methods and are not counted. Input tokens include cached input. 
+
+SKILL PLUMBER spends about twice as much in total, and comparably per recovered task. In Table 11, S KILL PLUMBER spends 1.7 to 2.0 times as many tokens as SkillRevise and CoEvoSkills wherever the totals are available, and recovers more initial failures than both on every bench-mark. Per recovered task the gap largely disappears. SKILL PLUMBER spends 11.9M and 47.1M tokens on SkillLearnBench and SWE-Skills-Bench-Hard, between the two baselines on both, and 21.5M on SkillsBench against 15.4M for CoEvoSkills, while SkillRevise spends 143.4M per recovered task on SWE-Skills-Bench-Hard. 
+
+The executor and the RCA agent take most of the tokens of S KILL PLUMBER . Table 12 splits the total by component. The executor runs take 45% to 50%, the RCA agent 33% to 38%, Cover-age 11% to 12%, the maintainer 3% to 7%, and instruction extraction under 1%. The RCA agent, the judge, and the maintainer are agent sessions in which every model call sends the conversation so far, so most of their input is context re-read from                               
+
+> Method Tokens Recovered Per task SB SKILL PLUMBER 517.2 a24 21.5 SkillRevise n/a b17 n/a CoEvoSkills 262.1 17 15.4 SLB SKILL PLUMBER 214.8 18 11.9 SkillRevise 109.3 15 7.3 CoEvoSkills 128.7 816.1 SWE SKILL PLUMBER 517.8 11 47.1 SkillRevise 286.9 2143.4 CoEvoSkills 260.5 832.6
+
+Table 11: Total tokens in millions spent on the GPT-5.5 initial failures, including the executor runs, the initial failures recovered, and the tokens in millions per re-covered task. For CoEvoSkills, the executor runs are its checks against the benchmark verifier, and its exe-cutions inside evolution count toward revision. aThe SkillsBench executor records keep only the last model call of each run. We recover each run’s total from the per-call usage that the executor streams during the run, and the last streamed value matches the record in all 174 runs. bThe SkillsBench executor runs of SkillRevise stream no per-call usage, so its total is not recorded.                      
+
+> Tokens, M SB SLB SWE Executor 231.3 104.7 261.1 RCA agent 196.9 70.6 176.0 Coverage 64.2 23.8 61.5 Maintainer 22.4 14.6 17.2 Extraction 2.3 1.0 2.0 Total 517.2 214.8 517.8
+
+Table 12: Tokens of S KILL PLUMBER by component on the GPT-5.5 initial failures. 
+
+the cache, which makes up 87% of their input on every benchmark. 
+
+Most of the extra cost over the variant without Coverage goes to Coverage. The ablation variant without Coverage keeps the same persistent RCA agent, maintainer, and round limit and lacks only the coverage record, so it receives the same investi-gation budget. On SkillsBench it spends 189.9M re-vision tokens against 285.9M for S KILL PLUMBER ,and extraction and Coverage account for 66.6M of the 96.0M difference. With this extra com-pute S KILL PLUMBER recovers 24 tasks against 19, whereas the variant without Coverage recovers only two more than SkillRevise. 
+
+H Rule-Based Analysis of Coverage Use 
+
+Both analyses below are deterministic rules over the run records; no model judges any step. They will be released with our code. 14 Detecting reads. The RCA prompt for revision 
+
+n always directs the agent to the coverage record of that revision, which has a fixed file name. Be-cause the file name is fixed, a read can be detected from the agent’s own tool calls. The RCA session is persistent, so the rule first isolates the turn for revision n: the calls after the last user message that opens revision n. Within that turn, a call counts as a read if its command or file path contains both 
+
+coverage.result and Rn (or a glob over the revi-sion directories) and the call succeeds. The first edit is the first patch or write of current_skill.md . A turn passes if a read precedes the first edit; a turn that stops without editing needs only a read. Over the 182 RCA decisions of the full method on the 52 SkillsBench initial failures (which matches the number of verified decisions in the run records), every turn passes. The first read is at a median of the fourth tool call, and the first edit at the fifteenth. In every turn at least one read returned untruncated output. Applied to the 191 RCA decisions of w/o Coverage , whose workspace has no Coverage file, the rule finds no reads, so it does not mistake other evidence files for Coverage. 
+
+Locating edits. For each submitted edit, we com-pare the skill the agent started from with the skill it submitted, line by line (Python difflib ), and mark a line of the starting skill as edited if the sub-mission deletes or rewrites it; added lines are not counted. Every instruction in the turn’s coverage record carries the byte span of its source text in the starting skill, which assigns coverage labels to lines. An instruction labeled at several occurrences takes its most severe label (not-follow, then follow, then not covered), and a line takes the most severe la-bel among the instructions it contains. Blank lines are skipped, and lines from which no instruction was extracted, such as headings, form their own category. Table 13 reports edit rates by label. 
+
+Paired control. At R1, both the full method and 
+
+w/o Coverage start from the same S0 and the same 
+
+S0 trace; we verified that the starting skill and ev-ery S0 evidence file given to the RCA agent are identical for all 52 tasks. We score the R1 edits of both variants with the coverage labels computed in the full method, so the comparison holds the skill, the trace, and the labels fixed. The variants differ in whether the agent received Coverage and in the strategy library that each accumulated from its own earlier tasks. Not-follow lines are com-pared as paired observations: per line (edited by                          
+
+> Line label % lines % edits Edit rate
+> All 174 edits, full method
+> Not-follow 11.1 38.9 41.0% Follow 43.3 59.7 16.1% No instruction 45.2 0.7 0.2% Not covered 0.4 0.7 18.2%
+> R1, identical S0evidence, 52 tasks
+> Not-follow, full 27 / 52 lines 51.9% Not-follow, w/o Cov. 13 / 52 lines 25.0% Follow, full 64 / 290 lines 22.1% Follow, w/o Cov. 68 / 290 lines 23.4%
+> Table 13: Where RCA edits fall, by the coverage label of the edited line. In the R1 rows, both variants are scored with the coverage labels of the full method.
+
+one variant only) and per task (whether at least one not-follow line was edited), each with an exact two-sided McNemar test (17 versus 3 discordant lines, p = 0 .003 ; 13 versus 1 discordant tasks, 
+
+p = 0 .002 ). The interval for the difference in not-follow edit rate comes from 10,000 bootstrap re-samples of tasks (seed 0, percentile method), which keeps lines of the same task together. 
+
+The agent’s own lines. For each pair of consecu-tive submitted revisions n − 1 and n, we first check that the skill the agent starts from at n is byte-identical to the one it submitted at n − 1, which holds for all pairs in both variants. The lines that the submission at n − 1 inserts or rewrites are the agent’s own lines. They take labels from the cover-age record of revision n by the rule above, and they count as revisited if the submission at n deletes or rewrites them. All other non-blank lines of the same skill serve as the reference. The full method has 122 such pairs in 39 tasks with 293 own lines, and w/o Coverage has 129 pairs in 38 tasks with 318 own lines. Intervals come from the same task bootstrap. No submission in either variant shortens the skill, so instructions are removed by rewriting the lines that contain them. 
+
+Risks. These rules measure access and location, not correctness. (i) A read hidden inside a script that the agent writes and then runs would be missed; this did not occur, since every turn also contains a direct read. (ii) Line-level edit detection misses guidance that is added without changing an existing line, and a rewritten line counts as edited even if its meaning is unchanged. (iii) The paired control has one RCA sample per task and variant and applies only to R1 because later skills diverge. 15

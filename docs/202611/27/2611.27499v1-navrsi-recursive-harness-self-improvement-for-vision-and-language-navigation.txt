@@ -1,0 +1,712 @@
+Title: NavRSI: Recursive Harness Self-Improvement for Vision-and-Language Navigation
+
+URL Source: https://arxiv.org/pdf/2611.27499v1
+
+Published Time: Mon, 23 Nov 2026 02:32:32 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+# NAV RSI : Recursive Harness Self-Improvement for Vision-and-Language Navigation 
+
+## Guangzhao Dai 1, Guoxin Lian 2, Shuo Wang 2, Shengbin Yue 3,Qianru Sun 1, Xiangbo Shu 4, Bin Zhu 1†
+
+1School of Computing and Information Systems, Singapore Management University 
+
+2School of Information, Renmin University of China 
+
+3School of Data Science, Fudan University 
+
+4School of Computer Science and Engineering, Nanjing University of Science and Technology 
+
+†Project leader and corresponding author 
+
+## Project website: https://daiguangzhao.github.io/NavRSI/ (a) Why Does Harness Matter? 
+
+Same LLM, Different Harnesses   
+
+> Codex CLI Mini-swe-agent NavRSI
+
+R2R-CE-100 SR, mean of 3 runs   
+
+> 30 40.3 43.7
+> 51.3
+> ∆
+
+11.0 
+
+> +3.4
+
+gpt-6-luna 40 56.7 58.7  
+
+> 68.0
+> ∆
+
+11.3 
+
+> +2.0
+
+gpt-5.6-sol 50 75.0 72.0  
+
+> 77.7
+> ∆
+
+5.7 
+
+> −3.0
+
+gpt-6.1-sol 
+
+Existing Methods: Human-Designed Harnesses 
+
+fit the harness with human priors 
+
+RGB, often + depth, pose 
+
+harness 
+
+auxiliary tools hand-built memory hand-split agent roles 
+
+LLM NavRSI (ours): Experience-Driven Harness Improvement 
+
+> one RGB camera primitive actions
+
+Experience to rewrite over rounds Rewrite harness over rounds Rewrite harness over rounds co-evolving        
+
+> Harness kHarness k+1 Harness k+2 Harness k+3 Final
+> wrong heading stuck circling
+
+. . .      
+
+> Experience k+1 Experience k+2 Experience k+3 Experience k+4 Final
+> observe act
+
+navigator 
+
+> frozen
+
+designer 
+
+logs 
+
+(b) Better harness R2R-CE-100 SR, mean of 3 runs 
+
+native harness NavRSI 
+
+> SR
+> 40 60 80 20
+> 25.3 35.7
+
++10.4 
+
+> qwen3.7-flash
+> 50.0 55.3
+
++5.3 
+
+> qwen3.8-27b
+> 61.7 62.3
+
++0.6 
+
+> qwen3.8-flash
+> 40.3
+> 51.3
+
++11.0 
+
+> gpt-6-luna
+> 56.7
+> 68.0
+
++11.3 
+
+> gpt-5.6-sol
+> 72.3 76.3
+
++4.0 
+
+> gpt-6.1-terra
+> 75.0 77.7
+
++2.7 
+
+> gpt-6.1-sol
+> 75.7 78.3
+
++2.6 
+
+> gpt-6-astra
+> 82.0
+> 89.0
+
++7.0 
+
+> gpt-6.2-sol
+> 89.7 91.7
+
++2.0 
+
+> gpt-6.2-astra
+> 51.3
+> 57.7
+
++6.4 
+
+> sonnet-5
+> 70.7 76.0
+
++5.3 
+
+> opus-5
+> 82.3 83.0
+
++0.7 
+
+> opus-5.5
+> 68.3 72.7
+
++4.4 
+
+> fable-5
+> 83.0 87.0
+
++4.0 
+
+> fable-5.2
+> 74.7
+> 81.3
+
++6.6 
+
+> gemini-3.8-flash
+> 88.0 89.0
+
++1.0 
+
+> gemini-4-hydrogen
+
+Qwen Code Codex CLI Claude Agent SDK Antigravity 
+
+(c) Higher performance 
+
+new SOTA on full R2R-CE 
+
+> SR
+> 60 70 80 55
+> 85.64
+> NavRSI
+> 81.51
+> NavGPT-3
+> 76.94
+> NavGPT VLA
+> 72.1
+> Qwen-RobotNav
+> 69.5
+> OmniNav
+> 67.9
+> AstraNav-World
+> 66.4
+> ABot-N0
+> 61.7
+> NavFoM
+
++4.13 no training, one RGB + trained 8B VLA, panoramic RGB-D trained models 
+
+(d) Lower cost 
+
+mean over gpt-6-luna, gpt-6.1-terra, gpt-6.1-sol, gpt-6-astra (3 runs each)  
+
+> 50% 100% 0
+> 36.1 34.3
+
+−5% 
+
+Turns 
+
+> 981k
+> 382k
+
+−61% 
+
+Tokens 
+
+> $0.283
+> $0.089
+
+−68% 
+
+Cost Codex CLI (native harness) NavRSI 
+
+Figure 1. (a) The same LLM performs very differently under different harnesses. While existing harness-based VLN methods rely on human-designed mechanisms, NavRSI improves the harness through closed-loop navigation experience without modifying the LLM. (b) NavRSI consistently improves navigation success rate over native harnesses across four different LLM families on R2R-CE-100. (c) With GPT-6-Astra, NavRSI achieves 85.64 % SR on the full R2R-CE val-unseen split, outperforming NavGPT-3 by 4.13 %. (d) Compared with Codex CLI, NavRSI reduces tool calls, token consumption, and API cost by 5%, 61 %, and 68 % on average over four GPT models. 
+
+## Abstract 
+
+Frontier large language models (LLMs) have enabled vision-and-language navigation (VLN) through direct closed-loop perception and action. However, navigation performance depends strongly on the harness governing LLM–environment interactions, while existing harnesses largely rely on manually designed navigation tools, mem-ory, and agent roles. We introduce NavRSI , a harness-centric recursive self-improvement framework that opti-mizes the navigation behavior of frozen LLMs through closed-loop experience. In each round, NavRSI iteratively collects navigation trajectories and failure diagnostics, em-ploys a designer agent to rewrite the harness, and retains the revisions that prove effective, while the designer accu-mulates experience from previous revisions so that the har-ness and this experience co-evolve. Privileged simulator diagnostics guide only the designer and remain inaccessi-arXiv:2611.27499v1 [cs.RO] 20 Nov 2026 ble to the navigating LLM, enabling deployment with a sin-gle RGB camera and primitive actions, without task-specific model training or additional navigation tools. Experiments demonstrate consistent improvements across LLMs from four vendors, with 85.64 % success rate on the full R2R-CE val-unseen split with GPT-6-Astra, surpassing the pre-viously reported best by 4.13 %. Evaluations on RxR-CE, NavRAG-CE, and a real humanoid robot further demon-strate its generalizability. Source code will be released. 
+
+## 1. Introduction 
+
+Vision-and-language navigation (VLN) requires a robot to follow language instructions and navigate to the target des-tination in an unseen environment [3, 16, 17]. Exist-ing approaches either train specialized navigation models on large-scale embodied data [1, 8, 13, 32, 38, 41, 43] or construct explicit navigation workflows around general-purpose large language models (LLMs) [4, 21, 23, 26, 47]. Frontier LLMs such as GPT-6-Astra and Fable-5.2 have re-cently opened up a promising alternative, where the LLM directly perceives visual observations and executes prim-itive actions through closed-loop interaction [50]. This is enabled by a harness (such as Codex CLI and Claude Agent SDK), i.e., the program that connects the LLM to the environment and decides its context, tools, and feed-back [46, 48]. The design of this harness thus becomes an important factor in translating the capabilities of LLMs into successful navigation [7, 20, 25, 44]. However, existing harness-based VLN methods [7, 20, 24, 25, 44, 48, 50] largely rely on human-designed assump-tions about what an LLM needs to navigate successfully. They introduce auxiliary tools for depth estimation, way-point execution, or learned navigation policies [7, 9, 20, 48], maintain explicit spatial or episodic memories [7, 24, 44], or divide navigation into specialized agent roles [7, 25, 48]. Although effective, these designs prescribe how the LLM should perceive, remember, and act, rather than identifying its limitations from actual interaction with the environment. Importantly, the same LLM performs very differently un-der different harnesses. As shown in Fig. 1(a), GPT-5.6-Sol achieves success rates of 56.7% and 58.7% with Codex CLI and Mini-swe-agent, but reaches 68.0% with our NavRSI harness on the same primitive actions. The harness itself can thus be a significant bottleneck, raising a fundamen-tal question: Can we systematically improve the harness based on an LLM’s own closed-loop behavior, rather than relying on manually designed navigation mechanisms? 
+
+Answering this question is challenging because navi-gation failures emerge from long-horizon interactions be-tween perception, reasoning, and action. An agent may re-peatedly attempt blocked movements, lose track of its head-ing, revisit explored locations, or stop before reaching the destination. Such failures are difficult to anticipate through static prompt design, and an overall success score gives lim-ited guidance on how the harness should be revised. More-over, the simulator diagnostics that explain these failures are unavailable to the deployed robot, so the optimization must produce a harness that operates without privileged in-formation. Recursive self-improvement (RSI) has recently shown promise for optimizing agent code and execution scaffolds [18, 36, 40], yet applying it to embodied naviga-tion must account for the sequential, partially observable, and physically grounded nature of this interaction. In this paper, we introduce NavRSI , a harness-centric RSI framework that keeps the LLM frozen and iteratively rewrites the executable harness around it from closed-loop navigation experience, instead of modifying the model or adding navigation tools. As shown in Fig. 2, NavRSI starts from a general-purpose Mini-swe-agent harness [50] and alternates between three steps: (1) running navigation episodes to collect closed-loop trajectories and failure diag-nostics , (2) employing a designer agent to analyze them and generate revised harness candidates , and (3) evaluating the candidates to retain effective improvements. The designer also maintains a record of its optimization experience, in-cluding observed failure patterns, the hypotheses behind its revisions, and evidence of their effectiveness, so that the harness and this experience co-evolve across rounds. To bridge the gap between optimization and deployment, the designer, a separate LLM, reads execution logs and sim-ulator diagnostics ( e.g., distance to the goal) from train-ing episodes, whereas the frozen LLM, as the navigator, never sees these privileged signals and relies solely on RGB observations and action feedback. Through this process, NavRSI discovers a lightweight harness that provides action feedback, progress tracking, and arrival verification, with-out requiring task-specific model training, additional navi-gation tools, or specialized agent roles. Extensive experiments demonstrate the effectiveness of NavRSI. On R2R-CE-100, the NavRSI harness consistently improves navigation success rate across four LLM fami-lies, outperforming their native harnesses by up to 11.3 SR (Fig. 1(b)). With GPT-6-Astra, NavRSI sets new SOTA on the full R2R-CE val-unseen without training (85.64 SR), +4.13 SR over NavGPT-3, which pairs the same LLM with an 8B model additionally trained on 19.28M samples (Fig. 1(c), Tab. 1). Evaluations on RxR-CE, NavRAG-CE [29], and a Unitree G1 humanoid robot fur-ther demonstrate cross-dataset and sim-to-real transfer. Ab-lations show that its components are complementary and that closed-loop RSI outperforms one-shot writing. Our main contributions are summarized as follows: • We investigate the harness as an optimization target and introduce NavRSI , which improves the runtime interac-tion of frozen LLMs from their closed-loop navigation behavior, without task-specific model training. • We develop an iterative optimization framework in which a designer agent analyzes navigation failures, rewrites ex-ecutable harness code, and accumulates experience from previous revisions. Simulator diagnostics guide only the designer and are never visible to the navigator, which bridges optimization and deployment. • NavRSI discovers a lightweight harness that operates with a single RGB camera and primitive actions, achiev-ing strong performance across multiple LLM families, VLN benchmarks, and real-world environments, with competitive runtime efficiency. 
+
+## 2. Related work 
+
+Vision-and-language navigation. VLN was first studied on discrete navigation graphs [3] and later extended to continuous environments with low-level actions [16, 17]. Trained methods have progressed from waypoint-based models with panoramic RGB-D inputs [1, 13] to video-based models with a monocular camera [8, 32, 37, 38] and navigation foundation models trained on millions of sam-ples [35, 41, 43]. Training-free methods instead build work-flows around an LLM, turning observations into text de-scriptions, maps or candidate waypoints to choose from [4, 11, 21, 23, 26, 47]. Both lines fit the model to the task, whereas NavRSI trains no model and lets a frontier LLM navigate with one RGB camera and primitive actions. 
+
+Harness-based navigation. As frontier LLMs learn to act in closed loop through tool calls, the design effort moves from the workflow to the harness [46]. MIP [50] gives the LLM a minimal interface for observing and stepping, and runs it in harnesses ported from coding agents, such as Codex CLI and Mini-swe-agent. Later methods design the harness by hand for navigation. They expose auxil-iary tools such as depth queries, target grounding and way-point execution [7, 20, 24, 42], maintain structured memory within or across episodes [7, 20, 24, 44], or split naviga-tion among several agent roles [25], while NavGPT-3 [48] and ASENA [9] place the LLM above a trained navigation model. In all of them, the harness structure is decided in advance from human priors. In contrast, NavRSI adds no tool, structured memory or agent role to the harness, and improves it from the LLM’s own closed-loop behavior. 
+
+Recursive self-improvement. For language agents, an LLM rewrites the scaffold that calls it [36], its own agent code [40] or the harness of a model [18, 33], and related methods optimize prompts, workflows [14] or the search itself [45]. In embodied AI, AAS [49] searches agent ar-chitectures, and AdaRSI [27] improves a manipulation sys-tem at the harness and policy levels. In navigation, RSI has so far been data-centric or model-centric: RSI-Nav [19] lets a model generate its own training data and retrains it in each round, as do [12, 34], and NavGPT-3 [48] evolves the tools around a trained model. NavRSI is harness-centric instead: it trains nothing, keeps the LLM frozen and brings such code-level RSI [18, 40] to embodied navigation under their evolve and held-out protocol [18, 33], with two de-signs. First, while these methods search from the raw record of earlier candidates, our designer also distills its experi-ence of rewriting, a compact memory that co-evolves with the harness and can stand in for the full record. Second, the designer reads simulator diagnostics that the navigator never sees, so the harness needs no privileged information. 
+
+## 3. Method 
+
+As shown in Fig. 2, NavRSI keeps the navigator frozen and recursively rewrites only the harness around it, driven by the navigator’s own closed-loop behavior. After the setup (§3.1), we present the two parts of co-evolving RSI, harness rewriting (§3.2) and experience accumulation (§3.3), then 
+
+information isolation (§3.4) and the final harness (§3.5). 
+
+3.1. Problem setup 
+
+In VLN-CE [16], a robot is placed in an unseen environ-ment and receives a language instruction I. In our setting, it perceives the environment only through a single forward-facing RGB camera and acts with primitive actions, e.g. ,move forward 0.25 m, turn left or right by 15 ◦, or STOP. A frozen LLM M, the navigator , drives the robot through a harness h, i.e ., the program between the navigator and the environment that decides its context, tools and feed-back [46]. For an episode with instruction I in environment 
+
+e, the harness runs the closed loop and returns the trajectory 
+
+τ = h (I, e ; M) , (1) where the navigator acts through two tools only: observe 
+
+returns the current camera view, and step executes a list of primitive actions. With M fixed, we seek the harness that succeeds most often in unseen environments, 
+
+h∗ = arg max  
+
+> h
+
+E(I,e )∼D unseen [s (h(I, e ; M))] , (2) where s(τ ) ∈ { 0, 1} marks success. Note that the RSI search uses only training episodes. 
+
+3.2. Harness rewriting via RSI 
+
+RSI starts from the open-sourced Mini-swe-agent harness 
+
+h0 [50] (Seed 0 in Tab. 8) and rewrites it round by round (Fig. 2(a)). Each round k consists of three steps, i.e ., closed-loop rollout , designer rewriting and staged evaluation .
+
+Closed-loop rollout. During RSI, a low-cost LLM Mℓ
+
+stands in for M. It runs the current harness hk on a search set DS of training episodes, yielding the closed-loop logs 
+
+Lk = { hk (I, e ; Mℓ) | (I, e ) ∈ D S } , (3) (a) Overview framework @ RSI round k
+
+> Instruction
+> “Enter the building through the side door and wait in the door-way to the bedroom.”
+> Single RGB view
+> Primitive actions Search sets
+> train episodes only
+
+Navigator  
+
+> a low-cost LLM during RSI obs. + feedback action
+
+Harness hk
+
+> code around the LLM
+> isolation closed-loop logs
+
+Designer 
+
+> fresh session each round
+
+Harness hk+1 
+
+> 3 candidates per round
+
+Experience Ek+1      
+
+> ⟳hk+1 and Ek+1 enter round k+1
+
+Navigator sees  
+
+> ×10 executed 10/10
+> simulator diagnostics
+> blocked 10/10
+
+Designer sees     
+
+> ⟨camera image ⟩
+> ×10 executed 10/10
+> simulator diagnostics
+> blocked 10/10
+> experience Ekpast harnesses scores
+
+(b) RSI of harness over rounds (b) RSI of harness over rounds                    
+
+> Rewrite harness
+> Harness 1 42.5 Harness 2 47.0 Harness 3 47.0 Harness 4 51.5
+> stuck early stop near miss
+> co-evolving
+> Accumulate experience
+> no notes yet failure census within noise stops still fail
+> E2237 words E3499 words E4830 words
+
+(c) Final harness at run time   
+
+> 1234
+> “Exit the kitchen and wait in the sitting room, near the loveseat.”
+> start survey visual feedback + floor check arrival survey + arrival audit stop
+> destination
+
+Figure 2. Overview of NavRSI. (a) One RSI round: in harness hk , the frozen navigator runs training episodes, and the designer reads the closed-loop logs and its experience Ek to write hk+1 and Ek+1 . An isolation wall splits what the two see at the same step: the navigator gets the camera view but no simulator diagnostics, and the designer gets the diagnostics but no image. (b) Search-set SR of each round’s best harness, and the growing experience. (c) The final harness for evaluation. 
+
+which record every model call, tool call and harness mes-sage. Meanwhile, the simulator records diagnostics Ωk that the robot never has: after every step call, the distance to the goal, the progress along the reference path and the blocked moves, and for each episode a failure type such as stuck, early stop or near miss. 
+
+Designer rewriting. A designer agent A, a frontier LLM working in a fresh session every round, reads the logs, the diagnostics, all harnesses evaluated so far Hk with their search-set success rates SR S (·), and its experience Ek
+
+(§3.3). It then writes C candidate harnesses as code and updates its experience for the next round, 
+
+
+
+{h(c)
+
+> k+1
+
+}Cc=1 , E k+1 
+
+
+
+= A (Lk, Ωk, Hk, E k) . (4) The designer may rewrite any part of the harness, e.g ., the prompts, the agent loop, and what the navigator sees and when, but not the navigator, the tools or the budgets. 
+
+Staged evaluation. Each candidate must pass a rule check and a dry run, and then runs on the search set in stages, stopping early once it falls clearly behind the best harness so far. The best harness after round k is hk+1 =arg max h SR S (h) over all harnesses evaluated so far, and the designer builds the next round on the strongest ones. Fi-nally, we select the final harness on development episodes. Such closed-loop rewriting is essential: harnesses written in one shot by the same designer all fall below Seed 0 (Tab. 9). 
+
+3.3. Experience accumulation 
+
+As each round starts a fresh designer session, the designer’s reasoning would be lost between rounds: past harnesses and scores show what was tried, but not why or what it taught. NavRSI thus keeps the designer’s experience of rewriting 
+
+Ek, which co-evolves with the harness. 
+
+Written experience. Ek holds working notes that the de-signer writes and revises every round, in four parts: a fail-ure census , the hypothesis behind each rewrite, effect checks 
+
+against run-to-run noise, and next steps to try or to avoid. 
+
+Co-evolution. Each rewrite is judged in closed loop, its outcome enters the experience, and the experience steers the next rewrite, so the harness and the experience co-evolve (Fig. 2(b), Fig. 3). This experience keeps RSI from repeat-ing itself: with no record of earlier rounds, 52.8% of the designer’s new rewrites repeat an earlier one, but none do with Ek alone (Tab. 7). RSI thus improves not only the harness, but also the designer’s way of rewriting it. 
+
+3.4. Information isolation 
+
+NavRSI separates what each agent may see (Fig. 2(a), right): the navigator never sees the simulator diagnostics, and the designer never sees an image .• Navigator side: in every rollout and at test time, the nav-igator receives only the instruction, its camera views and the harness’s feedback, all of which a real robot has. • Designer side: the designer reads training logs in which every image is replaced by a placeholder, with the diag-nostics, the past harnesses, their scores and its experience. It never sees a development or test episode, and each ses-sion starts from one fixed briefing on the interface, the budgets, the rules and general design hints. • Rules and data: episodes run in fresh processes, a rule check flags any code that embeds episode content, and the search sets come from R2R-CE training scenes only. Unlike prior work that evolves its agent on evaluation sets [9, 49], NavRSI thus searches on training episodes only. 
+
+3.5. The final harness 
+
+Fig. 2(c) shows the final harness on a test episode. RSI turns Seed 0 into a harness with three abilities, whose six modules Table 1. Comparison on the full R2R-CE and RxR-CE Val-Unseen splits . Pano.: panoramic or multi-view RGB. Odom.: odometry or pose. S.RGB: single RGB camera. External Data: training data from outside the simulators. “–”: not reported. : trained model. Please note that NavRSI’s RxR-CE results are direct cross-dataset generalization from R2R-CE’s harness, with no tuning on RxR-CE. 
+
+Observation Training R2R-CE Val-Unseen RxR-CE Val-Unseen Method Pano. Odom. Depth S.RGB External Data NE ↓ OSR ↑ SR ↑ SPL ↑ NE ↓ nDTW ↑ SR ↑ SPL ↑
+
+Uni-NaVid [37] ✓ 2.30M 5.58 53.3 47.0 42.7 6.24 – 48.7 40.9 NaVILA [8] ✓ 2.22M 5.22 62.5 54.0 49.0 6.77 – 49.3 44.0 Aux-Think [28] ✓ 1.60M 6.08 60.0 54.8 46.9 6.24 – 52.2 40.2 RSI-Nav [19] ✓ – 3.70 78.0 68.6 58.6 3.53 70.6 72.4 56.5 NavFoM [41] ✓ 7.47M 4.61 72.1 61.7 55.3 4.74 65.8 64.4 56.2 ABot-N0 [10] ✓ 8.44M 3.78 70.8 66.4 63.9 3.83 – 69.3 60.0 AstraNav-World [5] ✓ – 3.86 73.9 67.9 65.4 3.82 – 72.9 61.5 OmniNav [35] ✓ 9.20M 3.74 74.6 69.5 66.1 3.77 – 73.6 62.0 Qwen-RobotNav [43] ✓ 4.26M 3.53 78.5 72.1 66.6 3.58 72.5 76.5 65.7 NavGPT VLA [48] ✓ 6.71M 2.97 82.49 76.94 70.61 2.65 76.74 82.39 70.56 NAV GPT-3 [48] (GPT-6-Astra + 8B VLA ) ✓ ✓ ✓ 6.71M 2.18 86.99 81.51 70.42 1.56 78.47 90.43 74.31 NavRSI (ours) (GPT-6-Astra) ✓ 0 2.11 89.45 85.64 73.58 1.78 78.97 88.96 71.99 
+
+Table 2. Comparison on NavRAG-CE [29]. Above the line: trained models from D3D-VLP [30] (full set). Below: 100 val-unseen episodes, GPT-6-Astra, mean ± s.d. of three runs. Please note that NavRSI is evaluated in cross-dataset generalization.                                                         
+
+> Method NE ↓OSR ↑SR ↑SPL ↑
+> NaVid [38] 9.35 29.6 19.4 13.9 Dynam3D [31] 8.12 38.4 24.7 18.8 D3D-VLP [30] 7.57 45.3 31.1 23.9 CA-Nav [6] (GPT-6-Astra) 8.57 ±0.27 51.7 ±1.2 11.3 ±3.5 2.8 ±1.2 Open-Nav [23] (GPT-6-Astra) 7.00 ±0.20 48.3 ±1.5 23.7 ±3.2 14.5 ±1.5 SmartWay [26] (GPT-6-Astra) 6.24 ±0.26 56.3 ±2.1 33.3 ±2.5 21.1 ±1.5 O2C-Nav [22] (GPT-6-Astra) 7.14 ±0.18 60.7 ±3.1 31.3 ±2.5 16.8 ±0.5 MIP [50] (GPT-6-Astra) 7.41 ±0.14 64.0 ±4.4 34.3 ±3.8 21.3 ±1.1 NAV GPT-3 [48] (GPT-6-Astra + 8B VLA ) 8.00 ±0.22 63.5 ±1.4 29.4 ±2.7 14.8 ±0.8
+> NavRSI (ours) (GPT-6-Astra) 7.00 ±0.26 66.7 ±1.5 39.7 ±5.0 27.4 ±1.3
+
+M1–M6 (Tab. 10) were all written by the designer. • Action feedback: visual feedback (M1) compares consec-utive camera views in code and, after a forward batch with a nearly unchanged view, reports a likely obstruc-tion (“executed actions are not measured travel”). A floor check (M4) then tilts the camera down to the floor. • Progress tracking: before the first move, a start survey 
+
+(M2) turns the robot around once and gives the naviga-tor four labeled views to relate the first route segment to its surroundings. M1 also labels every later view with the heading and camera pitch implied by the executed ac-tions, and flags a view that nearly matches an earlier one at the same heading as a revisit. • Arrival verification: the first STOP becomes a proposal. An arrival survey (M3) takes fresh views around the robot, and an arrival audit (M5), run one reasoning-effort level higher (M6), asks the navigator to compare the des-tination with similar places along the route and to stop, move closer or go back, with at most two corrections. 
+
+Table 3. Efficiency on RxR-CE. Per-episode means on the same 800 val-unseen episodes (GPT-6-Astra). Time and GPU Mem. are measured on the same machine (RTX 5000) for a fair comparison.                        
+
+> Navigation API use GPU use Method SR ↑SPL ↑Tok. (k) ↓Cost ($) ↓Time (s) ↓Mem. (GB) ↓
+> NAV GPT-3 [48] + 8B VLA 88.75 72.57 235.8 0.562 333.2 18.97 MIP [50] (Codex CLI) 87.25 72.39 706.8 1.086 434.8 0.93 NavRSI (ours) 89.25 73.30 255.1 0.424 312.8 0.93
+
+The final harness adds no tool, structured memory or agent role, and every movement decision stays with the navigator : the harness only turns or tilts the camera in place to gather views, and keeps past views only to compare them within an episode. Found with the low-cost Mℓ, it runs unchanged with LLMs from four vendors (Tabs. 4 and 8). 
+
+## 4. Experiments 
+
+4.1. Experimental setup 
+
+Benchmark environments. Following recent VLN meth-ods [48, 50], we evaluate on R2R-CE-100, the 100 val-unseen episodes of R2R-CE [16] first sampled by Open-Nav [23], on the full val-unseen splits of R2R-CE (1839 episodes) and RxR-CE [17] (3669 English episodes), and on 100 sampled val-unseen episodes of NavRAG-CE [29]. Following the protocol of agent search and RSI [14, 18, 27, 33, 39] and the information isolation of §3.4, we use three kinds of sets with separate roles. (1) The evolve set is the search set plus the development set. The search set (up to 200 R2R-CE training episodes per round, from training scenes only) is where RSI runs: every candidate is rolled out, diagnosed and scored there, and its logs are the only ones the designer reads . The development set (1302 val-unseen episodes) is used to select the final harness among the top candidates, and the designer never sees its episodes Table 4. Comparison with each LLM’s native harness on R2R-CE-100 [23], at each LLM’s default API reasoning effort (NavRSI’s audit one level up, M6). All NavRSI rows run the same final harness, and only the LLM changes. Native rows are from MIP [50] or our runs. Navigation is mean ± s.d. of three runs. Cost/SR and Tokens/SR are per successful episode at list prices. Darker shading is better. 
+
+Navigation Resource use Harness LLMs NE ↓ OSR ↑ SR ↑ SPL ↑ Turns ↓ Cost ($) ↓ Tokens (k) ↓ Tokens/SR (k) ↓ Cost/SR ($) ↓
+
+Claude Agent SDK sonnet-5 5.80 ±0.43 61.3 ±1.2 51.3 ±1.2 37.8 ±0.9 95 3.01 2816 5489 5.867 
+
+NavRSI (ours) sonnet-5 5.08 ±0.49 63.3 ±3.2 57.7 ±1.5 45.7 ±1.2 90.3 0.858 2443 4236 1.487 
+
+Claude Agent SDK opus-5 4.79 ±0.43 78.3 ±5.7 70.7 ±3.5 55.2 ±2.7 53 1.27 1283 1815 1.796 
+
+NavRSI (ours) opus-5 3.66 ±0.39 80.0 ±1.7 76.0 ±1.0 61.7 ±2.2 44.6 1.042 795 1046 1.371 
+
+Claude Agent SDK opus-5.5 3.03 ±0.51 84.7 ±3.2 82.3 ±3.5 71.3 ±2.7 34 0.21 232 282 0.255 
+
+NavRSI (ours) opus-5.5 2.68 ±0.38 85.3 ±3.1 83.0 ±1.7 72.0 ±2.5 29.1 0.204 172 208 0.246 
+
+Claude Agent SDK fable-5 5.13 ±0.26 73.3 ±1.5 68.3 ±1.5 58.0 ±1.5 63 3.43 1732 2536 5.022 
+
+NavRSI (ours) fable-5 4.05 ±0.17 76.7 ±3.1 72.7 ±3.8 62.6 ±3.6 42.3 1.856 744 1024 2.554 
+
+Claude Agent SDK fable-5.2 2.37 ±0.15 87.0 ±0.0 83.0 ±1.0 73.7 ±0.7 21.8 0.193 108 130 0.233 NavRSI (ours) fable-5.2 2.14 ±0.22 91.0 ±2.0 87.0 ±2.6 76.9 ±1.6 20.1 0.283 96 110 0.325 
+
+Codex CLI gpt-5.6-sol 5.34 ±0.45 61.3 ±2.9 56.7 ±2.5 41.8 ±2.6 42 0.76 1350 2380 1.340 
+
+NavRSI (ours) gpt-5.6-sol 4.10 ±0.40 77.0 ±1.7 68.0 ±4.0 53.5 ±2.3 40.0 0.252 369 543 0.370 
+
+Codex CLI gpt-6-luna 6.39 ±0.53 45.3 ±3.2 40.3 ±1.5 32.7 ±1.4 57 0.03 2083 5168 0.074 
+
+NavRSI (ours) gpt-6-luna 5.16 ±0.74 57.3 ±8.4 51.3 ±6.7 41.9 ±4.2 60.8 0.018 1038 2023 0.035 
+
+Codex CLI gpt-6.1-terra 3.69 ±0.19 77.3 ±2.3 72.3 ±0.6 59.0 ±0.8 29.4 0.061 587 811 0.084 
+
+NavRSI (ours) gpt-6.1-terra 3.55 ±0.29 82.3 ±1.5 76.3 ±1.5 61.8 ±0.7 24.9 0.021 161 211 0.027 
+
+Codex CLI gpt-6.1-sol 3.44 ±0.22 78.3 ±1.5 75.0 ±1.0 62.3 ±2.3 30 0.14 673 897 0.187 
+
+NavRSI (ours) gpt-6.1-sol 3.19 ±0.61 81.3 ±4.0 77.7 ±3.5 66.2 ±2.1 27.1 0.046 177 228 0.059 
+
+Codex CLI gpt-6-astra 3.71 ±0.50 78.3 ±4.2 75.7 ±4.7 66.0 ±3.5 28 0.90 580 766 1.189 
+
+NavRSI (ours) gpt-6-astra 3.13 ±0.29 82.0 ±1.7 78.3 ±1.5 67.4 ±0.6 24.4 0.272 153 195 0.347 
+
+Codex CLI gpt-6.2-sol 3.00 ±0.02 88.0 ±2.0 82.0 ±2.0 70.9 ±2.4 26.5 0.097 323 394 0.118 
+
+NavRSI (ours) gpt-6.2-sol 2.18 ±0.64 94.3 ±2.1 89.0 ±1.7 78.9 ±0.5 22.5 0.099 131 148 0.112 
+
+Codex CLI gpt-6.2-astra 1.80 ±0.18 90.7 ±1.2 89.7 ±1.2 76.1 ±1.1 20.1 0.241 212 237 0.268 
+
+NavRSI (ours) gpt-6.2-astra 1.92 ±0.31 93.0 ±1.0 91.7 ±1.2 78.3 ±0.5 16.5 0.188 77 84 0.205 
+
+Antigravity gemini-3.8-flash 3.40 ±0.50 79.7 ±1.5 74.7 ±0.6 63.5 ±0.2 50.8 0.304 1968 2635 0.408 
+
+NavRSI (ours) gemini-3.8-flash 2.89 ±0.54 84.7 ±2.5 81.3 ±0.6 68.6 ±1.3 49.7 0.299 1886 2319 0.368 
+
+Antigravity gemini-4-hydrogen 2.63 ±0.41 94.0 ±1.0 88.0 ±2.6 73.2 ±0.9 35.2 0.286 1018 1157 0.326 
+
+NavRSI (ours) gemini-4-hydrogen 2.35 ±0.47 95.0 ±1.7 89.0 ±3.0 73.8 ±3.4 31.1 0.263 654 734 0.295 
+
+Qwen Code qwen3.8-flash 4.71 ±0.24 70.0 ±1.0 61.7 ±3.8 49.9 ±2.3 75.1 0.077 2555 4144 0.125 
+
+NavRSI (ours) qwen3.8-flash 4.19 ±0.56 68.3 ±8.1 62.3 ±6.8 49.6 ±5.2 64.5 0.039 1629 2613 0.063 
+
+Qwen Code qwen3.7-flash 7.99 ±0.28 54.3 ±2.9 25.3 ±1.2 15.8 ±1.2 65.1 0.006 834 3291 0.022 
+
+NavRSI (ours) qwen3.7-flash 6.70 ±0.79 66.3 ±7.5 35.7 ±4.2 22.3 ±0.7 64.9 0.004 784 2199 0.012 
+
+Qwen Code qwen3.8-27b 5.44 ±0.41 56.3 ±5.0 50.0 ±3.5 42.9 ±3.6 61.5 1.033 1884 3769 2.065 
+
+NavRSI (ours) qwen3.8-27b 4.99 ±0.56 59.3 ±3.8 55.3 ±5.0 45.1 ±3.1 63.5 0.988 1860 3361 1.785 
+
+or how its rewrites score on it . We report no result on the evolve set as held-out . (2) The in-distribution held-out set 
+
+is the other 537 val-unseen episodes, including R2R-CE-100, which share no path with the development set and enter neither the search nor the selection . All R2R-CE-100 results are thus held-out. (3) The OOD held-out sets 
+
+are RxR-CE and NavRAG-CE. 
+
+Evaluation metrics. Following the standard VLN-CE protocol [2, 3, 15, 16], we report navigation error (NE), ora-cle success rate (OSR), success rate (SR), success weighted by path length (SPL) and, on RxR-CE, normalized dynamic time warping (nDTW). Resource use covers model-issued tool calls (Turns), tokens and cost per episode at list prices. 
+
+Implementation details. RSI uses GPT-6-Luna as Mℓ
+
+and GPT-6-Astra (high effort) in Codex CLI as the de-signer, which writes three candidates per round for eight rounds (Fig. 3). The final harness is evaluated with 17 LLMs from four vendors (Tab. 4), i.e ., GPT-5.6-Sol, GPT-6-Luna, GPT-6.1-Terra, GPT-6.1-Sol, GPT-6-Astra, GPT-6.2-Sol and GPT-6.2-Astra from OpenAI, Claude Sonnet-5, Opus-5, Opus-5.5, Fable-5 and Fable-5.2 from An-thropic, Gemini-3.8-Flash and Gemini-4-Hydrogen from Google, and Qwen3.7-Flash, Qwen3.8-Flash and Qwen3.8-27B from Alibaba. Each LLM runs at its default API rea-soning effort, except in Tabs. 1 to 3, where every LLM method we run uses GPT-6-Astra at high effort for SOTA comparison (as in NavGPT-3 [48]). The same final harness Table 5. In-distribution held-out set of R2R-CE val-unseen across LLM backbones (537 episodes in total, including 100 episodes in R2R-CE-100 [23]). With every backbone, NavRSI attains the best SR with the fewest tokens from a single RGB camera and no training. 
+
+Navigation Resource use Method NE ↓ OSR ↑ SR ↑ SPL ↑ nDTW ↑ GPU Mem. (GB) ↓ Cost ($) ↓ Tokens (k) ↓ Tokens/SR (k) ↓ Cost/SR ($) ↓
+
+LLM backbone: GPT-6.2-Astra 
+
+MIP [50] 2.02 ±0.04 89.8 ±0.2 86.8 ±0.4 73.6 ±0.5 76.3 ±0.4 0.93 0.231 204 235 0.266 NAV GPT-3 [48] + 8B VLA 1.88 ±0.02 90.1 ±0.2 86.5 ±0.5 75.3 ±0.7 73.1 ±0.2 18.97 0.205 95 110 0.237 NavRSI (ours) 1.64 ±0.07 92.7 ±0.5 90.3 ±0.5 77.2 ±0.9 80.0 ±1.0 0.93 0.229 76 84 0.254 
+
+LLM backbone: GPT-6.2-Sol 
+
+MIP [50] 2.42 ±0.24 88.8 ±0.5 83.9 ±1.0 71.2 ±0.9 73.8 ±0.6 0.93 0.100 317 378 0.119 NAV GPT-3 [48] + 8B VLA 1.93 ±0.10 89.8 ±0.5 85.3 ±0.0 74.6 ±0.3 73.5 ±0.7 18.97 0.073 143 168 0.086 NavRSI (ours) 2.03 ±0.11 91.8 ±0.6 87.8 ±0.4 76.2 ±0.5 78.8 ±0.6 0.93 0.100 134 152 0.114 
+
+LLM backbone: GPT-6-Astra 
+
+MIP [50] 2.70 ±0.10 85.5 ±0.4 81.2 ±0.2 69.9 ±0.2 72.5 ±0.2 0.93 0.868 514 634 1.069 NAV GPT-3 [48] + 8B VLA 2.15 ±0.07 87.8 ±0.2 80.9 ±0.3 72.1 ±0.4 73.2 ±0.4 18.97 0.587 246 304 0.725 
+
+NavRSI (ours) 2.45 ±0.09 86.7 ±1.1 82.8 ±0.6 72.1 ±0.8 74.9 ±0.7 0.93 0.514 143 173 0.620 
+
+Table 6. Comparison in the real world (average of 4 runs). 
+
+Method NE ↓ OSR ↑ SR ↑
+
+Open-Nav [23] (GPT-6-Astra) 7.2 24 16 NAV GPT-3 [48] (GPT-6-Astra) 6.9 44 36 
+
+NavRSI (ours) (GPT-6-Astra) 5.3 52 48 
+
+Table 7. What experience accumulation brings (R k: round k). 
+
+Size Repeated rewrites (%) ↓ Input The designer may read (words) ↓ R4 R6 R8 All (M tok.) ↓
+
+RQ6 What does experience accumulation bring? 
+
+Current harness only – 8.3 50.0 100.0 52.8 1.01 + full record 13.1M 0.0 0.0 0.0 0.0 1.16 
+
++ experience Ek only 2.2k 0.0 0.0 0.0 0.0 0.91 20 30 40 50                    
+
+> search-set SR (%)
+> best so far 51.5
+> seed 42.5
+> 0
+> 012345678round
+> Harness
+> seed M1–M3
+> 42.5
+> + floor check
+> 47.0
+> + arrival audit
+> 47.0
+> here/closer /back
+> 51.5
+> no gain
+> 51.5
+> no gain
+> 51.5
+> no gain
+> 51.5
+> no gain
+> 51.5
+> no gain
+> 51.5
+> Experience no notes yet failure census gains in noise identity ̸=
+> placement keep start survey no clear gain keep reminders keep best line noise ̸=
+> harm
+> full run stopped early kept best so far darker: higher SR more notes
+
+Figure 3. Harness rewriting in RSI. Top: search-set SR of all 24 rewrites. Bottom: each round’s experience from the designer. Table 8. From Seed 0 to the final harness on R2R-CE-100 [23]. 
+
+RSI ran with gpt-6-luna only. Mean ± s.d. over three runs.                                                                                                                 
+
+> Navigation Resource use Harness LLMs SR ↑SPL ↑Turns ↓Cost ($) ↓Tokens (k) ↓
+> Seed 0 gpt-5.6-sol 58.7 ±4.7 43.7 ±1.7 46.3 0.251 379
+> NavRSI (ours) gpt-5.6-sol 68.0 ±4.0 ↑15.9% 53.5 ±2.3 ↑22.5% 40.0 ↓13.6% 0.252 ↑0.2% 369 ↓2.6%
+> Seed 0 gpt-6-luna 43.7 ±5.1 36.2 ±4.7 69.3 0.016 1114
+> NavRSI (ours) gpt-6-luna 51.3 ±6.7 ↑17.4% 41.9 ±4.2 ↑15.6% 60.8 ↓12.3% 0.018 ↑10.4% 1038 ↓6.8%
+> Seed 0 gpt-6.1-terra 73.0 ±3.0 61.3 ±3.9 26.2 0.016 131 NavRSI (ours) gpt-6.1-terra 76.3 ±1.5 ↑4.5% 61.8 ±0.7 ↑0.9% 24.9 ↓5.0% 0.021 ↑27.8% 161 ↑23.0%
+> Seed 0 gpt-6.1-sol 72.0 ±2.0 60.5 ±2.6 30.5 0.039 168 NavRSI (ours) gpt-6.1-sol 77.7 ±3.5 ↑7.9% 66.2 ±2.1 ↑9.5% 27.1 ↓11.1% 0.046 ↑16.6% 177 ↑5.1%
+> Seed 0 gpt-6-astra 74.3 ±2.1 63.5 ±1.5 25.5 0.203 118 NavRSI (ours) gpt-6-astra 78.3 ±1.5 ↑5.4% 67.4 ±0.6 ↑6.2% 24.4 ↓4.3% 0.272 ↑33.7% 153 ↑29.4%
+
+is used with every LLM and on every benchmark. 
+
+4.2. Comparison with the state of the art 
+
+RQ1–RQ4 compare the final harness (§3.5) with prior work. 
+
+Table 9. Closed-loop rewriting on R2R-CE-100 [23]. One-shot: written once by the designer from Seed 0, with no closed-loop feedback. Round K: best harness after round K of RSI. 
+
+Harness Search set (SR) gpt-6-luna (SR) gpt-6.1-sol (SR) 
+
+RQ5 Is closed-loop harness rewriting effective? 
+
+Seed 0 – 43.7 ±5.1 72.0 ±2.0 
+
+One-shot design A – 34.3 ±0.6 70.7 ±1.5 
+
+One-shot design B – 40.7 ±1.1 70.0 ±1.7 
+
+One-shot design C – 40.7 ±3.5 65.3 ±3.8 
+
+RSI, round 0 42.5 45.7 ±3.8 74.0 ±1.7 
+
+RSI, round 1 47.0 45.0 ±4.0 73.3 ±3.1 
+
+RSI, round 2 47.0 47.3 ±2.5 75.0 ±2.0 
+
+RSI, rounds 3–8 (final) 51.5 51.3 ±6.7 77.7 ±3.5 
+
+RQ1 How does NavRSI compare with SOTA methods? 
+
+Table 1 compares NavRSI with trained models and harness-based methods on the full val-unseen splits. (1) New SOTA on R2R-CE. With GPT-6-Astra, NavRSI reaches 85.64 SR and 73.58 SPL, the best among all methods, and exceeds NavGPT-3 by 4.13 SR (see RQ3 for the in-distribution held-out set). NavGPT-3 pairs the same LLM with an 8B VLA trained on 19.28M samples (6.71M external) and takes panoramic RGB-D with odometry, while NavRSI uses only a single RGB camera and no training. With the same single RGB input, the data-centric RSI-Nav [19] retrains a 9B model on self-generated data and reaches 68.6 SR. 
+
+(2) Cross-dataset generalization. The final harness runs unchanged on the OOD held-out sets. It reaches 88.96 SR on RxR-CE with the best nDTW of 78.97, although most Table 10. Ablation of the final harness on R2R-CE-100 [23] (gpt-6-luna and gpt-6.1-sol, default API’s reasoning effort, mean ± s.d. of three runs). ∆SR: arm minus Seed 0. ∆SR/Cost: ∆SR per dollar per episode. Both: mean of the two LLMs. M1: visual feedback, M2: start survey, M3: arrival survey, M4: floor check, M5: arrival audit, M6: audit one effort level up. ◦: audit on the current view only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+
+> Modules gpt-6-luna gpt-6.1-sol Both Arm M1 M2 M3 M4 M5 M6 SR ↑SPL ↑∆SR ∆SR/Cost ↑SR ↑SPL ↑∆SR ∆SR/Cost ↑∆SR ∆SR/Cost ↑
+> RQ7 Which abilities bring the gains?
+> Seed 0 ××××××43.7 ±5.1 36.2 ±4.7 ––72.0 ±2.0 60.5 ±2.6 ––––Feedback and tracking only ✓✓×✓××46.3 ±2.5 39.0 ±2.1 +2.67 ±3.23 +183 74.3 ±2.1 63.8 ±2.7 +2.33 ±2.77 +58 +2.50 ±2.15 +92 Arrival verification only ××✓×✓✓44.3 ±11.0 37.1 ±7.8 +0.67 ±3.00 +35 74.7 ±2.1 62.0 ±2.5 +2.67 ±2.71 +59 +1.67 ±1.92 +52
+> NavRSI (final harness) ✓✓✓✓✓✓51.3 ±6.7 41.9 ±4.2 +7.67 ±3.21 +426 77.7 ±3.5 66.2 ±2.1 +5.67 ±2.59 +124 +6.67 ±2.19 +209
+> RQ8 How much does each module add in turn?
+> Seed 0 ××××××43.7 ±5.1 36.2 ±4.7 ––72.0 ±2.0 60.5 ±2.6 ––––Add feedback ✓×××××47.7 ±2.1 39.9 ±2.1 +4.00 ±2.79 +284 74.3 ±4.5 62.2 ±3.9 +2.33 ±2.03 +61 +3.17 ±1.71 +121 Add start survey ✓✓××××48.0 ±1.0 40.6 ±0.7 +4.33 ±3.55 +283 74.0 ±2.0 62.8 ±1.3 +2.00 ±2.63 +51 +3.17 ±2.33 +117 Add arrival survey ✓✓✓×××45.7 ±3.8 38.0 ±2.9 +2.00 ±3.67 +121 74.0 ±1.7 65.1 ±1.6 +2.00 ±2.41 +47 +2.00 ±2.37 +68 Add floor check (no audit) ✓✓✓✓××45.0 ±4.0 38.8 ±1.9 +1.33 ±3.10 +84 73.3 ±3.1 62.1 ±2.0 +1.33 ±2.67 +31 +1.33 ±2.02 +46 Add audit (no lift) ✓✓✓✓✓×48.7 ±3.8 40.3 ±2.7 +5.00 ±3.63 +312 77.7 ±1.5 66.9 ±1.5 +5.67 ±2.83 +125 +5.33 ±2.32 +173
+> NavRSI (final harness) ✓✓✓✓✓✓51.3 ±6.7 41.9 ±4.2 +7.67 ±3.21 +426 77.7 ±3.5 66.2 ±2.1 +5.67 ±2.59 +124 +6.67 ±2.19 +209
+> RQ9 Does removing modules hurt?
+> Seed 0 ××××××43.7 ±5.1 36.2 ±4.7 ––72.0 ±2.0 60.5 ±2.6 ––––No start survey ✓×✓✓✓✓48.0 ±7.9 40.5 ±5.8 +4.33 ±3.35 +237 79.3 ±2.1 67.1 ±2.1 +7.33 ±2.53 +172 +5.83 ±2.15 +192 No floor check ✓✓✓×✓✓51.0 ±1.7 41.0 ±0.6 +7.33 ±3.40 +405 75.0 ±4.6 64.8 ±4.2 +3.00 ±2.89 +66 +5.17 ±2.20 +162 No feedback, no floor check ×✓✓×✓✓50.3 ±2.1 43.4 ±0.5 +6.67 ±3.19 +362 74.7 ±3.1 64.9 ±2.6 +2.67 ±3.10 +58 +4.67 ±2.27 +145 No arrival views ✓✓◦✓✓✓48.3 ±3.5 40.1 ±3.3 +4.67 ±3.09 +259 80.3 ±1.1 66.6 ±1.3 +8.33 ±3.24 +181 +6.50 ±2.33 +203 No audit, no lift ✓✓✓✓××45.0 ±4.0 38.8 ±1.9 +1.33 ±3.10 +84 73.3 ±3.1 62.1 ±2.0 +1.33 ±2.67 +31 +1.33 ±2.02 +46 No lift ✓✓✓✓✓×48.7 ±3.8 40.3 ±2.7 +5.00 ±3.63 +312 77.7 ±1.5 66.9 ±1.5 +5.67 ±2.83 +125 +5.33 ±2.32 +173
+> NavRSI (final harness) ✓✓✓✓✓✓51.3 ±6.7 41.9 ±4.2 +7.67 ±3.21 +426 77.7 ±3.5 66.2 ±2.1 +5.67 ±2.59 +124 +6.67 ±2.19 +209
+
+trained methods learn from RxR-CE data. On NavRAG-CE (Tab. 2), NavRSI reaches 39.7 SR with the same LLM as the LLM-based baselines, i.e ., +10.3 ± 4.2 over NavGPT-3 and +5.3 ± 3.2 over MIP (paired, s.e.), while the best trained model reports 31.1 SR on the full set. (3) Light deploy-ment. On the same 800 RxR-CE episodes as NavGPT-3’s released code (Tab. 3), NavRSI is on par in SR (+0.5 ± 1.3, paired) but needs 0.93 GB of GPU memory instead of 18.97 GB and costs 0.424 instead of 0.562 USD per episode, although NavGPT-3’s cost counts its planner only. Overall, NavRSI makes a frozen LLM with a single RGB camera a state-of-the-art navigator without any training. 
+
+RQ2 Does the final harness beat native harnesses? 
+
+In Tab. 4, the same final harness runs unchanged with LLMs from four vendors. (1) Higher SR. It outperforms their native harnesses (Codex CLI, Claude Agent SDK, Anti-gravity and Qwen Code) by up to 11.3 SR (GPT-5.6-Sol). 
+
+(2) Lower cost. It also costs less per episode on most LLMs. On GPT-6-Luna, GPT-6.1-Terra, GPT-6.1-Sol and GPT-6-Astra, the mean cost drops from 0.2828 to 0.0893 USD ( −68.4%) compared with Codex CLI. The final har-ness is thus LLM-agnostic. 
+
+RQ3 Does NavRSI generalize to held-out sets? 
+
+We examine both kinds of held-out sets defined in §4.1. 
+
+(1) In-distribution held-out set. The full split in RQ1 con-tains the development set used for harness selection. Ta-ble 5 therefore compares NavRSI with MIP and NavGPT-3 on the other 537 episodes of this split, which were never used in the RSI search or in the selection. All three meth-ods run on the same episodes with the same LLM at its de-fault API’s reasoning effort (mean ± s.d. of three runs), and the two GPT-6.2 LLMs were also never used in RSI. With all three LLMs, NavRSI has the best SR, e.g ., 90.3 with GPT-6.2-Astra against 86.8 for MIP and 86.5 for NavGPT-3. Averaged over the three LLMs, its SR is 3.0 ± 0.7 above MIP and 2.8 ± 1.2 above NavGPT-3 (paired over episodes, s.e.). It also uses the fewest tokens per episode with ev-ery LLM, e.g ., 143k against 514k for MIP and 246k for NavGPT-3 with GPT-6-Astra, while NavGPT-3 adds an 8B VLA with 18.97 GB of GPU memory. (2) OOD held-out sets. On RxR-CE and NavRAG-CE, the final harness runs unchanged with no tuning (RQ1). It is on par with NavGPT-3 on the same 800 RxR-CE episodes (+0.5 ± 1.3 SR, Tab. 3) and above both NavGPT-3 and MIP on NavRAG-CE (+10.3 ± 4.2 and +5.3 ± 3.2 SR, Tab. 2). NavRSI thus generalizes to unseen episodes, datasets and LLMs. 
+
+RQ4 Does NavRSI transfer to real-world navigation? 
+
+Table 6 compares NavRSI (single head-mounted RGB cam-era) with Open-Nav and NavGPT-3 (their own sensors) on a Unitree G1 humanoid robot, over 25 real-world instruc-tions each run four times. NavRSI is the best on all three metrics, reaching 48 SR against 36 for NavGPT-3 and 16 for Open-Nav. Figure 4 shows a typical example, whose long instruction asks the robot to follow a passage, pass a landmark, turn right twice and stop at a sink. The navigator keeps turning right while “the sink is still outside the im-age”, and stops only once “the sink basin and faucet” are in view. The final harness thus works on a real robot without any real-world data or tuning. 1 Walk straight along the current passage , pass the white bar counter where water cups are placed, 2 turn right at the first intersection ,then 3 turn right again to enter the interior of the bar counter , and 4 advance until you stop in front of the sink .        
+
+> Trajectory Timeline
+> Start
+> “. . . I need to adjust my heading slightly to the left, then follow the current passage . . . ”
+> Action: turn left 15 ◦
+> 1“. . . the sink is not yet visible. . . . I need to identify the route toward the area behind the bar counter.” Action: turn right 15 ◦
+> 2“This right turn reveals a longer stretch of white countertop . . . but the sink is still outside the image.” Action: turn right 15 ◦
+> 3
+> End
+> “I can clearly see the sink basin and faucet . . . I have reached the vicinity of the sink . . . I should stop here.” Action: stop
+> 4
+> 1234
+> Steps
+
+Figure 4. Real-world demo of NavRSI on the Unitree G1 robot. 
+
+4.3. Analysis of RSI 
+
+RQ5 and RQ6 examine the two parts of RSI: harness rewrit-ing (§3.2) and experience accumulation (§3.3).  
+
+> RQ5
+
+Is closed-loop harness rewriting effective? (1) Over the seed. RSI ran with GPT-6-Luna only, yet on every GPT LLM of Tab. 8, the final harness raises SR over Seed 0 by 3.3 (GPT-6.1-Terra) to 9.3 (GPT-5.6-Sol) points with fewer turns. (2) Round by round. The best search-set SR rises from 42.5 to 51.5 in three rounds (Fig. 3). Stopping RSI earlier also gives a weaker harness on R2R-CE-100 (Tab. 9): SR goes from 45.7 at round 0 to 51.3 at round 3 on GPT-6-Luna and from 74.0 to 77.7 on GPT-6.1-Sol, and five more rounds find none better. (3) Not in one shot. When the same designer, with the same briefing, writes three har-nesses from Seed 0 in one shot, with no closed-loop feed-back (Tab. 9), all three fall below Seed 0 on both LLMs, while NavRSI is +10.89 ± 2.82 SR above their mean (Holm 
+
+p < 0.001 ). Closed-loop feedback is thus essential.  
+
+> RQ6
+
+What does experience accumulation bring? 
+
+We re-run the designer at the start of rounds 4, 6 and 8 and vary only the record it reads (Tab. 7). (1) It keeps RSI from repeating itself. With no record of earlier rounds, 52.8% of the designer’s new rewrites repeat an earlier one that brought no gain, and by round 8 all of them do. With 
+
+Ek alone, none do. (2) It matches the full record at a fraction of the size. Here Ek avoids repeated rewrites as effectively as the full record, with 2.2k words in place of 13.1M. (3) It makes the designer cheaper. Reading Ek
+
+in place of this record also cuts the designer’s input tokens per session by 22% ( p = 0 .007 ). The experience is thus a compact and sufficient memory of past rewrites, growing by about 340 words per round against 1.5M for the record. 
+
+4.4. Ablation of the final harness 
+
+RQ7–RQ9 ablate the three abilities and the six modules M1–M6 of the final harness (§3.5) on R2R-CE-100 with GPT-6-Luna and GPT-6.1-Sol, and report ∆SR over Seed 0 averaged over both LLMs (Tab. 10).  
+
+> RQ7
+
+Which abilities bring the gains? 
+
+Kept alone, action feedback and progress tracking (M1, M2, M4) add +2.50 SR and arrival verification (M3, M5, M6) adds +1.67, while together they add +6.67, more than their sum (+4.17). The three abilities are thus complementary.  
+
+> RQ8
+
+How much does each module add in turn? 
+
+Adding the modules in the order RSI added them, visual feedback (M1) alone brings +3.17 SR and the start survey (M2) keeps it there. The arrival survey (M3) and the floor check (M4) lower the gain to +2.00 and +1.33, but the ar-rival audit (M5) then lifts it to +5.33, and the audit one ef-fort level up (M6) to +6.67. The arrival audit thus adds the largest gain in the sequence.  
+
+> RQ9
+
+Does removing modules hurt? 
+
+Averaged over both LLMs, removing any module from the final harness lowers the gain. The arrival audit matters most: without M5 and M6, the gain falls from +6.67 to +1.33 SR. Without visual feedback and the floor check it falls to +4.67, and without the effort lift (M6) to +5.33. 
+
+## 5. Conclusion 
+
+We present NavRSI , a harness-centric RSI paradigm for VLN, which recursively rewrites the navigation harness from its closed-loop logs while accumulating its experience of rewriting. The resulting harness uses only a single RGB camera and primitive actions, and adds no tool, structured memory or agent role. It outperforms the native harnesses of LLMs from four vendors and, with GPT-6-Astra, sets new SOTA on the full R2R-CE (85.64 SR) without train-ing, keeps the best SR on held-out episodes, and general-izes to RxR-CE, NavRAG-CE and the real world. Ablations show that its abilities are complementary, that closed-loop RSI outperforms one-shot writing, and that the experience keeps RSI from repeating itself. In future work, we will ex-tend RSI from the harness to the model itself, so that the two co-evolve from closed-loop experience, and bring it to more embodied tasks beyond navigation. References 
+
+[1] Dong An, Hanqing Wang, Wenguan Wang, Zun Wang, Yan Huang, Keji He, and Liang Wang. Etpnav: Evolving topo-logical planning for vision-language navigation in continu-ous environments. IEEE TPAMI , 47(7):5130–5145, 2024. 2, 3[2] Peter Anderson, Angel Chang, Devendra Singh Chaplot, Alexey Dosovitskiy, Saurabh Gupta, Vladlen Koltun, Jana Kosecka, Jitendra Malik, Roozbeh Mottaghi, Manolis Savva, et al. On evaluation of embodied navigation agents. arXiv preprint arXiv:1807.06757 , 2018. 6 [3] Peter Anderson, Qi Wu, Damien Teney, Jake Bruce, Mark Johnson, Niko S¨ underhauf, Ian Reid, Stephen Gould, and Anton Van Den Hengel. Vision-and-language navigation: Interpreting visually-grounded navigation instructions in real environments. In CVPR , pages 3674–3683, 2018. 2, 3, 6 [4] Jiaqi Chen, Bingqian Lin, Ran Xu, Zhenhua Chai, Xiaodan Liang, and Kwan-Yee Wong. Mapgpt: Map-guided prompt-ing with adaptive path planning for vision-and-language nav-igation. In ACL , pages 9796–9810, 2024. 2, 3 [5] Jintao Chen, Junjun Hu, Haochen Bai, Minghua Luo, Xinda Xue, Botao Ren, Chengyu Bai, Shichao Xie, Ziyi Chen, Fei Liu, et al. Astranav-world: World model for foresight control and consistency. arXiv preprint arXiv:2512.21714 , 2025. 5 [6] Kehan Chen, Dong An, Yan Huang, Rongtao Xu, Yifei Su, Yonggen Ling, Ian Reid, and Liang Wang. Constraint-aware zero-shot vision-language navigation in continuous environ-ments. IEEE TPAMI , 2025. 5 [7] Yang Chen, Lirong Che, Zhenyu Huang, Wenbo Fu, Chuang Wang, Xu Cao, Daqi Liu, Yuzhe Yang, Jian Su, and Lan-Zhe Guo. Harnessvln: Unifying training-free embod-ied navigation through an agent harness. arXiv preprint arXiv:2609.15195 , 2026. 2, 3 [8] An-Chieh Cheng, Yandong Ji, Zhaojing Yang, Zaitian Gongye, Xueyan Zou, Jan Kautz, Erdem Bıyık, Hongxu Yin, Sifei Liu, and Xiaolong Wang. Navila: Legged robot vision-language-action model for navigation. In RSS , 2025. 2, 3, 5[9] An-Chieh Cheng, Isabella Liu, Edmund Bu, Johan Bjorck, Hongxu Yin, Zhengyi Luo, Jan Kautz, Linxi Fan, Yuke Zhu, Sifei Liu, et al. Asena: Self-evolving agents for embodied navigation. arXiv preprint arXiv:2609.39207 , 2026. 2, 3, 4 [10] Zedong Chu, Shichao Xie, Xiaolong Wu, Yanfen Shen, Minghua Luo, Zhengbo Wang, Fei Liu, Xiaoxu Leng, Jun-jun Hu, Mingyang Yin, et al. Abot-n0: Technical report on the vla foundation model for versatile embodied navigation. 
+
+arXiv preprint arXiv:2602.11598 , 2026. 5 [11] Guangzhao Dai, Shuo Wang, Zihan Wang, Guo-Sen Xie, Yang Yang, Jinshan Pan, Qianru Sun, and Xiangbo Shu. His-tory to future: Evolving agent with experience and thought for zero-shot vision-and-language navigation. In CVPR ,pages 15177–15187, 2026. 3 [12] Lingyi Hong, Weiren Cai, Jiayu Chen, Xinyu Zhou, Bailin He, Yunfei Guo, Qiao Sun, Boyu Ma, Jianfei Yang, and Wen-qiang Zhang. Simplevln: Towards simple and frontier vision-language navigation. arXiv preprint arXiv:2610.23203 ,2026. 3 [13] Yicong Hong, Zun Wang, Qi Wu, and Stephen Gould. Bridg-ing the gap between learning in discrete and continuous en-vironments for vision-and-language navigation. In CVPR ,pages 15418–15428, 2022. 2, 3 [14] Shengran Hu, Cong Lu, and Jeff Clune. Automated design of agentic systems. In ICLR , pages 21344–21377, 2025. 3, 5[15] Gabriel Ilharco, Vihan Jain, Alexander Ku, Eugene Ie, and Jason Baldridge. General evaluation for instruction con-ditioned navigation using dynamic time warping. arXiv preprint arXiv:1907.05446 , 2019. 6 [16] Jacob Krantz, Erik Wijmans, Arjun Majumdar, Dhruv Ba-tra, and Stefan Lee. Beyond the nav-graph: Vision-and-language navigation in continuous environments. In ECCV ,pages 104–120, 2020. 2, 3, 5, 6 [17] Alexander Ku, Peter Anderson, Roma Patel, Eugene Ie, and Jason Baldridge. Room-across-room: Multilingual vision-and-language navigation with dense spatiotemporal ground-ing. In EMNLP , pages 4392–4412, 2020. 2, 3, 5 [18] Yoonho Lee, Roshen Nair, Qizheng Zhang, Kangwook Lee, Omar Khattab, and Chelsea Finn. Meta-Harness: End-to-End Optimization of Model Harnesses. arXiv preprint arXiv:2603.28052 , 2026. 2, 3, 5 [19] Songze Li, Haoming Gu, Ziyang Gong, Zhitong Wang, Gengze Zhou, Zun Wang, Yuhan Zhu, Tianxiang Jiang, Juanzi Li, Qi Wu, et al. Data-centric recursive self-improvement for navigation via policy-synchronized language-action dual bootstrapping. arXiv preprint arXiv:2610.15782 , 2026. 3, 5, 7 [20] Yijian Li, Changze Li, Hantian Shi, Jiaying Luo, Jiyuan Cai, Ming Yang, and Tong Qin. Agenticnav: Zero-shot vision-and-language navigation as a tool-calling harness. arXiv preprint arXiv:2606.10577 , 2026. 2, 3 [21] Yuxing Long, Wenzhe Cai, Hongcheng Wang, Guanqi Zhan, and Hao Dong. Instructnav: Zero-shot system for generic instruction navigation in unexplored environment. arXiv preprint arXiv:2406.04882 , 2024. 2, 3 [22] Shiqi Pan, Qi Zheng, Hanqin Sun, Youjian Zhang, Daquan Feng, and Xu Wang. One mllm, one call: Efficient zero-shot vision-and-language navigation via spatial-aware waypoints. 
+
+arXiv preprint arXiv:2609.06476 , 2026. 5 [23] Yanyuan Qiao, Wenqi Lyu, Hui Wang, Zixu Wang, Zerui Li, Yuan Zhang, Mingkui Tan, and Qi Wu. Open-nav: Explor-ing zero-shot vision-and-language navigation in continuous environment with open-source llms. In ICRA , pages 6710– 6717, 2025. 2, 3, 5, 6, 7, 8 [24] Kai Sheng, Liuyi Wang, Jinlong Li, Haojie Dai, Chengju Liu, and Qijun Chen. Ask to evolve: A unified harness for lifelong embodied navigation with hybrid action space and persistent memory. arXiv preprint arXiv:2610.39446 , 2026. 2, 3 [25] Haoxiang Shi, Zaijing Li, Muhe Ding, Xiang Deng, Yaowei Wang, and Liqiang Nie. Navharness: Adaptive goals for agentic vision-language navigation. arXiv preprint arXiv:2609.39915 , 2026. 2, 3 [26] Xiangyu Shi, Zerui Li, Wenqi Lyu, Jiatong Xia, Feras Day-oub, Yanyuan Qiao, and Qi Wu. Smartway: Enhanced way-point prediction and backtracking for zero-shot vision-and-language navigation. In IROS , pages 16923–16930, 2025. 2, 3, 5 [27] Peidong Wang, Ying Chang, Zhiming Ma, Xiaocui Yang, Shi Feng, Daqi Liu, Yuzhe Yang, Xu Cao, Chuang Wang, Jian Su, et al. Adarsi: On-demand recursive self-improvement for embodied agents. arXiv preprint arXiv:2610.20474 , 2026. 3, 5[28] Shuo Wang, Yongcai Wang, Wanting Li, Xudong Cai, Yucheng Wang, Maiyue Chen, Zhizhong Su, Deying Li, and Zhaoxin Fan. Aux-think: Exploring reasoning strategies for data-efficient vision-language navigation. In NeurIPS , 2025. 5[29] Zihan Wang, Yaohui Zhu, Gim Hee Lee, and Yachun Fan. Navrag: Generating user demand instructions for embodied navigation through retrieval-augmented llm. In Findings of ACL , pages 8430–8440, 2025. 2, 5 [30] Zihan Wang, Seungjun Lee, Guangzhao Dai, and Gim Hee Lee. D3d-vlp: Dynamic 3d vision-language-planning model for embodied grounding and navigation. In CVPR , pages 32463–32474, 2026. 5 [31] Zihan Wang, Seungjun Lee, and Gim Hee Lee. Dynam3d: Dynamic layered 3d tokens empower vlm for vision-and-language navigation. NeurIPS , 38:153522–153544, 2026. 5 [32] Meng Wei, Chenyang Wan, Xiqian Yu, Tai Wang, Xiaohan Mao, Chenming Zhu, Wenzhe Cai, Hanqing Wang, Yilun Chen, Xihui Liu, et al. Streamvln: Streaming vision-and-language navigation via slowfast context modeling. In ICRA ,pages 22174–22181, 2026. 2, 3 [33] Peng Xia, Rujun Han, Zifeng Wang, Yanfei Chen, Yufan Zhuang, Yoonho Lee, Chengsong Huang, Han Yu, Zhongy-ing CuiZhu, Yifei Ming, et al. RRSI: Regularized recur-sive self-improvement of agent harnesses. arXiv preprint arXiv:2609.24972 , 2026. 3, 5 [34] Jing Xie, Shouwei Ruan, Yubin Wang, Yuxiang Zhang, Haitao Yang, Songchang Jin, and Dianxi Shi. Riwanav: Re-cursive world-action models with self-improvement for ur-ban navigation. arXiv preprint arXiv:2610.08640 , 2026. 3 [35] Xinda Xue, Junjun Hu, Minghua Luo, Shichao Xie, Jintao Chen, Zixun Xie, Quan Kuichen, Wei Guo, Zedong Chu, Mu Xu, et al. Omninav: A unified framework for prospective exploration and visual-language navigation. In ICLR , pages 106216–106231, 2026. 3, 5 [36] Eric Zelikman, Eliana Lorch, Lester Mackey, and Adam Tau-man Kalai. Self-taught optimizer (stop): Recur-sively self-improving code generation. arXiv preprint arXiv:2310.02304 , 2023. 2, 3 [37] Jiazhao Zhang, Kunyu Wang, Shaoan Wang, Minghan Li, Haoran Liu, Songlin Wei, Zhongyuan Wang, Zhizheng Zhang, and He Wang. Uni-navid: A video-based vision-language-action model for unifying embodied navigation tasks. arXiv preprint arXiv:2412.06224 , 2024. 3, 5 [38] Jiazhao Zhang, Kunyu Wang, Rongtao Xu, Gengze Zhou, Yicong Hong, Xiaomeng Fang, Qi Wu, Zhizheng Zhang, and He Wang. Navid: Video-based VLM plans the next step for Vision-and-Language navigation. In RSS , 2024. 2, 3, 5 [39] Jiayi Zhang, Jinyu Xiang, Zhaoyang Yu, Fengwei Teng, Xionghui Chen, Jiaqi Chen, Mingchen Zhuge, Xin Cheng, Sirui Hong, Jinlin Wang, et al. Aflow: Automating agentic workflow generation. In ICLR , pages 34040–34077, 2025. 5 [40] Jenny Zhang, Shengran Hu, Cong Lu, Robert Lange, and Jeff Clune. Darwin g¨ odel machine: Open-ended evolution of self-improving agents. In ICLR , pages 104223–104294, 2026. 2, 3 [41] Jiazhao Zhang, Anqi Li, Yunpeng Qi, Minghan Li, Jiahang Liu, Shaoan Wang, Haoran Liu, Gengze Zhou, Yuze Wu, Xingxing Li, et al. Embodied navigation foundation model. In ICLR , pages 127293–127322, 2026. 2, 3, 5 [42] Jinkai Zhang, Jingyi Xu, Yuanhong Yu, Jiarui Guo, Ruizhen Hu, Hujun Bao, Xiaowei Zhou, and Sida Peng. Supernav: An agentic navigation system for any task in any scene. 
+
+arXiv preprint arXiv:2610.12126 , 2026. 3 [43] Jiazhao Zhang, Gengze Zhou, Hale Yin, Yiyang Huang, Zix-ing Lei, Qihang Peng, Haoqi Yuan, Jie Zhang, Xudong Guo, Xiaoyue Chen, et al. Qwen-robotnav technical report: Ascalable navigation model designed for an agentic naviga-tion system. arXiv preprint arXiv:2606.18112 , 2026. 2, 3, 5[44] Xunyi Zhao, Jian Zhou, Sihao Lin, Gengze Zhou, Zerui Li, Xinyu Yan, Jiajun Liu, Anton van den Hengel, and Qi Wu. Navharness: Towards lifelong embodied navigation. arXiv preprint arXiv:2609.34276 , 2026. 2, 3 [45] Tong Zheng, Xidong Wu, Zheng Zhang, Zhankui He, Chaoyi Zhang, Benjamin Coleman, Ruoqiao Wei, Di Bai, Haolin Liu, Rui Liu, et al. Dream-RSI: Recursive self-improvement through evolving worlds. arXiv preprint arXiv:2609.14858 ,2026. 3 [46] Hailin Zhong and Shengxin Zhu. Ai harness engineering: A runtime substrate for foundation-model software agents. 
+
+arXiv preprint arXiv:2605.13357 , 2026. 2, 3 [47] Gengze Zhou, Yicong Hong, and Qi Wu. Navgpt: Explicit reasoning in vision-and-language navigation with large lan-guage models. In AAAI , pages 7641–7649, 2024. 2, 3 [48] Gengze Zhou, Yicong Hong, Jiazhao Zhang, Xunyi Zhao, Jian Zhou, Zixing Lei, Zun Wang, Chongyang Zhao, Xionghui Chen, Stephen Gould, et al. Navgpt-3: Harnessing context in a hierarchical navigation runtime. arXiv preprint arXiv:2610.10787 , 2026. 2, 3, 5, 6, 7 [49] Jian Zhou, Sihao Lin, Jin Li, Shuai Fu, Gengze Zhou, and Qi Wu. Automating the design of embodied agentarchitectures. 
+
+arXiv preprint arXiv:2606.30111 , 2026. 3, 4 [50] Jian Zhou, Xunyi Zhao, Gengze Zhou, Zerui Li, Sihao Lin, Jiajun Liu, and Qi Wu. Embodied agents take con-trol: Minimal-interface zero-shot agents rival industrial-scale policies in vision-and-language navigation. arXiv preprint arXiv:2607.26148 , 2026. 2, 3, 5, 6, 7

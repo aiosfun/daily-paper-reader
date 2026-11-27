@@ -1,0 +1,323 @@
+Title: Physics-Guided Recursive Self-Improvement of Amortized Bayesian Inference Across Physics
+
+URL Source: https://arxiv.org/pdf/2611.27006v1
+
+Published Time: Mon, 23 Nov 2026 01:38:18 GMT
+
+Number of Pages: 7
+
+Markdown Content:
+## Physics-Guided Recursive Self-Improvement of Amortized Bayesian Inference Across Physics 
+
+Bo Liang, 1, 2, 3 Mingtao Chen, 3 Minghui Du, 1, 2 Ziren Luo, 1, 2, 4 
+
+Guohua Wang, 3, ∗ Peng Xu, 1, 2, 4, 5, † Zhichao Hu, 3 and Maxm Pan 3
+
+> 1
+
+Center for Gravitational Wave Experiment, National Microgravity Laboratory, Institute of Mechanics, Chinese Academy of Sciences, Beijing 100190, China 
+
+> 2
+
+Taiji Laboratory for Gravitational Wave Universe (Beijing/Hangzhou), University of Chinese Academy of Sciences, Beijing 100049, China 
+
+> 3
+
+Tencent Hunyuan 
+
+> 4
+
+Key Laboratory of Gravitational Wave Precision Measurement of Zhejiang Province, Hangzhou Institute for Advanced Study, University of Chinese Academy of Sciences, Hangzhou 310024, China 
+
+> 5
+
+Lanzhou Center of Theoretical Physics, Lanzhou University, Lanzhou 730000, China 
+
+(Dated: November 23, 2026) Across physics, from the orbits of imaged exoplanets and the matter inside neutron stars to thin films at synchrotrons and cortical neurons, conservation laws, interference, and compensating currents compress the posteriors of precise data into tiny, curved regions where Markov chains need minutes to days. We introduce PhyRSI (physics-guided recursive self-improvement), in which an AI agent coupled to the simulator writes and revises an amortized Bayesian inference algorithm for each field, scored by the importance weights of the exact likelihood because the true posterior is unknown. It evolves coordinates, symmetries, and factorizations matched to the physics: orbital elements at the best-measured epoch, Fresnel-normalized reflectivity with a chart for each of its multiple solutions, coordinates along which Na + and K + currents compensate, a shared neutron-star equation of state that factorizes a 32-dimensional joint analysis, and the time-rescaling symmetry of predator–prey dynamics. In six fields, networks trained once on simulations return 36 posteriors of real observations in seconds, reweighted by the likelihood and agreeing with converged Markov chains about as closely as two independent chains agree with each other. Such posteriors could steer synchrotron film growth and patch-clamp recordings as they run, follow X-ray transients while they are bright, update the dense-matter equation of state as neutron stars are added, and compare physical models across catalogs. Inference can thus be evolved and checked by the physics itself rather than designed by hand for each problem. 
+
+FIG. 1. PhyRSI . Coupled to the simulator and likelihood of a field (left), an AI agent proposes an inference algorithm, scores it with the likelihood weights, and revises it until it passes on held-out simulations (center); the evolved algorithm returns the posterior of each real observation in seconds, checked with the same likelihood (right). 
+
+Introduction. —Physics turns data into knowledge by solving inverse problems. Physical laws map parameters forward to signals, so the equation of state of supranu-clear matter, the flow of gas onto a compact object, the structure of a buried interface, and the conductances of an excitable membrane are never read off a detector but recovered by inverting a forward model into a posterior distribution over the parameters [1–3]. Observatories, light sources, and automated laboratories now deliver data that are both precise and plentiful [4–7], and a single measurement routinely carries tens of nats of information about its parameters [8, 9]. Increasingly the inversion is needed while phenomena unfold and across whole popula-tions, to characterize transients and mergers as they hap-pen [10–13], to map the dense-matter equation of state with growing samples of neutron stars [14–19], and to steer materials synthesis with feedback from the mea-surement [6, 7, 20, 21]. Across physics, the bottleneck is shifting from acquiring data to inverting them. Precision makes the inversion hard. Conservation laws, arXiv:2611.27006v1 [physics.comp-ph] 20 Nov 2026 2
+
+TABLE I. Inference algorithms evolved by PhyRSI in six fields and the potential impact of second-scale inference; accuracy and timing in Table II. 
+
+Field and data Physical question Algorithm PhyRSI evolved Potential impact of second-scale inference D1 Celestial mechanics 
+
+Orbits of three imaged planets (8D) [22–26] Three-dimensional orbit and total mass from relative astrometry (7–34 epochs over 1–15 yr). Equinoctial elements and mean longitude at the best-measured epoch (for β Pic b, the orbital radius at that epoch in place of 
+
+a); one network per system. Re-analysis in seconds makes routine the thousands of injection–recovery fits that debias short-arc eccentricities [27], which could help tell whether wide giant planets formed in disks or by cloud fragmentation [28]. 
+
+D2 X-ray astrophysics 
+
+XMM-Newton and 
+
+Chandra spectra (7 sources, 5D) [12, 13, 29, 30] Absorption column and continuum (power law plus blackbody), folded through each detector response. Response-conditioned network in log-flux coordinates; follows the degeneracy between absorption and the soft continuum ( NH , Γ, kT bb ). Posteriors within seconds could separate thermal from nonthermal emission in Einstein Probe 
+
+transients [31] while they are bright, flagging supernova shock breakouts [32] and tidal disruptions [33] for follow-up. 
+
+D3 Dense matter 
+
+Six neutron stars in globular clusters (7D; jointly 32D) [34– 37] Equation of state of supranuclear matter from hydrogen-atmosphere spectra of quiescent neutron stars, star by star and jointly. Factorization into a shared equation of state and per-star parameters, which removes the collapse of joint importance weights. Adding stars updates the shared equation of state in seconds, for combination with 
+
+NICER [38] and gravitational-wave data [15]; a kink in the mass–radius relation could signal a first-order transition to quark matter [17, 39]. 
+
+D4 Condensed matter 
+
+X-ray reflectivity of thin films (4 curves, 6D) [20, 40– 42] Film thickness, interface roughness, and scattering-length densities from specular reflectivity (Parratt recursion). Fresnel-normalized curve ( Rq 4)and local Laplace charts with adaptive importance sampling for the multiple solutions left by Kiessig fringes. Posteriors after each few-second scan at synchrotron beamlines could measure the roughening of a growing film in situ , testing Kardar–Parisi–Zhang scaling [43], and steer autonomous deposition toward smoother films [6]. 
+
+D5 Biophysics 
+
+Hodgkin–Huxley neurons, Allen Cell Types (10 cells, 7D) [44–47] Na +, K +, M-type, and leak conductances, gating time constant, spike threshold, and leak reversal potential from ten voltage features of current-clamp recordings. Network conditioned on the stimulus protocol, with a learned affine chart in logit-conductance coordinates; captures the compensation between Na + and K + currents. Conductance posteriors during the recording could let experimenters choose the next stimulus, a channel blocker, or a dynamic-clamp conductance [48] to separate compensating Na +
+
+and K + currents while the cell is still patched [49]. 
+
+D6 Population dynamics 
+
+Predator–prey time series (5 series, 8D) [50–52] Interaction rates, initial populations, and noise of the Lotka–Volterra equations from hare–lynx, mite, protozoan, and wolf–moose counts. Coordinates aligned with the exact time-rescaling symmetry, with the mixture network shifted to each aliased period; captures period aliasing and mass piled against the prior boundary. Marginal likelihoods from the importance weights could compare functional responses [53] across ecological records, testing whether population cycles come from predator–prey coupling or from single-species feedback [54]. 
+
+interference, and compensating currents leave a few stiff parameter combinations and many sloppy ones [40, 46, 49, 55–57], so the posterior fills a fraction Vpost /V prior ∼
+
+e−DKL of the prior volume—4 × 10 −11 for the orbit of 
+
+β Pictoris b—with curvatures that differ by six to ten or-ders of magnitude. Markov chains need 10 7–10 8 sequen-tial likelihood evaluations to cross such narrow, curved valleys [58–61], while the prior simulations used to train neural estimators [62–64] almost never land inside the posterior, a rare-event problem akin to estimating free energies from nonequilibrium work [65–67]. Generic neu-ral posteriors can be severely overconfident, and calibra-tion averaged over the prior certifies no single observa-tion [68, 69]. Where fast and reliable inference exists, it rests on years of field-specific design: the symmetries of gravitational-wave signals [70–73], internal coordinates of molecules [74], and gauge equivariance in lattice field theory [75, 76]. Each new system has required its own insight. Here we introduce PhyRSI (Physics-guided Recur-sive Self-Improvement [77]), in which an AI agent au-tonomously evolves the amortized inference algorithm of a field, scored by the physical likelihood (Fig. 1). Com-putational physics has repeatedly defeated sampling bar-riers by finding the right variables, from cluster moves at criticality [78] to conjugate momenta in lattice gauge the-ory [60], and self-improving search has surpassed human design wherever candidates can be scored [79–84]. In in-ference the true posterior is unknown, but the physical likelihood supplies the score: the posterior p(θ | x) is a Boltzmann distribution with energy − ln[ p(θ) p(x | θ)], and for M draws from any candidate q(θ | x) the im-portance weights w ∝ p(θ) p(x | θ)/q (θ | x) measure the overlap of the two ensembles, as in free-energy perturba-tion [65, 85], 
+
+DKL (p ∥ q) ≤ ln 1 + χ2(p ∥ q) ≈ − ln(ESS /M ), (1) where ESS is the effective sample size, and the tail in-3
+
+TABLE II. Accuracy and speed of PhyRSI on real observations. Tiles: one-dimensional marginal Jensen–Shannon divergences (mnat; logarithmic shading, darker: larger) from a converged MCMC reference; PhyRSI –MCMC is their mean over the parameters of an event (for D3 joint, the stellar columns show the maximum over the six stars), and MCMC–MCMC the same mean between two references. C2ST: classifier two-sample test (0 .5: indistinguishable). t: PhyRSI time per event on H20 GPUs; 4-core MCMC: one reference chain on four CPU cores; speedup: their ratio. Orbital coordinates h, k, λref : End Matter. 
+
+D1 Exoplanet orbits ( 8D ) 1 GPU; one network per planetary system mean JSD (mnat) 
+
+PhyRSI – MCMC– 4-core 
+
+a e i ω Ω τ ϖ Mtot MCMC MCMC C2ST t (s) MCMC speedup 
+
+β Pic b 0.17 0.13 0.19 0.55 0.13 0.41 0.24 0.14 0.25 0.22 0.492 0.48 26.2 min 3,280 ×
+
+a h k cos i Ω λref ϖ Mtot 
+
+GJ 504 b 1.46 1.02 0.23 0.30 0.71 0.91 0.40 0.28 0.66 0.77 0.522 0.68 7.3 min 648 ×
+
+HD 206893 B 0.94 0.65 0.08 0.29 0.16 0.12 0.24 0.20 0.34 0.55 0.499 3.63 7.7 min 127 ×
+
+D2 X-ray spectra ( 5D ) 1 GPU 
+
+NH Γ log Kpl log kT bb log Kbb 
+
+ulx4 xmm 0.21 0.13 0.25 0.18 0.21 0.19 0.18 0.501 0.74 4.93 h 24,000 ×
+
+csc 47Tuc X7 0.26 0.33 0.29 0.32 0.15 0.27 0.19 0.501 1.20 1.65 h 4,940 ×
+
+csc NGC6397 U24 0.15 0.24 0.22 0.14 0.20 0.19 0.18 0.502 0.61 1.58 h 9,360 ×
+
+csc M30 A1 0.24 0.18 0.25 0.36 0.24 0.26 0.16 0.509 0.61 1.57 h 9,230 ×
+
+csc NGC6304 X4 0.10 0.07 0.23 0.14 0.16 0.14 0.13 0.493 0.61 1.62 h 9,580 ×
+
+csc M13 0.15 0.14 0.15 0.18 0.17 0.16 0.12 0.515 0.61 1.54 h 9,150 ×
+
+csc omega Cen 0.17 0.12 0.21 0.13 0.28 0.18 0.13 0.505 1.20 1.56 h 4,660 ×
+
+D3 Neutron stars, single ( 7D ) 1 GPU; joint analysis (32D) on 2 GPUs 
+
+λ1 λ2 NH d log T u K
+
+X7 0.29 0.19 0.30 0.36 0.20 0.20 0.18 0.25 0.17 0.510 0.52 38.8 min 4,510 ×
+
+U24 0.20 0.15 0.19 0.42 0.20 0.14 0.16 0.21 0.18 0.497 0.46 25.5 min 3,330 ×
+
+M30 0.29 0.11 0.08 0.13 0.13 0.14 0.19 0.15 0.15 0.498 0.53 46.1 min 5,230 ×
+
+N6304 0.11 0.24 0.22 0.40 0.10 0.13 0.24 0.21 0.17 0.500 0.39 15.5 min 2,410 ×
+
+M13 0.21 0.10 0.11 0.22 0.13 0.05 0.34 0.17 0.13 0.501 0.73 15.7 min 1,280 ×
+
+wCen 0.08 0.14 0.33 0.21 0.12 0.07 0.30 0.18 0.13 0.501 0.37 18.2 min 2,910 ×
+
+D3 joint 0.21 0.52 0.30 0.28 0.26 0.24 0.33 0.21 0.21 0.507 1.66 2.66 h 5,780 ×
+
+D4 X-ray reflectivity ( 6D ) 1 GPU 
+
+dfilm σtop σsub ρfilm ρsub log b
+
+C60 0.20 0.12 0.12 0.15 0.25 0.19 0.17 0.15 0.498 0.57 15.1 min 1,580 ×
+
+PTCDI C3 0.23 0.22 0.22 0.17 0.13 0.30 0.21 0.21 0.517 1.13 24.3 min 1,300 ×
+
+DIP 34a 0.19 0.14 0.18 0.20 0.26 0.12 0.18 0.14 0.504 1.15 40.2 min 2,100 ×
+
+S33a 0.27 0.22 0.19 0.28 0.16 0.20 0.22 0.19 0.500 1.73 44.2 min 1,540 ×
+
+D5 Hodgkin–Huxley neurons ( 7D ) 1 GPU; MCMC with the NumPy simulator ¯gNa ¯gK gL ¯gM τmax VT EL
+
+c518290966 0.30 0.22 0.18 0.29 0.07 0.20 0.54 0.26 0.23 0.489 0.93 206 h 794,000 ×
+
+c509881736 0.21 0.18 0.21 0.18 0.11 0.11 0.17 0.17 0.11 0.497 0.84 206 h 889,000 ×
+
+c566517779 0.20 0.21 0.25 0.16 0.14 0.17 0.15 0.18 0.19 0.482 0.82 205 h 902,000 ×
+
+c567399060 0.29 0.30 0.10 0.11 0.06 0.09 0.46 0.20 0.17 0.508 0.82 206 h 906,000 ×
+
+c569469018 0.13 0.22 0.10 0.16 0.10 0.14 0.06 0.13 0.16 0.504 0.82 205 h 897,000 ×
+
+c532571720 0.18 0.16 0.24 0.30 0.08 0.29 0.19 0.21 0.16 0.495 0.82 205 h 900,000 ×
+
+c555060623 0.25 0.39 0.24 0.33 0.13 0.22 0.11 0.24 0.15 0.500 0.83 207 h 903,000 ×
+
+c534524026 0.20 0.13 0.32 0.20 0.10 0.23 0.11 0.18 0.14 0.507 0.82 205 h 896,000 ×
+
+c532355382 0.23 0.18 0.18 0.19 0.10 0.17 0.14 0.17 0.13 0.493 0.84 206 h 879,000 ×
+
+c526950199 0.13 0.13 0.20 0.24 0.10 0.20 0.07 0.15 0.16 0.505 0.82 208 h 910,000 ×
+
+D6 Lotka–Volterra series ( 8D ) 8 shared GPUs ln α ln β ln γ ln δ ln u0 ln v0 ln σu ln σv
+
+hare lynx 0.26 0.24 0.18 0.13 0.16 0.19 0.17 0.17 0.19 0.15 0.492 4.40 7.33 h 6,000 ×
+
+huffaker 60w 0.29 0.23 0.24 0.17 0.24 0.39 0.12 0.21 0.24 0.20 0.498 4.64 21.6 h 16,700 ×
+
+gause f39 0.32 0.48 0.19 0.26 0.18 0.24 0.13 0.16 0.25 0.20 0.506 4.27 6.18 h 5,210 ×
+
+isle royale 1.04 0.98 0.96 0.66 0.22 0.21 0.34 0.27 0.59 0.31 0.517 1.07 25.8 h 86,600 ×
+
+gause science 0.06 0.09 0.14 0.09 0.23 0.46 0.22 0.22 0.19 0.15 0.489 5.27 5.85 h 4,000 ×
+
+dex ˆk of the largest weights flags posterior mass that q
+
+underweights [86–88]. Because the estimate comes from the draws themselves, it cannot see a mode that no draw reaches, so passing it is necessary, not sufficient, for a cor-rect posterior. Coupled to the simulator and likelihood, the agent writes an inference algorithm, tests it on sim-ulated observations, reads from the weights why it fails, and rewrites its coordinates, symmetries, and factoriza-tion until it passes the weight check and a calibration test with known parameters on held-out simulations. The re-sult is an amortized algorithm for that field in which a network trained once on simulations (one per planetary system for orbits), combined where needed with a local coordinate chart fitted to the observation, proposes the posterior of any new observation and the exact likelihood reweights and checks it. 
+
+What PhyRSI evolves. —What the loop evolves mir-rors the physics it is coupled to (Table I; End Matter). It found coordinates matched to each field, such as equinoc-tial elements at the best-measured epoch (D1), the re-flectivity multiplied by q4 to remove its Fresnel decay (D4), and directions along which Na + and K + currents compensate (D5), combined where needed with a local chart or a learned affine layer that absorbs the contrac-tion of the posterior volume and leaves the network only the anharmonic remainder. It also found the structure of each problem: stars that are independent once their shared equation of state is fixed (D3), and the exact time-49 10 11 12                                
+
+> Semi-major axis a[au]
+> 0.0 0.1 0.2 0.3
+> Eccentricity  e
+> (a) D1: Pictoris b orbit (8D)
+> 0.05 0.10 0.15 0.20
+> NH[10 22 cm 2]
+> 1.8 2.0 2.2 2.4 2.6
+> Photon index
+> (b) D2: ULX spectrum, XMM-Newton (5D)
+> 5.10 5.15 5.20 5.25
+> EoS coefficient 1
+> 2.05
+> 2.00
+> 1.95
+> 1.90
+> 1.85
+> EoS coefficient  2
+> (c) D3: six neutron stars, joint (32D)
+> 190.0 190.5 191.0 191.5 192.0
+> Film thickness dfilm [Å]
+> 12.8 12.9 13.0 13.1 13.2
+> Film SLD  film  [10  6 Å 2]
+> (d) D4: thin-film reflectivity, PTCDI-C 3(6D)
+> 5678910
+> gNa [mS cm 2]
+> 0.5 1.0 1.5 2.0 2.5
+> gK [mS cm  2]
+> (e) D5: Allen neuron 509881736 (7D)
+> 2345
+> ln
+> 2345
+> ln
+> (f) D6: hare lynx series (8D)
+> Converged Markov-chain reference PhyRSI posterior (likelihood-reweighted)
+
+FIG. 2. Posteriors of real observations in six fields: 68% and 95% credible contours of two-dimensional marginals from a converged Markov-chain reference (dark, shaded) and from PhyRSI after likelihood reweighting (blue). In (f), rates are in units of the inverse series duration, and two aliased oscillation periods give two modes. Joint posteriors of all 36 observations are in the Supplemental Material. 
+
+rescaling symmetry of the Lotka–Volterra flow (D6). 
+
+Real observations. —We trained amortized networks on simulations that span each field’s experimental condi-tions, one per planetary system in D1 and one per field in D2–D6, and applied them without retraining to all 36 real observations in Table II (sources in the Supple-mental Material). All their posteriors pass the likeli-hood check. Their mean divergence from a converged Markov-chain reference, 0 .13–0 .66 mnat, is comparable to the 0 .11–0 .77 mnat between two references with dif-ferent random seeds and within twice that value for ev-ery observation [70, 89], with classifier two-sample scores of 0.482–0.522 (0 .5: indistinguishable; Table II, Fig. 2). The reweighted posteriors carry the physics of each prob-lem: the trade-off between absorption and photon index, the compensating Na + and K + conductances, two modes from aliased population cycles (Fig. 2), and, in the re-flectivity curves, mass piled against a prior bound, a sign that one layer is too simple for these films (Supplemental Material). A posterior takes 0.37–3.63 s on one or two NVIDIA H20 GPUs in D1–D5 and 1.07–5.27 s on eight shared GPUs in D6; together, the 36 posteriors take 48 s, against about 90 days for one four-core Markov chain per observation (Supplemental Material). All algorithm versions were finalized before their first run on real data and compared with the references only afterwards. We chose them by the likelihood check alone in D1–D5 (two retrained D1 networks by a rule set be-fore their training) and, in D6, as the fastest version that passes the check on all five series (Supplemental Mate-rial). 
+
+Outlook. —PhyRSI needs only a forward model and a likelihood; the six fields here have nothing else in common. The same loop applies to models with up to tens of parameters wherever the likelihood can be eval-uated about 10 5 times per second in parallel on acceler-ators, from gravitational waves and cosmology to neu-trino oscillations, neutron scattering, plasma diagnos-tics, and quantum devices, though not to purely im-plicit or minute-scale simulators. Earlier self-improving searches optimized objectives that can be computed di-rectly [83, 84, 90]; to our knowledge, PhyRSI is the first to evolve Bayesian inference algorithms scored by the physical likelihood, where the correct answer is unknown, and to validate them on real observations in several fields. Likelihood-checked posteriors in seconds would let infer-ence steer experiments as they run and test competing models across catalogs, and the time from a new mea-surement to a tested physical conclusion would be set by computing, not by years of method development. The code of all algorithm versions, the evaluation scripts, and the details of every run are available at 
+
+https://github.com/aspirinliang/PhyRSI . B.L. car-ried out this work during an internship at Tencent Hun-yuan. This work is supported by the National Key R&D Program of China under Grant No. 2025YFE0217300 and the International Partnership Program of the Chinese Academy of Sciences (Grant No. 025GJHZ2023106GC). 5 
+
+> ∗
+
+Corresponding author: guohuawang@tencent.com  
+
+> †
+
+Corresponding author: xupeng@imech.ac.cn [1] E. T. Jaynes, Phys. Rev. 106 , 620 (1957). [2] A. Tarantola, Inverse Problem Theory and Methods for Model Parameter Estimation (SIAM, Philadelphia, 2005). [3] K. Cranmer, J. Brehmer, and G. Louppe, Proc. Natl. Acad. Sci. U.S.A. 117 , 30055 (2020). [4] B. P. Abbott et al. (LIGO Scientific and Virgo Collabo-rations), Phys. Rev. Lett. 119 , 161101 (2017). [5] ˇZ. Ivezi´ c et al. , Astrophys. J. 873 , 111 (2019). [6] M. M. Noack et al. , Nat. Rev. Phys. 3, 685 (2021). [7] N. J. Szymanski et al. , Nature 624 , 86 (2023). [8] D. V. Lindley, Ann. Math. Stat. 27 , 986 (1956). [9] S. L. Braunstein and C. M. Caves, Phys. Rev. Lett. 72 ,3439 (1994). [10] B. P. Abbott et al. , Astrophys. J. Lett. 848 , L12 (2017). [11] D. A. Coulter et al. , Science 358 , 1556 (2017). [12] A. C. Fabian et al. , Nature 459 , 540 (2009). [13] E. Kara et al. , Nature 565 , 198 (2019). [14] J. M. Lattimer and M. Prakash, Science 304 , 536 (2004). [15] B. P. Abbott et al. (LIGO Scientific and Virgo Collabo-rations), Phys. Rev. Lett. 121 , 161101 (2018). [16] E. Annala, T. Gorda, A. Kurkela, and A. Vuorinen, Phys. Rev. Lett. 120 , 172703 (2018). [17] E. Annala, T. Gorda, A. Kurkela, J. N¨ attil¨ a, and A. Vuorinen, Nat. Phys. 16 , 907 (2020). [18] T. Dietrich, M. W. Coughlin, P. T. H. Pang, M. Bulla, J. Heinzel, L. Issa, I. Tews, and S. Antier, Science 370 ,1450 (2020). [19] S. Huth et al. , Nature 606 , 276 (2022). [20] L. G. Parratt, Phys. Rev. 95 , 359 (1954). [21] B. Burger et al. , Nature 583 , 237 (2020). [22] A.-M. Lagrange et al. , Science 329 , 57 (2010). [23] I. A. G. Snellen, B. R. Brandl, R. J. de Kok, M. Brogi, J. Birkby, and H. Schwarz, Nature 509 , 63 (2014). [24] E. L. Nielsen et al. , Astron. J. 159 , 71 (2020). [25] S. Blunt et al. , Astron. J. 153 , 229 (2017). [26] S. Blunt et al. , Astron. J. 159 , 89 (2020). [27] R. Ferrer-Ch´ avez, J. J. Wang, and S. Blunt, Astron. J. 
+
+161 , 241 (2021). [28] B. P. Bowler, S. C. Blunt, and E. L. Nielsen, Astron. J. 
+
+159 , 63 (2020). [29] K. A. Arnaud, in Astronomical Data Analysis Software and Systems V , ASP Conf. Ser. 101 , 17 (1996). [30] D. Barret and S. Dupourqu´ e, Astron. Astrophys. 686 ,A133 (2024). [31] W. Yuan et al. , Sci. China Phys. Mech. Astron. 68 ,239501 (2025). [32] A. M. Soderberg et al. , Nature 453 , 469 (2008). [33] S. Gezari, Annu. Rev. Astron. Astrophys. 59 , 21 (2021). [34] C. O. Heinke, G. B. Rybicki, R. Narayan, and J. E. Grindlay, Astrophys. J. 644 , 1090 (2006). [35] S. Guillot, M. Servillat, N. A. Webb, and R. E. Rutledge, Astrophys. J. 772 , 7 (2013). [36] A. W. Steiner, C. O. Heinke, S. Bogdanov, C. K. Li, W. C. G. Ho, A. Bahramian, and S. Han, Mon. Not. R. Astron. Soc. 476 , 421 (2018). [37] L. Brandes, C. Modi, A. Ghosh, D. Farrell, L. Lindblom, L. Heinrich, A. W. Steiner, F. Weber, and D. Whiteson, J. Cosmol. Astropart. Phys. 09 (2024) 009. [38] T. E. Riley et al. , Astrophys. J. Lett. 887 , L21 (2019). [39] M. G. Alford, S. Han, and M. Prakash, Phys. Rev. D 88 ,083013 (2013). [40] C. F. Majkrzak and N. F. Berk, Phys. Rev. B 52 , 10827 (1995). [41] A. R. J. Nelson and S. W. Prescott, J. Appl. Crystallogr. 
+
+52 , 193 (2019). [42] V. Starostin, M. Dax, A. Gerlach, A. Hinderhofer, ´A. Tejero-Cantero, and F. Schreiber, arXiv:2407.18648. [43] M. Kardar, G. Parisi, and Y.-C. Zhang, Phys. Rev. Lett. 
+
+56 , 889 (1986). [44] A. L. Hodgkin and A. F. Huxley, J. Physiol. 117 , 500 (1952). [45] M. Pospischil, M. Toledo-Rodriguez, C. Monier, Z. Pi-wkowska, T. Bal, Y. Fr´ egnac, H. Markram, and A. Des-texhe, Biol. Cybern. 99 , 427 (2008). [46] A. A. Prinz, D. Bucher, and E. Marder, Nat. Neurosci. 
+
+7, 1345 (2004). [47] P. J. Gon¸ calves et al. , eLife 9, e56261 (2020). [48] A. A. Prinz, L. F. Abbott, and E. Marder, Trends Neu-rosci. 27 , 218 (2004). [49] E. Marder and J.-M. Goaillard, Nat. Rev. Neurosci. 7,563 (2006). [50] A. J. Lotka, Proc. Natl. Acad. Sci. U.S.A. 6, 410 (1920). [51] V. Volterra, Nature 118 , 558 (1926). [52] J.-M. Lueckmann, J. Boelts, D. S. Greenberg, P. J. Gon¸ calves, and J. H. Macke, in Proc. 24th Int. Conf. Artificial Intelligence and Statistics , PMLR 130 , 343 (2021). [53] C. S. Holling, Can. Entomol. 91 , 385 (1959). [54] W. W. Murdoch, B. E. Kendall, R. M. Nisbet, C. J. Briggs, E. McCauley, and R. Bolser, Nature 417 , 541 (2002). [55] J. J. Waterfall, F. P. Casey, R. N. Gutenkunst, K. S. Brown, C. R. Myers, P. W. Brouwer, V. Elser, and J. P. Sethna, Phys. Rev. Lett. 97 , 150601 (2006). [56] M. K. Transtrum, B. B. Machta, and J. P. Sethna, Phys. Rev. Lett. 104 , 060201 (2010). [57] B. B. Machta, R. Chachra, M. K. Transtrum, and J. P. Sethna, Science 342 , 604 (2013). [58] N. Metropolis, A. W. Rosenbluth, M. N. Rosenbluth, A. H. Teller, and E. Teller, J. Chem. Phys. 21 , 1087 (1953). [59] K. Hukushima and K. Nemoto, J. Phys. Soc. Jpn. 65 ,1604 (1996). [60] S. Duane, A. D. Kennedy, B. J. Pendleton, and D. Roweth, Phys. Lett. B 195 , 216 (1987). [61] D. Foreman-Mackey, D. W. Hogg, D. Lang, and J. Good-man, Publ. Astron. Soc. Pac. 125 , 306 (2013). [62] G. Papamakarios and I. Murray, in Advances in Neural Information Processing Systems 29 (2016). [63] C. Durkan, A. Bekasov, I. Murray, and G. Papamakarios, in Advances in Neural Information Processing Systems 32 
+
+(2019). [64] Y. Lipman, R. T. Q. Chen, H. Ben-Hamu, M. Nickel, and M. Le, in Int. Conf. Learning Representations (2023). [65] C. Jarzynski, Phys. Rev. Lett. 78 , 2690 (1997). [66] R. Kawai, J. M. R. Parrondo, and C. Van den Broeck, Phys. Rev. Lett. 98 , 080602 (2007). [67] S. Chatterjee and P. Diaconis, Ann. Appl. Probab. 28 ,1099 (2018). [68] J. Hermans, A. Delaunoy, F. Rozet, A. Wehenkel, V. Begy, and G. Louppe, Trans. Mach. Learn. Res. (2022), arXiv:2110.06581. 6
+
+[69] S. Talts, M. Betancourt, D. Simpson, A. Vehtari, and A. Gelman, arXiv:1804.06788. [70] M. Dax, S. R. Green, J. Gair, J. H. Macke, A. Buonanno, and B. Sch¨ olkopf, Phys. Rev. Lett. 127 , 241103 (2021). [71] M. Dax, S. R. Green, J. Gair, M. P¨ urrer, J. Wildberger, J. H. Macke, A. Buonanno, and B. Sch¨ olkopf, Phys. Rev. Lett. 130 , 171403 (2023). [72] H. Gabbard, C. Messenger, I. S. Heng, F. Tonolini, and R. Murray-Smith, Nat. Phys. 18 , 112 (2022). [73] M. Dax, S. R. Green, J. Gair, N. Gupte, M. P¨ urrer, V. Raymond, J. Wildberger, J. H. Macke, A. Buonanno, and B. Sch¨ olkopf, Nature 639 , 49 (2025). [74] F. No´ e, S. Olsson, J. K¨ ohler, and H. Wu, Science 365 ,eaaw1147 (2019). [75] D. Wu, L. Wang, and P. Zhang, Phys. Rev. Lett. 122 ,080602 (2019). [76] G. Kanwar, M. S. Albergo, D. Boyda, K. Cranmer, D. C. Hackett, S. Racani` ere, D. J. Rezende, and P. E. Shana-han, Phys. Rev. Lett. 125 , 121601 (2020). [77] I. J. Good, in Advances in Computers , Vol. 6, edited by F. L. Alt and M. Rubinoff (Academic Press, New York, 1965), pp. 31–88. [78] R. H. Swendsen and J.-S. Wang, Phys. Rev. Lett. 58 , 86 (1987). [79] D. Silver et al. , Nature 550 , 354 (2017). [80] E. Real, C. Liang, D. R. So, and Q. V. Le, in Int. Conf. Machine Learning , PMLR 119 , 8007 (2020). [81] A. Fawzi et al. , Nature 610 , 47 (2022). [82] D. J. Mankowitz et al. , Nature 618 , 257 (2023). [83] B. Romera-Paredes et al. , Nature 625 , 468 (2024). [84] A. Novikov et al. , arXiv:2506.13131. [85] R. W. Zwanzig, J. Chem. Phys. 22 , 1420 (1954). [86] A. Kong, A Note on Importance Sampling Using Stan-dardized Weights , Tech. Rep. 348, Dept. of Statistics, Univ. of Chicago (1992). [87] S. Agapiou, O. Papaspiliopoulos, D. Sanz-Alonso, and A. M. Stuart, Stat. Sci. 32 , 405 (2017). [88] A. Vehtari, D. Simpson, A. Gelman, Y. Yao, and J. Gabry, J. Mach. Learn. Res. 25 , 1 (2024). [89] I. M. Romero-Shaw et al. , Mon. Not. R. Astron. Soc. 
+
+499 , 3295 (2020). [90] H. Wang and L. Zeng, arXiv:2508.03661. [91] T. Hesterberg, Technometrics 37 , 185 (1995). [92] A. Owen and Y. Zhou, J. Am. Stat. Assoc. 95 , 135 (2000). [93] D. W. Hogg, A. D. Myers, and J. Bovy, Astrophys. J. 
+
+725 , 2166 (2010). [94] I. Mandel, W. M. Farr, and J. R. Gair, Mon. Not. R. Astron. Soc. 486 , 1086 (2019). 
+
+Appendix A: The Concentration Barrier and the Likelihood Check 
+
+Let p(θ) be the prior on Θ ⊂ RD and p(x | θ) the likelihood, with Fisher information I(θ) = J⊤Σ−1 
+
+> x
+
+J and 
+
+J = ∂F/∂ θ the Jacobian of the forward model F. Precise data create three obstructions for estimators trained on prior simulations. (i) Volume contraction : the effective posterior volume relative to the prior is 
+
+Vpost /V prior ≍ exp[ −DKL (p(θ | x) ∥ p(θ))] , (A1) 3.9 × 10 −11 for β Pictoris b (DKL ≈ 24 nats), so prior simulations essentially never land in the credi-ble region. (ii) Anisotropic stiffness : the local Hes-sian H = I(θMAP ) + P0 has condition numbers of 10 6–10 10 , so a transport map from a standard normal must change the log density by ∼ DKL while its velocity gra-dients grow as pκ(H). (iii) Weight collapse in hierar-chical systems : when global parameters are shared by 
+
+N objects, per-object proposal mismatch σ2 adds up, Var[ln w] ∝ N σ 2, and the importance-sampling efficiency decays as exp( −N σ 2) [67]. For M draws θm ∼ q with self-normalized weights ¯wm ∝ p(θm)p(x | θm)/q (θm | x), the normalized effec-tive sample size ESS /M = 1 /(M P 
+
+> m
+
+¯w2
+
+> m
+
+) converges to [1 + χ2(p ∥ q)] −1 [86, 87], and Jensen’s inequality under 
+
+p, DKL (p ∥ q) = Ep ln( p/q ) ≤ ln Ep(p/q ), gives Eq. (1). With the Pareto tail index ˆk of the largest weights [88] and a defensive mixture that adds a small prior com-ponent to the proposal [91, 92], a posterior passes the likelihood check if ESS ≥ 2 × 10 4, ˆk ≤ 0.7, the largest normalized weight is at most 10 −3, and the weight carried by the prior component is at most 10 −3; in D6 a probe for local maxima missed by the proposal is added. These quantities are estimated from the draws, so a mode that no draw reaches is invisible to them; this is why every posterior was also compared with long Markov chains. 
+
+Appendix B: Evolved Operators 
+
+The loop of Fig. 1 runs on freshly drawn simulated observations, and software blocks any reading of true parameters or reference chains. The agent reads the simulator, the prior, and the statistics of each failure (ESS /M , ˆk, the condition number of the local Hessian, and the rank of the data log-likelihood), works out from the physics of the field why the algorithm fails, and writes the code of a new operator; a candidate is kept only if it passes the check and gives uniform truth-quantile and likelihood ranks on held-out simulated events. Scientists specify the task, the compute budget, and the blinding rules (Supplemental Material). Three classes recur. (i) Physical coordinates and local chart. Each algo-rithm works in coordinates ξ = φ(θ) adapted to the physics—for orbits h + ik = √e e iω , the mean longi-tude λref = Mref + ω, and the orbital radius rref =
+
+a(1 − e cos Eref ) at a reference epoch, which remove the branch cuts at e → 0 and in the orbital phase and de-couple a from e cos E; for X-ray spectra the logarithms of the component normalizations. Where the posterior is too concentrated for one global map, multistart opti-mization from prior draws gives the mode ξMAP (x) and a Cholesky factor with LL ⊤ = H(x)−1. In the whitened coordinate 
+
+z = L(x)−1 [φ(θ) − ξMAP (x)] (B1) 7the network qψ (z | x) is trained once, and the pro-posal density q(θ | x) = qψ (z | x) | det L|−1 | det ∂φ/∂ θ|
+
+absorbs the volume contraction analytically, since 
+
+| det L|−1 = √det H ∼ eDKL .(ii) Factorized importance sampling. For N stars that share an equation of state Λ, the proposal is split into 
+
+q(Λ | s1: N ) and per-star conditionals q(νi | Λ, si), with spectra si and stellar parameters νi, and, as in hierarchi-cal inference [36, 93, 94], the weight of each equation-of-state draw is a product of per-star marginal estimates, 
+
+Wm ∝ p(Λm)
+
+q(Λm | s1: N )
+
+> N
+
+Y
+
+> i=1
+
+1
+
+K
+
+> K
+
+X
+
+> k=1
+
+p(si | Λm, νimk ) p(νimk )
+
+q(νimk | Λm, si) .
+
+(B2) (iii) Response to missed mass. When the check fails or heavy weight tails ( ˆk > 0.7) signal missed mass, the D1 algorithm draws fresh batches, and in D4 and D6 a few rounds of adaptive importance sampling refine every proposal. The field-specific forms of these classes and the mod-els, data, and parameters of each field are given in the Supplemental Material.

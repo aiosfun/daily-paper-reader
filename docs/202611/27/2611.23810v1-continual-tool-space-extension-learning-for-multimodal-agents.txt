@@ -1,0 +1,1239 @@
+Continual Tool-Space Extension Learning for Multimodal Agents
+Jinbae Seo1
+Jungin Park2
+Hyunsung Jang1,3
+Namkoo Ha3
+Jiyoung Lee4†
+Kwanghoon Sohn1,5†
+1Yonsei University
+2Daegu Gyeongbuk Institute of Science and Technology (DGIST)
+3LIG Defense & Aerospace
+4School of AI and Software, Ewha Womans University
+5Korea Institute of Science and Technology (KIST)
+Full Retraining
+Requires high 
+training cost
+OCR
+Detection
+Depth
+Crop
+Search
+Code
+Naive SFT
+Forgets old 
+capabilities
+Crop
+Search
+Code
+OCR
+Detection
+Depth
+Crop
+Search
+Code
+COTEX
+Continually 
+learns new tools
+OCR
+Detection
+Depth
+M-LLM Agent
+Limited to 
+trained tools
+Crop
+Search
+Code
+OCR
+Detecon
+Depth
+New Tool
+A
+B
+Input Image
+What word is wrien on the Image?
+GT: Coﬀee
+How many drums are there?
+GT: 3
+Which point is closer?
+GT: B
+Queson (GT)
+Exisng Agent
+[crop] →“Goﬀee ”
+(direct answer) →“5”
+(direct answer) →“A”
+COTEX
+[OCR] → “Coﬀee”
+[Detecon] → “3”
+[Depth] → “B”
+Figure 1. Intuition of COTEX: (a) full re-training preserves previously acquired tools but incurs high training cost, (b) naive parameter-
+efficient finetuning (PEFT) [10] is efficient but overwrites previously acquired tools, (c) COTEX, that weaves the advantages of both full
+re-training and PEFT techniques by orthogonally learning low-rank adapters for each novel tool.
+Abstract
+Multimodal agents largely rely on generic tools such as
+cropping, search, and code execution, leaving specialist vi-
+sion models outside their tool space. However, bringing
+such a model into an already trained agent is not straight-
+forward. The challenge is to learn each new tool efficiently
+while retaining the ability to use existing ones. This work
+proposes COTEX, continual tool-space extension learning,
+that adds new tools at efficient adapter-level cost.
+CO-
+TEX locates two sets of parameter directions; One triggers
+a tool call and thereby opens a multi-turn reasoning tra-
+jectory, while the other determines which tool is chosen.
+The adapter of a new tool is restricted to the calling direc-
+tions that leave earlier tool choices unaffected by orthogo-
+nal constraint. We further introduce a protocol that con-
+verts specialist models’ existing task-specific annotations
+†Corresponding authors
+into verified tool-use trajectories. Experiments on two rep-
+resentative agents and three specialist tools show gains on
+nine vision-language benchmarks, with at most a 0.3-point
+drop on existing tools.
+1. Introduction
+Multimodal large language models (MLLMs) have rapidly
+evolved from passive visual understanding systems into
+agentic models capable of interacting with external envi-
+ronments. By integrating systematic operations into their
+reasoning process (e.g., code execution, search, and im-
+age cropping), recent multimodal agents such as Deep-
+Eyes [9, 34] and Metis [30] can actively acquire missing ev-
+idence beyond parametric inference alone. Existing works
+have primarily focused on teaching agents how to invoke
+and utilize external tools.
+In practice, however, the tool set is rarely fixed. Many vi-
+1
+arXiv:2611.23810v1  [cs.AI]  18 Nov 2026
+
+
+sion tasks are best solved by specialist models, and stronger
+specialists continue to appear. As illustrated in Fig. 1, an
+agent limited to cropping, search, and code often misreads
+scene text, miscounts objects, and misjudges relative depth.
+Incorporating such tools (e.g., OCR model, a detector, or
+a depth estimator) after the agent has already been trained,
+which we refer to as continual tool-space extension learn-
+ing, is therefore a natural requirement for a scalable agent.
+Integrating newly available tools into an already trained
+agent introduces a new challenge. Existing options sit at
+two ends of a trade-off between cost and retention.
+A
+straightforward approach is agent full training, which re-
+runs SFT and RL over the expanded tool space, on newly
+induced trajectories with a novel tool. Its cost, however,
+grows with every tool that is added.
+Parameter-efficient
+fine-tuning (PEFT) [10] avoids this cost, yet an adapter
+trained only on the new tool overwrites the directions the
+agent relies on for existing tools (i.e., catastrophic forgetting
+problem) [11, 18]. Consequently, a practical agent requires
+both efficient updates and intact existing tools.
+In this paper, we propose a COntinual Tool-space
+EXtension learning (COTEX). COTEX is built on the
+premise that tool use involves two distinct decisions. Ini-
+tiating a tool call reflects the judgment that the evidence at
+hand is insufficient to answer, which is common to every
+tool. Selecting a tool determines what evidence is needed
+next, which is specific to each tool.
+A new tool should
+therefore reuse the former and leave the latter untouched.
+COTEX applies SVD to the weight displacement between
+the agent and its base MLLM, then ranks the resulting di-
+rections by their gradient sensitivity on a small calibration
+set. Directions sensitive to call initiation form the shared
+tool-call subspace. Within it, directions sensitive to the se-
+lection of existing tools are marked as protected. Each new
+tool is learned as a low-rank adapter that lies inside the
+shared subspace while having orthogonal directions to the
+protected directions. The adapter thus inherits the judgment
+of when evidence is insufficient, while the choice among
+existing tools is left intact.
+Learning the adapter still requires tool-use trajectories,
+which are rarely available for a newly released model. We
+therefore introduce a general protocol that repurposes ex-
+isting task-specific supervision into such trajectories. Each
+tool corresponds to a well-defined task for which annotated
+data already exist, such as bounding boxes for a detector or
+depth maps for a depth estimator. These annotations spec-
+ify what a correct tool output should be, but they do not de-
+scribe how an agent should invoke the tool and use its out-
+put to answer a question. Our protocol bridges this gap with
+self-generated trajectories. The agent is prompted to invoke
+the tool on examples from its native dataset, and a task-
+specific verifier retains only the trajectories whose final pre-
+dictions agree with the original annotations. Through train-
+ing on these trajectories, the agent learns to decide whether
+to use the tool and how to invoke it on its own.
+Extensive experiments demonstrate that COTEX effec-
+tively grows two agents with three tools, including object
+detector [16], OCR [5], and depth estimator [31]. With only
+about 1K self-generated demonstrations per tool, COTEX
+improves performance across benchmarks requiring OCR,
+object detection, and depth estimation, while largely pre-
+serving the original agent’s visual perception and reasoning
+capabilities.
+In summary, this work provides key contributions:
+• We formulate continual tool-space extension, where a
+multimodal agent acquires new specialist tools while re-
+taining existing ones.
+• We propose COTEX, which identifies the protected tool-
+sensitive parameters and learns each new tool orthogo-
+nally to it within the shared tool-call subspace.
+• We introduce a training protocol that converts native task
+annotations into verified tool-use trajectories, and demon-
+strate across 10 benchmarks that COTEX acquires spe-
+cialized capabilities through parameter-efficient updates
+while preserving general visual perception performance.
+2. Related Work
+2.1. Multimodal Agents
+In general, multimodal agents [7, 34] have built on MLLMs
+by explicitly executing image processing, computation, and
+information retrieval programs into the reasoning process.
+Early models [7, 23] have generated executable program
+code in scripts, while GPT4Tools [32] and LLaVA-Plus
+[15] have learned to invoke predefined tools through in-
+struction tuning within their reasoning chain. Recently, re-
+inforcement learning (RL)-based optimization [21] has im-
+proved the scalability of tool-use in agents [9, 30, 34]. For
+instance, DeepEyesV2 [9] integrates visual operations, code
+execution, and external search into a unified reasoning pol-
+icy. Meanwhile, Metis [30] addresses tool overuse by de-
+coupling task correctness from interaction efficiency and
+discouraging redundant tool calls among successful trajec-
+tories. These approaches substantially advance the acqui-
+sition and utilization of external tools, but mainly focus on
+improving tool use within a given interaction setting. Our
+work instead considers how the available tool space itself
+can be expanded after post-training while preserving previ-
+ously acquired tool-use behavior.
+2.2. Tool-Space Extension
+Tool invocation itself is learned quickly, yet sequential fine-
+tuning on a new tool erases previously learned ones almost
+entirely [11]. GeoPilot [35] repurposes existing task anno-
+tations to construct tool-use supervision, but trains with a
+predefined set of tools. Even though COLT [18] introduces
+a learnable tool codebook for single-turn API selection of
+2
+
+
+Figure 2. The overall training pipeline of COTEX.
+Video-LLMs, it still finetunes the full model for each new
+tool, without controlling interference in weight space. In-
+stead, we target agentic visual reasoning, in which the for-
+getting problem is mitigated by restricting new tool updates
+to directions within the shared tool-call subspace that are
+orthogonal to previously learned tool-selection directions.
+2.3. Subspace Isolation and Adaptation
+Constraining parameter updates to a subspace adds new ca-
+pabilities while limiting interference with existing knowl-
+edge [3, 10]. Recently, Iso-CTS [20] identifies common and
+task-specific subspaces from weight differences for model
+merging, while DiFT [33] identifies capability-sensitive pa-
+rameters from activation changes for selective fine-tuning.
+Meanwhile, O-LoRA [27] and KeepLoRA [19] have con-
+strained low-rank updates to be orthogonal to previously
+acquired knowledge, while LoDA [8] has separated shared
+and task-specific subspaces to balance knowledge transfer
+and isolation.
+Unlike prior orthogonal adaptation meth-
+ods [19, 27], which steer new updates away from the domi-
+nant directions of the model, COTEX places them inside the
+dominant tool-call directions and excludes only what gov-
+erns existing tool selection.
+3. Method
+3.1. Problem Statement and Overview
+Let πθ denote a multimodal agent obtained by post-training
+a base MLLM with parameters θ⋆on a tool set Told
+(e.g., cropping, Python execution, and search). New tools
+{g1, . . . , gK} arrive sequentially, where each gk is a frozen
+specialist model accessed through an executable interface.
+When gk arrives, the goal is to enable πθ to invoke it while
+retaining the use of Told and of the previously added tools
+{g1, . . . , gk−1}. For efficient training, each tool is acquired
+through a dedicated low-rank update.
+As illustrated in Fig. 2, COTEX consists of three com-
+ponents. First, existing supervision for the task performed
+by gk is converted into a set of verified tool-use trajectories
+(Sec. 3.2). Second, we locate the directions that drive call
+initiation, which might be updateable, and those that deter-
+mine tool selection, which might be protected (Sec. 3.3).
+Third, new tools are learned via a low-rank adapter inside
+the shared tool-call subspace while remaining orthogonal to
+protected tool-selection directions (Sec. 3.4).
+3.2. Task-Specific Models as Expandable Tools
+A robust model gk tailored for a specific computer vision
+task (e.g., object detection, OCR, and monocular depth esti-
+mation) could serve as a novel tool to employ an external ca-
+3
+
+
+pability on a multimodal agent. Integrating a new tool gk re-
+quires trajectories that show when to call it, how to form its
+arguments, and how to use its observation. Prior work syn-
+thesizes such trajectories with strong teacher model (e.g.,
+GPT [9] or Gemini [25]), which is costly and ties data qual-
+ity to the teacher. We observe that the annotated dataset of
+gk already supplies the two ingredients a teacher would oth-
+erwise provide. Its inputs are precisely the cases in which
+gk is useful. Its ground-truths tell whether a final answer is
+correct. With both in hand, trajectories need not be written
+by a teacher. The agent attempts each example with access
+to gk, and only the attempts whose final answer matches the
+ground-truths are kept.
+Concretely, for an image input xi, the agent emits a call
+ci, receives the observation oi from executing gk, and pro-
+duces a prediction ˆyi. A task-specific verifier Vk, imple-
+mented with rule-based criteria or an external judge, com-
+pares a prediction ˆyi with yi. Only trajectories τi verified as
+correct are retained in a task dataset,
+Dk = {(xi, τi) | Vk(ˆyi, yi) = 1} ,
+(1)
+where Vk returns a binary verification result. The instruc-
+tion templates and verifier configurations for each task are
+provided in Appendix A.3. This construction allows ex-
+isting task-specific supervision to serve directly as training
+data for tool integration.
+3.3. Low-Rank Structure of Tool-Call Sensitivity
+Introducing new tools requires adapting an existing agent
+without disrupting its previously acquired capabilities.
+However, unconstrained parameter updates may disable
+tool-use, reasoning, and perception capabilities. A natural
+remedy is to identify a shared subspace associated with tool-
+call behavior and protect the directions within it that are re-
+sponsible for selecting existing tools. We therefore investi-
+gate whether tool-call behavior is associated with a compact
+subspace of the parameter changes introduced during agent
+training.
+For each adapted linear projection W ℓin the LLM, ex-
+cluding vision-specific modules and the language head, we
+compute singular value decomposition (SVD) for weight
+displacement,
+∆W ℓ= W ℓ
+θ −W ℓ
+θ⋆= U ℓ
+∆ΣℓV ℓ⊤,
+(2)
+where U ℓ
+∆∈Rdout×d∆contains the left singular vectors of
+the post-training displacement, with d∆= min(dout, din).
+These directions reflect every change introduced by post-
+training, including general reasoning, so not all of them
+concern tool use. The sensitivity of tool-call behavior to
+each direction is therefore measured separately.
+For a calibration trajectory i, let Ii denote the set of tar-
+get token positions at which the loss is evaluated. The cal-
+ibration loss Li is the mean negative log-likelihood of the
+20
+22
+24
+26
+28
+210
+212
+Rank r
+0.0
+0.2
+0.4
+0.6
+0.8
+0.88
+0.97
+1.0
+Avg. Δ Grad. Energy (Er/Etotal)
+DeepEyesV2
+Metis
+Figure 3. Low-rank retention rate of tool-call gradient energy.
+Gradients of the tool-call loss are projected onto the top-r tool-
+sensitive directions identified by C(U ℓ
+∆, Lcall) within the left
+singular-vector subspace of ∆W ℓ, and the retained energy ratio
+Er/Etotal is averaged over layers. At r=64, under 2% of the full
+rank, the projection retains 88% of the energy for DeepEyesV2
+and 97% for Metis.
+target tokens in Ii under πθ, conditioned on the preceding
+interaction history:
+Li = −1
+|Ii|
+X
+t∈Ii
+log πθ(yt | h<t),
+(3)
+where yt is the token at position t and h<t is the preceding
+interaction history, including tool observations. A trajec-
+tory often contains more than one tool call. For instance, an
+agent may crop a region, inspect it, and then call a numeric
+calculator. Therefore, the trajectory has two positions where
+a call is initiated and two positions where a tool is named.
+In other words, Lcall is evaluated at positions that initiate
+a tool call (e.g., <code>, <tool call>), capturing when
+the agent decides to invoke a tool. Ltool is evaluated at po-
+sitions that specify the selected tool (e.g., crop, search,
+image search), capturing which tool the agent chooses.
+Gradient-based tool sensitivity within an orthonormal
+basis U is defined as
+C(U, L) = 1
+N
+N
+X
+i=1
+
+U ⊤∂Li
+∂W ℓ
+ 
+U ⊤∂Li
+∂W ℓ
+⊤
+,
+(4)
+where N is the number of calibration trajectories. Fig. 3
+shows the cumulative gradient energy captured by the lead-
+ing eigenvectors of C(U ℓ
+∆, Lcall), averaged across layers.
+The result supports our hypothesis that tool-call sensitiv-
+ity is concentrated in a low-rank subspace across different
+agents [9, 30]. We next explain how to learn new tools
+within this shared subspace while remaining orthogonal to
+directions associated with existing tool selection.
+4
+
+
+3.4. Orthogonal Tool Space Update
+To prevent interference between new tool usability and
+old-tool application capability, we constrain new tool up-
+dates to their remaining orthogonal subspace [19, 27].
+Specifically, COTEX’s design departs from subspace-
+constrained adaptation such as KeepLoRA [19] in two
+respects.
+KeepLoRA [19] decomposes the pre-trained
+weights and writes new knowledge into the residual sub-
+space, away from their principal components.
+COTEX
+decomposes the post-training displacement rather than the
+weights themselves, ranks directions by their gradient sen-
+sitivity to tool-call behavior rather than by singular value
+magnitude, and places new tools inside the shared tool-call
+subspace. Within this subspace, directions associated with
+existing tool selection are excluded from new-tool adapta-
+tion. For notational simplicity, we omit the layer index ℓin
+the following.
+Shared tool-call basis. Specifically, given a symmetric ma-
+trix C by Eq. (4), let Q[j](C) denote the eigenvectors asso-
+ciated with its j largest eigenvalues. We define dcall as the
+dimensionality of the tool-call-sensitive subspace identified
+by C(U∆, Lcall). We construct an orthonormal basis for the
+shared tool-call directions as
+Ucall = U∆Q[dcall] (C(U∆, Lcall)) .
+(5)
+The columns of Ucall form an orthonormal basis within the
+dominant displacement subspace.
+Protected tool-selection basis. Within this shared subspace
+Ucall, we further identify directions sensitive to selecting
+previously learned tools,
+Uold = UcallQ[r] (C(Ucall, Ltool)) ,
+(6)
+This hierarchical construction selects the protected direc-
+tions within the shared tool-call subspace, leaving the re-
+maining directions available for new-tool adaptation.
+Constrained new-tool adaptation.
+For a newly intro-
+duced tool gk, let U<k be the accumulated orthonormal ba-
+sis of protected tool-selection directions, initialized as Uold.
+Since these directions lie within the shared tool-call sub-
+space, the projector onto the available adaptation space is
+Pk = UcallU ⊤
+call −U<kU ⊤
+<k.
+(7)
+Let R<k be an orthonormal basis for the range of Pk, sat-
+isfying R<kR⊤
+<k = Pk. We employ a new tool’s low-rank
+adapter [10] as
+∆Wk = skR<kBkAk,
+(8)
+where sk is the scaling factor, and the fixed basis R<k con-
+fines every update to the shared tool-call subspace and ex-
+cludes the accumulated protected directions. ∆Wk has to
+be orthogonal to the accumulated protected tool-selection
+directions, satisfying U ⊤
+<k∆Wk = 0.
+Only Bk and Ak
+are optimized with the verified tool-use trajectories Dk de-
+scribed in Sec. 3.2. Note that tool observations are included
+in the interaction history but excluded from the prediction
+targets.
+3.5. Training for Tool Utilization
+SFT. For each newly introduced tool gk, the agent learns
+on the verified tool-use trajectories Dk by SFT. We mini-
+mize the negative log-likelihood of the assistant-generated
+tokens, including reasoning, tool invocations, and final an-
+swers, conditioned on the preceding interaction history.
+Tool observations are included in the history but excluded
+from the prediction targets. During SFT, we freeze previ-
+ously learned adapters, and the agent backbone. The result-
+ing updates are therefore confined to the available tool-call
+space and remain orthogonal to the accumulated protected
+tool-selection directions.
+RL. After SFT establishes basic tool-use capabilities, we
+further optimize the agent through reinforcement learning
+to improve when and how to utilize newly introduced tools.
+Following Metis [30], we adopt Hierarchical Decoupled
+Policy Optimization (HDPO), which separately computes
+advantages for task outcomes and tool-use efficiency. The
+outcome reward combines task accuracy and format com-
+pliance with weights wacc and wfmt, while the efficiency re-
+ward favors fewer tool interactions among correct rollouts.
+The resulting advantages are optimized through
+LRL = LGRPO(Advout) + weffLGRPO(Adveff),
+(9)
+where Advout and Adveff denote the independently com-
+puted outcome and efficiency advantages, respectively, and
+weff controls the contribution of tool-use efficiency. Dur-
+ing optimization, we update only the task-specific LoRA
+adapter while keeping the remaining adapters and backbone
+frozen.
+Continual protection. After learning Ak and Bk, we eval-
+uate its tool-selection calibration loss Ltool,k on the adapted
+agent and extract the corresponding sensitive directions
+within the available adaptation space:
+Uk = R<kQ[r] (C(R<k, Ltool,k)) .
+(10)
+We append Uk to the accumulated protected basis U<k and
+use the updated basis U≤k to constrain adaptation for sub-
+sequent tools. For the next tool, we set U<k+1 = U≤k and
+recompute the available projector using Eq. (7). This pro-
+cedure progressively reserves tool-selection-sensitive direc-
+tions while allowing subsequent tools to adapt within the
+remaining shared tool-call directions.
+5
+
+
+Table 1. Performance comparisons on visual perception benchmarks, including VStar [28] and HRBench [26], and spatial reasoning
+benchmarks, including TreeBench [24], MultihopSpatial [13], and MC-Bench [29]. The best and second-best scores in each column are
+shown in bold and underlined, respectively.
+Method
+VStar
+HRbench4K
+HRbench8K
+TreeBench
+MultihopSpatial
+MC-Bench
+Qwen2.5-VL
+75.3
+65.5
+62.1
+37.0
+2.9
+14.7
+DeepEyesV2
+81.7
+76.6
+71.3
+43.2
+12.4
+38.4
++ Prompting
+82.2
+73.5
+69.3
+41.7
+10.2
+27.1
++ Finetuning
+75.9
+74.9
+70.4
+40.5
+10.8
+45.3
++ COTEX
+83.3
+76.3
+71.4
+43.5
+17.4
+50.6
+Table 2. Performance comparisons on text-rich VL benchmarks, including SEED2Plus [14], TextVQA [22], OCRBench [17] and depth
+perception benchmarks, including BLINK [6], HardBLINK [2]. ‘HB(#points)’ denotes the number of comparison points in HardBLINK.
+Method
+SEED2Plus
+TextVQA
+OCRBench
+BLINK
+HB(3)
+HB(4)
+HB(5)
+Qwen2.5-VL
+68.8
+72.0
+80.6
+47.6
+37.1
+29.0
+15.3
+DeepEyesV2
+69.8
+76.6
+80.4
+41.1
+30.7
+21.0
+19.4
++ Prompting
+69.3
+76.7
+80.1
+62.1
+38.7
+27.4
+26.6
++ Finetuning
+69.4
+76.7
+80.9
+58.1
+43.5
+32.3
+25.0
++ COTEX
+69.4
+76.9
+82.5
+87.1
+95.2
+85.5
+88.7
+4. Experiments
+4.1. Experimental Setup
+Agent and tool space.
+We use DeepEyesV2 [9], built
+on Qwen2.5-VL-7B [1], as our primary post-trained mul-
+timodal agent and report additional results on Metis [30] in
+Sec. 4.4 and Appendix. We sequentially extend the agent
+with three frozen vision specialists accessed through exe-
+cutable interfaces: SVTRv2 [5] for scene text recognition
+(OCR), GroundingDINO [16] for open-set object detection,
+and DepthAnything [31] for monocular depth estimation.
+Training data. Following Sec. 3.2, we generate multi-turn
+trajectories from annotated datasets for the corresponding
+tasks and retain only rollouts verified by rule-based checks.
+Each verified set is randomly partitioned into disjoint SFT
+and RL splits: ICDAR 2015 [12] yields 1,463 SFT and 166
+RL examples for OCR, Ref-Adv-s [4] yields 739 SFT and
+87 RL examples for object detection, and UniQA-3D [36]
+yields 834 SFT and 77 RL examples for relative depth. Ev-
+ery retained trajectory contains intermediate reasoning, tool
+invocation, returned tool observations, and a verified final
+answer.
+Calibration set. For the initial shared tool-call and pro-
+tected tool-selection bases (Sec. 3.4), we compute the de-
+coupled sensitivities in Eq. (4) over publicly released tool-
+use trajectories of the frozen initial agent. During sequen-
+tial extension, selection-sensitive directions for each newly
+learned tool are estimated on its verified SFT trajectories.
+All calibration samples are disjoint from benchmarks.
+Benchmarks.
+We evaluate four capability groups in
+the main text:
+(1) high-resolution visual perception on
+V*Bench [28] and HRBench [26] to test retention of the
+native cropping tool, (2) text-rich visual understanding
+on SEED-Bench-2-Plus [14], TextVQA [22], and OCR-
+Bench [17], (3) spatial reasoning and visual grounding on
+TreeBench [24], MultihopSpatial [13], and MC-Bench [29],
+and (4) relative-depth perception on BLINK [6] and multi-
+point HardBLINK [2]. Retention on eight additional math-
+ematical reasoning, visual search, and factuality VQA
+benchmarks is reported in the Appendix. All evaluations
+follow each benchmark’s standard protocol and metric.
+Baselines. We compare COTEX against training-free In-
+Context Prompting and three sequential LoRA adaptation
+methods. Prompting prepends tool schemas and verified
+demonstrations to the input prompt while keeping all model
+weights frozen.
+Naive SFT sequentially trains uncon-
+strained per-tool LoRA adapters on the verified trajectories.
+O-LoRA [27] penalizes subspace overlap between new and
+prior adapters, whereas KeepLoRA [19] projects new up-
+dates into the residual subspace orthogonal to pre-trained
+weight principal components and the dominant feature di-
+rections of previous tasks. All adaptation baselines share
+identical training trajectories, LoRA ranks, and optimiza-
+tion budgets.
+Implementation details.
+We sequentially train tool-
+specific LoRA adapters for OCR, object detection, and
+depth estimation, each with rank r = 64 and scaling fac-
+tor α = 128. During SFT, each adapter is trained for one
+epoch with a constant learning rate of 1 × 10−6, a global
+batch size of 8, and a maximum sequence length of 4,096
+tokens. We then apply HDPO [30] with group size N = 16,
+learning rate 1 × 10−6, reward weights wacc = 0.9 and
+wfmt = 0.1, and efficiency weight weff = 0.15. RL rollouts
+use temperature 1.0, top-p 1.0, unrestricted top-k (k = −1),
+6
+
+
+VStar
+HRBench 8K
+MultihopSpatial
+MC-Bench
+SEED2-Plus
+OCRBench
+BLINK
+HardBLINK (3/4/5)
+VStar
+HRBench 8K
+MultihopSpatial
+MC-Bench
+SEED2-Plus
+OCRBench
+BLINK
+HardBLINK (3/4/5)
+DeepEyesV2
+COTEX
+Crop
+Numerical analysis
+Mark
+Other Python
+OCR
+Detection
+Depth
+Figure 4. Distribution of tool calls on each benchmark before and after training with COTEX.
+up to 10 interaction turns, and a 300-second tool timeout.
+4.2. Main Results
+Visual perception and spatial reasoning. Tab. 1 presents
+visual perception and spatial reasoning performance on six
+evaluation settings. On benchmarks requiring the existing
+cropping tool (i.e., VStar, HRbench), COTEX maintains
+or slightly improves performance relative to the original
+agent. These results demonstrate that COTEX effectively
+preserves the visual perception capabilities of the original
+agent.
+Moreover, compared with DeepEyesV2, COTEX
+consistently improves performance across all three spa-
+tial reasoning benchmarks, which require object grounding.
+COTEX especially achieves gains of 5.0 and 12.2 points
+on MultihopSpatial and MC-Bench, respectively. Interest-
+ingly, we empirically found that the substantial gain on MC-
+Bench is driven by the detection tool resolving challenging
+samples that the original agent failed to solve.
+Text-oriented understanding.
+The left part of Tab. 2
+reports performance on text-oriented multimodal bench-
+marks.
+Compared with DeepEyesV2, COTEX improves
+OCRBench accuracy by 2.1 points, from 80.4 to 82.5, with
+increased OCR tool usage as shown in Fig. 4, while also
+improving TextVQA accuracy from 76.6 to 76.9 and main-
+taining comparable performance on SEED-Bench-2-Plus.
+These results indicate that COTEX retains previously ac-
+quired text-understanding capabilities while benefiting from
+the newly introduced OCR tool.
+Relative-depth perception. Tab. 2 presents relative-depth
+reasoning performance on BLINK and HardBLINK. Com-
+pared with DeepEyesV2, COTEX substantially improves
+BLINK accuracy from 41.1 to 87.1. More notably, COTEX
+achieves accuracies of 95.2, 85.5, and 88.7 on the three-,
+four-, and five-point HardBLINK benchmarks, respectively,
+outperforming DeepEyesV2 by 64.5, 64.5, and 69.3 points.
+These substantial improvements demonstrate the effective-
+ness of incorporating specialized depth estimation into mul-
+timodal reasoning, particularly for challenging multi-point
+depth comparisons.
+4.3. Tool Call Distribution
+Fig. 4 shows how COTEX changes tool selection across
+benchmarks. On OCRBench, the agent adopts the OCR tool
+while reducing the proportion of calls to other Python oper-
+ations. The shift is particularly pronounced on BLINK and
+HardBLINK, where depth estimation accounts for nearly all
+tool calls after training, replacing the previous reliance on
+numerical analysis. Meanwhile, crop remains the most fre-
+quently invoked tool on VStar and HRBench 8K, and mark
+continues to account for a substantial share of calls on Mul-
+tihopSpatial.
+These patterns suggest that COTEX incor-
+porates new specialist tools selectively across benchmarks
+while continuing to use existing tools.
+4.4. Ablation Studies
+Adaptation methods and sequential extension.
+Tab. 3
+compares COTEX with Naive SFT, O-LoRA [27], and
+KeepLoRA [19] under sequential tool-space extension. All
+methods use identical tool-use trajectories, LoRA con-
+figurations, and optimization budgets.
+Across all exten-
+sion stages, COTEX achieves the highest V*Bench perfor-
+mance, retaining 80.6 after integrating all three tools, com-
+pared with 75.9, 78.0, and 74.3 for Naive SFT, O-LoRA,
+and KeepLoRA, respectively. For newly acquired capabil-
+ities, COTEX achieves the highest OCR accuracy of 46.4
+after the first extension and the highest depth accuracy of
+93.5 after the final extension, surpassing KeepLoRA by 6.5
+points on depth estimation. Although detection accuracy
+decreases after the depth extension, these results demon-
+strate the effectiveness of COTEX in preserving general
+visual perception while acquiring specialized capabilities
+through sequential adaptation.
+7
+
+
+<think>The OCR function identified the number as 4053. Based on the 
+image and the OCR result, the number in the image is 4053.</think>
+<answer>4053</answer>"
+Turn 1
+OCRBench
+Q. What is written in the image?
+GT. 4053
+Tool Server
+{"text":"4053",
+"score":0.73,
+"model":"SVTRv2-B"} 
+OCR Model
+ocr_result = ocr(image_1)
+print(ocr_result)
+<think>The image appears to be a close-up of a handwritten number. To 
+identify the number, I will use the OCR function to recognize the text in 
+the image.</think>
+Turn 0
+(a) OCR
+<think>The `detect_objects` function call results indicate that the dog is 
+located at approximately (1454, 1317) and the motorcycle is located at 
+approximately (683, 961). Based on these coordinates, the motorcycle is 
+to the left of the dog. Therefore, the answer is left.</think>
+<answer>A</answer>
+Turn 1
+VStar
+Q. Is the motorcycle on the left or right 
+side of the dog?
+A. Left(GT) B. right
+Tool Server
+Detection Model
+Dog detections: {'detections': [{'id': 1, 'bbox': 
+[1454.248, 1317.728, 1552.529, 1393.372], 'score': 
+0.667}]
+Motorcycle detections: {'detections': [{'id': 1, 'bbox': 
+[683.08, 961.582, 826.632, 1067.109], 'score': 
+0.657}]
+dog_detections = detect_objects(image_1, class_name="dog")
+print(f"Dog detections: {dog_detections}")
+motorcycle_detections = detect_objects(image_1, class_name="motorcycle")
+print(f"Motorcycle detections: {motorcycle_detections}")
+<think>To determine whether the motorcycle is on the left or right side 
+of the dog, I need to first locate the dog and the motorcycle in the 
+image..</think>
+Turn 0
+(b) Object detection
+<think>The result shows that the inverse depth of point A is 130.1, and 
+the inverse depth of point B is 69.9. Since a larger inverse depth value 
+indicates a closer position to the camera, point A is closer to the 
+camera.</think>
+<answer>A is closer</answer>"
+Turn 1
+BLINK
+Q. Which point is closer to the camera?
+A. A is closer(GT)  B. B is closer
+points = {'A': (113, 189), 'B': (392, 189)}
+result = depth_at_points(image_1, points=points)
+print(result)
+Tool Server
+{'image_size': [504, 364], 
+'coordinate_system': 'pixel (x,y) of the 
+supplied PIL image’, 
+'inverse_depth': {'A': 130.1, 'B': 69.9}, 
+'near_to_far': ['A', 'B’], 
+'closer_point': 'A’, 
+'larger_is_closer': True}
+Depth Model
+<think>To determine which point is closer to the camera, we need to 
+compare the inverse depths of points A and B. First, I will measure the 
+inverse depths of both points A and B.</think>
+Turn 0
+(c) Depth estimation
+Figure 5. Qualitative examples of newly introduced tool capabilities. Each example illustrates the agent’s reasoning, tool invocation,
+returned observation, and final prediction. More examples are in Appendix.
+Table 3. Comparison of adaptation methods under sequential tool-
+space extension. Each stage cumulatively introduces OCR (+O),
+detection (+G), and depth (+D). All values are accuracies (%).
+Method
+Stage
+VStar
+OCR
+Detection
+Depth
+DeepEyesV2
+Initial
+81.7
+–
+–
+–
+Finetuning
++O
+79.1
+31.9
+–
+–
++G
+75.9
+41.6
+50.6
+–
++D
+75.9
+44.0
+47.1
+64.9
+O-LoRA
++O
+79.1
+31.9
+–
+–
++G
+75.4
+39.8
+50.6
+–
++D
+78.0
+42.2
+51.7
+64.9
+KeepLoRA
++O
+79.6
+40.4
+–
+–
++G
+74.9
+36.7
+54.0
+–
++D
+74.3
+43.4
+56.3
+87.0
+COTEX
++O
+81.7
+46.4
+–
+–
++G
+83.8
+45.8
+50.6
+–
++D
+80.6
+42.2
+35.6
+93.5
+Table 4. Effect of before/after COTEX with different initial agents.
+Performance on other benchmarks is in Appendix.
+Initial Agent
+Method
+VStar
+HR4K
+HR8K
+DeepEyesV2
+Initial
+81.7
+76.6
+71.3
+COTEX
+83.3
+76.3
+71.4
+Metis
+Initial
+90.6
+79.0
+78.6
+COTEX
+92.5
+80.6
+79.5
+Different initial agents. To investigate the generalizabil-
+ity of COTEX, we apply our framework to two post-trained
+multimodal agents, DeepEyesV2 [9] and Metis [30]. As
+shown in Tab. 4, COTEX improves V*Bench accuracy by
+1.6 points for DeepEyesV2 while maintaining compara-
+ble HRBench performance. Similarly, applying COTEX to
+Table 5. Effectiveness on SFT and RL from the official Deep-
+EyesV2 weights. Call denotes the tool invocation rate (%).
+Stage
+VStar
+OCR
+Detection
+Depth
+Acc.
+Call
+Acc.
+Call
+Acc.
+Call
+Initial
+81.7
+–
+–
+–
+–
+–
+–
++ SFT
+80.6
+42.2
+28.9
+35.6
+32.2
+93.5
+100.0
++ RL
+83.3
+44.0
+38.0
+47.1
+82.8
+74.0
+100.0
+Metis improves V*Bench accuracy from 90.6 to 92.5 and
+HRBench accuracy by 1.6 and 0.9 points at 4K and 8K res-
+olutions, respectively. These results demonstrate that CO-
+TEX can extend different post-trained agents while preserv-
+ing their previously acquired visual perception capabilities.
+SFT & RL. We further analyze the contributions of SFT
+tool integration and subsequent RL in Tab. 5.
+Follow-
+ing SFT, RL improves VStar accuracy up to 83.3, surpass-
+ing the initial agent’s performance of 81.7. On the task-
+specific examples reserved for RL training, optimization
+further improves OCR and detection accuracies by 1.8 and
+11.5 points, respectively. In particular, detection tool invo-
+cation increases from 32.2% to 82.8%, accompanied by an
+accuracy improvement from 35.6 to 47.1. In contrast, depth
+accuracy decreases from 93.5 to 74.0 despite an unchanged
+tool invocation rate of 100.0%. These results show that RL
+improves tool utilization and general visual perception per-
+formance.
+4.5. Qualitative Results
+Fig. 5 presents representative tool-use trajectories for OCR,
+object detection, and depth estimation.
+Each example
+shows how the agent invokes a specialized tool to acquire
+additional visual evidence and incorporates its observations
+into the final prediction. These examples complement the
+8
+
+
+quantitative results by demonstrating how newly introduced
+tools support task-specific multimodal reasoning.
+5. Conclusion
+We introduce COTEX, a continual tool space extension
+learning framework for scalable multimodal agents. CO-
+TEX recovers two sets of directions to derive the initiation
+of a tool call, and to determine which tool is chosen. Each
+new tool is learned as a low-rank adapter inside the former
+and orthogonal to the latter. Therefore, the shared invoca-
+tion ability is reused while existing tool choices are left in-
+tact. Its training data come from existing annotated datasets
+for each tasks, with no teacher model involved. In our ex-
+periments, the agents gained the new capabilities with al-
+most no loss on the tools they already used.
+LLM Usage Statement
+We used OpenAI ChatGPT to assist with experimental code
+development, LaTeX formatting, and language editing of
+the manuscript. All AI-assisted code and manuscript con-
+tent were reviewed and verified by the authors. We take full
+responsibility for the final content of this work, including
+all experimental results, text, and artifacts.
+References
+[1] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang,
+Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie
+Wang, Jun Tang, et al. Qwen2.5-VL technical report.
+arXiv preprint arXiv:2502.13923, 2025.
+[2] Mahtab Bigverdi, Zelun Luo, Cheng-Yu Hsieh, Ethan
+Shen, Dongping Chen, Linda G. Shapiro, and Ran-
+jay Krishna. Perception tokens enhance visual reason-
+ing in multimodal language models. In CVPR, pages
+3836–3845, 2025.
+[3] Tim Dettmers, Artidoro Pagnoni, Ari Holtzman, and
+Luke Zettlemoyer.
+QLoRA: Efficient finetuning of
+quantized llms. In NeurIPS, 2023.
+[4] Qihua Dong, Kuo Yang, Lin Ju, Handong Zhao, Yitian
+Zhang, Yizhou Wang, Huimin Zeng, Jianglin Lu, and
+Yun Fu. Ref-Adv: Exploring MLLM visual reasoning
+in referring expression tasks. In ICLR, 2026.
+[5] Yongkun Du, Zhineng Chen, Hongtao Xie, Caiyan Jia,
+and Yu-Gang Jiang. SVTRv2: CTC beats encoder-
+decoder models in scene text recognition. In ICCV,
+pages 20147–20156, 2025.
+[6] Xingyu Fu, Yushi Hu, Bangzheng Li, Yu Feng, Haoyu
+Wang, Xudong Lin, Dan Roth, Noah A. Smith, Wei-
+Chiu Ma, and Ranjay Krishna. BLINK: Multimodal
+large language models can see but not perceive. In
+ECCV, 2024.
+[7] Tanmay Gupta and Aniruddha Kembhavi. Visual pro-
+gramming: Compositional visual reasoning without
+training. In CVPR, pages 14953–14962, 2023.
+[8] Lingfeng He, De Cheng, Huaijie Wang, Xi Yang, Nan-
+nan Wang, and Xinbo Gao. Task-driven subspace de-
+composition for knowledge sharing and isolation in
+lora-based continual learning. In Proceedings of the
+43rd International Conference on Machine Learning,
+pages 41172–41194. PMLR, 2026.
+[9] Jack Hong, Chenxiao Zhao, Chenglin Zhu, Weiheng
+Lu, Guohai Xu, and Xing Yu. DeepEyesV2: Toward
+agentic multimodal model. In ICLR, 2026.
+[10] Edward J. Hu, Yelong Shen, Phillip Wallis, Zeyuan
+Allen-Zhu, Yuanzhi Li, Shean Wang, Lu Wang, and
+Weizhu Chen. LoRA: Low-rank adaptation of large
+language models. In ICLR, 2022.
+[11] Jerry Huang, Prasanna Parthasarathi, Mehdi Reza-
+gholizadeh, and Sarath Chandar.
+Towards practi-
+cal tool usage for continually learning LLMs. arXiv
+preprint arXiv:2404.09339, 2024.
+[12] Dimosthenis Karatzas, Lluis Gomez-Bigorda, Angue-
+los Nicolaou, Suman Ghosh, Andrew Bagdanov,
+Masakazu Iwamura, Jiri Matas, Lukas Neumann, Vi-
+jay Ramaseshan Chandrasekhar, Shijian Lu, Faisal
+Shafait, Seiichi Uchida, and Ernest Valveny. ICDAR
+2015 competition on robust reading. In International
+Conference on Document Analysis and Recognition,
+pages 1156–1160, 2015.
+[13] Youngwan Lee, Soojin Jang, Yoorhim Cho, Seungh-
+wan Lee, Yong-Ju Lee, and Sung Ju Hwang. Multi-
+hopSpatial: Multi-hop compositional spatial reason-
+ing benchmark for vision-language model. In ECCV,
+pages 580–598, 2026.
+[14] Bohao Li, Yuying Ge, Yi Chen, Yixiao Ge, Ruimao
+Zhang, and Ying Shan. SEED-Bench-2-Plus: Bench-
+marking multimodal large language models with
+text-rich visual comprehension.
+arXiv preprint
+arXiv:2404.16790, 2024.
+[15] Shilong Liu, Hao Cheng, Haotian Liu, Hao Zhang,
+Feng Li, Tianhe Ren, Xueyan Zou, Jianwei Yang,
+Hang Su, Jun Zhu, Lei Zhang, Jianfeng Gao, and
+Chunyuan Li. LLaVA-Plus: Learning to use tools for
+creating multimodal agents. In ECCV, pages 126–142,
+2024.
+[16] Shilong Liu, Zhaoyang Zeng, Tianhe Ren, Feng Li,
+Hao Zhang, Jie Yang, Qing Jiang, Chunyuan Li,
+Jianwei Yang, Hang Su, Jun Zhu, and Lei Zhang.
+Grounding DINO: Marrying DINO with grounded
+pre-training for open-set object detection. In ECCV,
+pages 38–55, 2024.
+[17] Yuliang Liu, Zhang Li, Mingxin Huang, Biao Yang,
+Wenwen Yu, Chunyuan Li, Xu-Cheng Yin, Cheng-Lin
+Liu, Lianwen Jin, and Xiang Bai. OCRBench: On
+9
+
+
+the hidden mystery of ocr in large multimodal models.
+Science China Information Sciences, 67(12):220102,
+2024.
+[18] Yuyang Liu, Meng Cao, Xinyuan Shi, and Xiaodan
+Liang. COLT: Enhancing video large language models
+with continual tool usage. Transactions on Machine
+Learning Research, 2026.
+[19] Mao-Lin Luo, Zi-Hao Zhou, Yi-Lin Zhang, Yuanyu
+Wan, Min-Ling Zhang, and Tong Wei. Keeplora: Con-
+tinual learning with residual gradient adaptation. In
+ICLR, 2026.
+[20] Daniel Marczak, Simone Magistri, Sebastian Cygert,
+Bartłomiej Twardowski, Andrew D. Bagdanov, and
+Joost van de Weijer. No task left behind: Isotropic
+model merging with common and task-specific sub-
+spaces. In Proceedings of the 42nd International Con-
+ference on Machine Learning, pages 43177–43199.
+PMLR, 2025.
+[21] Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu,
+Junxiao Song, Xiao Bi, Haowei Zhang, Mingchuan
+Zhang, Y. K. Li, Y. Wu, and Daya Guo. DeepSeek-
+Math:
+Pushing the limits of mathematical rea-
+soning in open language models.
+arXiv preprint
+arXiv:2402.03300, 2024.
+[22] Amanpreet Singh, Vivek Natarajan, Meet Shah, Yu
+Jiang, Xinlei Chen, Dhruv Batra, Devi Parikh, and
+Marcus Rohrbach. Towards vqa models that can read.
+In CVPR, pages 8317–8326, 2019.
+[23] D´ıdac Sur´ıs, Sachit Menon, and Carl Vondrick.
+ViperGPT: Visual inference via python execution for
+reasoning. In ICCV, pages 11888–11898, 2023.
+[24] Haochen Wang, Xiangtai Li, Zilong Huang, Anran
+Wang, Jiacong Wang, Tao Zhang, Jiani Zheng, Sule
+Bai, Zijian Kang, Jiashi Feng, Zhuochen Wang, and
+Zhaoxiang Zhang. Traceable evidence enhanced vi-
+sual grounded reasoning: Evaluation and method. In
+ICLR, 2026.
+[25] Qixun Wang, Yang Shi, Letian Cheng, Zhuoran
+Zhang, Yan He, Yuqi Tang, Qi Zhang, Xinlei Yu,
+Ruizhe Chen, Tianrun Xu, Yuanxing Zhang, Pengfei
+Wan, Haotian Wang, and Xianghua Ying.
+Beacon:
+Knowing when and how to perform agentic visual rea-
+soning. arXiv preprint arXiv:2607.28595, 2026.
+[26] Wenbin Wang, Liang Ding, Minyan Zeng, Xiabin
+Zhou, Li Shen, Yong Luo, Wei Yu, and Dacheng Tao.
+Divide, conquer and combine: A training-free frame-
+work for high-resolution image perception in multi-
+modal large language models. In AAAI, pages 7907–
+7915, 2025.
+[27] Xiao Wang, Tianze Chen, Qiming Ge, Han Xia, Rong
+Bao, Rui Zheng, Qi Zhang, Tao Gui, and Xuanjing
+Huang.
+Orthogonal subspace learning for language
+model continual learning.
+In Findings of EMNLP,
+pages 10658–10671, 2023.
+[28] Penghao Wu and Saining Xie.
+V*: Guided visual
+search as a core mechanism in multimodal LLMs. In
+CVPR, pages 13084–13094, 2024.
+[29] Yunqiu Xu, Linchao Zhu, and Yi Yang. MC-Bench: A
+benchmark for multi-context visual grounding in the
+era of mllms. In ICCV, pages 17675–17687, 2025.
+[30] Shilin Yan, Jintao Tong, Hongwei Xue, Xiaojun Tang,
+Yangyang Wang, Kunyu Shi, Guannan Zhang, Ruix-
+uan Li, and Yixiong Zou.
+Act wisely: Cultivating
+meta-cognitive tool use in agentic multimodal models.
+arXiv preprint arXiv:2604.08545, 2026.
+[31] Lihe Yang, Bingyi Kang, Zilong Huang, Xiaogang
+Xu, Jiashi Feng, and Hengshuang Zhao. Depth any-
+thing: Unleashing the power of large-scale unlabeled
+data. In CVPR, pages 10371–10381, 2024.
+[32] Rui Yang, Lin Song, Yanwei Li, Sijie Zhao, Yixiao
+Ge, Xiu Li, and Ying Shan. GPT4Tools: Teaching
+large language model to use tools via self-instruction.
+In NeurIPS, 2023.
+[33] Xiaosong Yuan, Chen Shen, Shaotian Yan, Kaiyuan
+Liu, Xiaofeng Zhang, Sinan Fan, Liang Xie, Wenxiao
+Wang, Renchu Guan, Ying Wang, and Jieping Ye. Dif-
+ferential fine-tuning large language models towards
+better diverse reasoning abilities. In ICLR, 2026.
+[34] Ziwei Zheng, Minghao Yang, Jack Hong, Chenxiao
+Zhao, Guohai Xu, Le Yang, Chao Shen, and Xing Yu.
+DeepEyes: Incentivizing “thinking with images” via
+reinforcement learning. In ICLR, 2026.
+[35] Xuan Zhou, Xuefeng Wei, Zhi Qu, Yusuke Sakai,
+Hidetaka Kamigaito, and Taro Watanabe.
+A cross-
+domain tool-augmented vision–language framework
+for remote sensing image understanding.
+Remote
+Sensing, 18(10):1613, 2026.
+[36] Yiming Zuo, Karhan Kayan, Maggie Wang, Kevin
+Jeon, Jia Deng, and Thomas L. Griffiths.
+Towards
+foundation models for 3d vision:
+How close are
+we? In International Conference on 3D Vision (3DV),
+pages 1285–1296, 2025.
+10
