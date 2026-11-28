@@ -48,17 +48,17 @@
 <section class="dpr-home-dashboard-card dpr-home-report-card">
   <div class="dpr-home-dashboard-header">
     <div>
-      <span class="dpr-home-dashboard-kicker">2026-11-27</span>
+      <span class="dpr-home-dashboard-kicker">2026-11-28</span>
       <h3 class="dpr-home-dashboard-title">今日汇总</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">共 17 篇</strong>
+    <strong class="dpr-home-dashboard-count">共 18 篇</strong>
   </div>
   <dl class="dpr-home-dashboard-stats">
     <div class="dpr-home-dashboard-stat"><dt>累计更新</dt><dd>1 次</dd></div>
-    <div class="dpr-home-dashboard-stat"><dt>精读</dt><dd>6</dd></div>
+    <div class="dpr-home-dashboard-stat"><dt>精读</dt><dd>7</dd></div>
     <div class="dpr-home-dashboard-stat"><dt>速读</dt><dd>11</dd></div>
   </dl>
-  <p class="dpr-home-dashboard-body">最近更新：2026-11-27 02:57:17 UTC<br>状态：成功</p>
+  <p class="dpr-home-dashboard-body">最近更新：2026-11-28 01:46:19 UTC<br>状态：成功</p>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-brief-card">
   <div class="dpr-home-dashboard-header">
@@ -69,7 +69,9 @@
     <strong class="dpr-home-dashboard-count">AI</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<p>今日筛选17篇论文、精读6篇，重点聚焦搜索增强语言模型的信用分配与智能体跨轮自我改进评测。最值得看的是两篇9分工作：前者提出可验证的信用分配方法，后者用AstronautBench量化智能体的知识与证据积累。普通读者可先读这两篇精读，再浏览OpenKAGE等速读文章，把握智能体终身学习脉络。</p>
+<p>2026-11-28 日报共收录 18 篇（精读 7 篇、速读 11 篇），主线聚焦“递归自我改进”在机器人与智能体中的落地。</p>
+<p>最值得看的是两篇 9.0 分精读：Embodied-Harness 将递归自我改进用于机器人操作，另一篇则用小型开源模型集成证明“多样性可以胜过规模”。</p>
+<p>普通读者可先读这两篇 9.0 分文章，再按兴趣速读 8.0 分的 SIR-Agent、RemoteEvolver 等，重点看 agent harness 与技能增强如何真正提升任务表现。</p>
   </div>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-deep-card">
@@ -78,12 +80,12 @@
       <span class="dpr-home-dashboard-kicker">今日累计</span>
       <h3 class="dpr-home-dashboard-title">精读推荐</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">6 篇</strong>
+    <strong class="dpr-home-dashboard-count">7 篇</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="Evidence-Based Credit Assignment for Search-Augmented Language Models">Evidence-Based Credit Assignment for Search-Augmented Language Models</span></li><li><span class="dpr-home-dashboard-paper-title" title="AstronautBench: Measuring Agent Self-Improvement Across Episodes Through Knowledge, Evidence, and Progress">AstronautBench: Measuring Agent Self-Improvement Across Episodes Through Knowledge, Evidence, and Progress</span></li><li><span class="dpr-home-dashboard-paper-title" title="Improving the Improver: Semantic PID Control for Medical Agent Self-Improvement">Improving the Improver: Semantic PID Control for Medical Agent Self-Improvement</span></li></ul>
+<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="Embodied-Harness: Towards Recursive Self-Improvement for Robotic Manipulation">Embodied-Harness: Towards Recursive Self-Improvement for Robotic Manipulation</span></li><li><span class="dpr-home-dashboard-paper-title" title="Diversity over Scale: Recursive Self-Improvement with Ensembles of Small Open-Weight Models">Diversity over Scale: Recursive Self-Improvement with Ensembles of Small Open-Weight Models</span></li><li><span class="dpr-home-dashboard-paper-title" title="Blind to What They Can Fix: A Detection Gap in Self-Improving Agents">Blind to What They Can Fix: A Detection Gap in Self-Improving Agents</span></li></ul>
   </div>
-  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">search-rsi <strong>6</strong></span></div>
+  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">search-rsi <strong>7</strong></span></div>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-skim-card">
   <div class="dpr-home-dashboard-header">
@@ -94,7 +96,7 @@
     <strong class="dpr-home-dashboard-count">11 篇</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="OpenKAGE: Open-Ended Lifelong Learning in the Open World via Knowledge-Sharing Agent-Group Evolution">OpenKAGE: Open-Ended Lifelong Learning in the Open World via Knowledge-Sharing Agent-Group Evolution</span></li><li><span class="dpr-home-dashboard-paper-title" title="Beyond Weight Updates: Evolving Agent Harnesses for Domain Specialization">Beyond Weight Updates: Evolving Agent Harnesses for Domain Specialization</span></li><li><span class="dpr-home-dashboard-paper-title" title="Seer: Guiding Small Deep-Research Agents with Shared Decision Models">Seer: Guiding Small Deep-Research Agents with Shared Decision Models</span></li></ul>
+<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="RemoteEvolver: Expanding Earth Observation Capabilities through Agent Harness Evolution">RemoteEvolver: Expanding Earth Observation Capabilities through Agent Harness Evolution</span></li><li><span class="dpr-home-dashboard-paper-title" title="SIR-Agent: Skill-Augmented Image Restoration Agent with Recursive Self-Improvement">SIR-Agent: Skill-Augmented Image Restoration Agent with Recursive Self-Improvement</span></li><li><span class="dpr-home-dashboard-paper-title" title="Demystifying the Autoresearch Harness: How Context and Skills Shape Self-Evolving Agents">Demystifying the Autoresearch Harness: How Context and Skills Shape Self-Evolving Agents</span></li></ul>
   </div>
   <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">search-rsi <strong>11</strong></span></div>
 </section>

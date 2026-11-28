@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-11-27T02:53:52.106488+00:00",
-  "updated_date": "20261127",
+  "generated_at": "2026-11-28T01:41:11.746039+00:00",
+  "updated_date": "20261128",
   "carryover_days": 9,
   "tag_states": {
     "search-rsi": {
-      "updated_date": "20261127",
+      "updated_date": "20261128",
       "carryover_days": 9,
       "items": [
         {
@@ -34,24 +34,24 @@
             "query:search-rsi"
           ],
           "llm_score": 8.0,
-          "llm_evidence_en": "benchmark for evaluating recursive self-improvement of LLM agents in scientific research",
-          "llm_evidence_cn": "评估LLM智能体在科研中递归自我改进的基准",
-          "llm_evidence": "评估LLM智能体在科研中递归自我改进的基准",
-          "canonical_evidence": "评估LLM智能体在科研中递归自我改进的基准",
-          "llm_tldr_en": "Introduces RecurSciBench, a scalable benchmark with executable, scientifically verifiable tasks to evaluate recursive self-improvement and transfer of LLM agents across scientific domains.",
-          "llm_tldr_cn": "现有LLM科研智能体有望通过递归自我改进持续进步，但缺乏可执行、可科学验证的任务来独立评估其自我改进增益与迁移。本文提出RecurSciBench基准，其RecurSciPipe框架可从原始数据集自动构建建模与分析任务，并做执行验证与科学有效性检查。基准覆盖四个科学领域与多种数据模态。该工作为RSI在真实科研任务中的评估提供了可扩展平台。",
-          "llm_tldr": "现有LLM科研智能体有望通过递归自我改进持续进步，但缺乏可执行、可科学验证的任务来独立评估其自我改进增益与迁移。本文提出RecurSciBench基准，其RecurSciPipe框架可从原始数据集自动构建建模与分析任务，并做执行验证与科学有效性检查。基准覆盖四个科学领域与多种数据模态。该工作为RSI在真实科研任务中的评估提供了可扩展平台。",
+          "llm_evidence_en": "benchmark for evaluating recursive self-improvement of LLM agents",
+          "llm_evidence_cn": "面向LLM智能体递归自我改进的评测基准",
+          "llm_evidence": "面向LLM智能体递归自我改进的评测基准",
+          "canonical_evidence": "面向LLM智能体递归自我改进的评测基准",
+          "llm_tldr_en": "Evaluating RSI transfer across scientific tasks needs executable, verifiable tasks and independent gain assessment. RecurSciBench auto-constructs modeling and analysis tasks from raw datasets with execution-based verification, spanning four domains.",
+          "llm_tldr_cn": "递归自我改进有望让LLM智能体持续从经验中提升，但跨科学任务的迁移评估缺乏可执行、可科学验证的任务。作者提出RecurSciBench，其RecurSciPipe框架从原始数据集自动构建建模与数据分析任务，并配以执行式验证和科学有效性检查。基准覆盖四个科学领域与多种数据模态，为独立度量自我改进增益提供了可扩展评测平台。",
+          "llm_tldr": "递归自我改进有望让LLM智能体持续从经验中提升，但跨科学任务的迁移评估缺乏可执行、可科学验证的任务。作者提出RecurSciBench，其RecurSciPipe框架从原始数据集自动构建建模与数据分析任务，并配以执行式验证和科学有效性检查。基准覆盖四个科学领域与多种数据模态，为独立度量自我改进增益提供了可扩展评测平台。",
           "llm_title_zh": "RecurSciBench：面向数据驱动科学研究的递归自我改进基准",
-          "llm_motivation_cn": "LLM科研智能体的递归自我改进潜力缺乏可执行、可验证的评估手段。",
-          "llm_method_cn": "构建RecurSciBench基准，用RecurSciPipe从原始数据自动生成建模分析任务并做执行验证。",
-          "llm_result_cn": "基准覆盖四个科学领域与多种数据模态，可独立评估智能体的自我改进增益。",
-          "llm_conclusion_cn": "为数据驱动科研中的递归自我改进提供了可扩展、可验证的评估平台。",
+          "llm_motivation_cn": "RSI在科学任务上的迁移评估缺少可执行且可科学验证的任务。",
+          "llm_method_cn": "提出RecurSciPipe从原始数据自动构建建模与分析任务，并执行式验证。",
+          "llm_result_cn": "构建覆盖四个科学领域、多数据模态的可扩展RSI评测基准。",
+          "llm_conclusion_cn": "为独立评估智能体自我改进增益提供了标准化基准。",
           "llm_tags": [
             "query:search-rsi"
           ],
           "matched_query_tag": "query:search-rsi",
-          "matched_query_text": "Papers on recursive self improvement methods for autonomous AI agents",
-          "matched_requirement_id": "req-8",
+          "matched_query_text": "papers on recursive self-improvement methods for artificial intelligence systems",
+          "matched_requirement_id": "req-1",
           "selection_source": "carryover_cache",
           "paper_id": "2611.32508v1",
           "carry_days": 1
@@ -101,53 +101,7 @@
           "matched_requirement_id": "req-9",
           "selection_source": "carryover_cache",
           "paper_id": "2611.31198v1",
-          "carry_days": 1
-        },
-        {
-          "id": "2611.32917v1",
-          "source": "arxiv",
-          "title": "SOARS: System One Assisted Reranking for Agentic Search",
-          "abstract": "Deep search agents address complex information needs through iterative retrieval and reasoning, where the relevance of retrieved evidence influences downstream performance. Existing rerankers improve retrieval effectiveness but introduce substantial latency and cost when invoked throughout the search trajectory. We introduce SOARS, a training-free framework leveraging a System One model for fast, calibrated relevance estimation. At each search step, SOARS selects query-relevant passages from long documents and reranks candidates in a single call, jointly considering the original question and agent-generated sub-query. Across six LLM backbones on BrowseComp-Plus and WebShaper, SOARS consistently improves answer accuracy and evidence recall while reducing search calls, end-to-end latency, and inference cost. On BrowseComp-Plus, it improves GPT-5.4 Mini's accuracy from 73.9% to 84.7% while reducing search calls from 23 to 14, demonstrating the potential of System One reranking for more effective and efficient deep search.",
-          "authors": [
-            "Amin Bigdeli",
-            "Liye Fu",
-            "Fattane Zarrinkalam",
-            "Joel Stremmel",
-            "Elizabeth Lingg"
-          ],
-          "primary_category": "cs.IR",
-          "categories": [
-            "cs.IR",
-            "cs.CL"
-          ],
-          "published": "2026-11-24T16:32:43+00:00",
-          "link": "https://arxiv.org/pdf/2611.32917v1",
-          "tags": [
-            "keyword:search-rsi",
-            "query:search-rsi"
-          ],
-          "llm_score": 8.0,
-          "llm_evidence_en": "reranking for agentic search agents",
-          "llm_evidence_cn": "面向智能体搜索的重排序",
-          "llm_evidence": "面向智能体搜索的重排序",
-          "canonical_evidence": "面向智能体搜索的重排序",
-          "llm_tldr_en": "SOARS is a training-free framework that uses a fast System One model to rerank and select relevant passages at each step of deep search agents, improving accuracy and recall while cutting search calls.",
-          "llm_tldr_cn": "深度搜索智能体通过迭代检索与推理满足复杂信息需求，但在整条搜索轨迹中反复调用重排序器会带来高延迟与成本。本文提出免训练框架SOARS，用系统一模型在每一步快速且校准地估计相关性，联合原问题与智能体子查询对候选重排序。在六个LLM骨干及BrowseComp-Plus与WebShaper上，其持续提升答案准确率与证据召回并减少搜索调用。工作为智能体搜索提供了高效可靠的相关性估计手段。",
-          "llm_tldr": "深度搜索智能体通过迭代检索与推理满足复杂信息需求，但在整条搜索轨迹中反复调用重排序器会带来高延迟与成本。本文提出免训练框架SOARS，用系统一模型在每一步快速且校准地估计相关性，联合原问题与智能体子查询对候选重排序。在六个LLM骨干及BrowseComp-Plus与WebShaper上，其持续提升答案准确率与证据召回并减少搜索调用。工作为智能体搜索提供了高效可靠的相关性估计手段。",
-          "llm_title_zh": "SOARS：面向智能体搜索的系统一辅助重排序",
-          "llm_motivation_cn": "深度搜索智能体依赖迭代检索与推理，而现有重排序器在整条搜索轨迹中调用会带来高延迟与成本。",
-          "llm_method_cn": "提出免训练框架SOARS，用系统一模型在每一步快速校准相关性并联合原问题与子查询重排序候选。",
-          "llm_result_cn": "在六个LLM骨干与BrowseComp-Plus、WebShaper上提升答案准确率与证据召回并减少搜索调用。",
-          "llm_conclusion_cn": "为智能体搜索提供高效可靠的相关性估计与重排序方案。",
-          "llm_tags": [
-            "query:search-rsi"
-          ],
-          "matched_query_tag": "query:search-rsi",
-          "matched_query_text": "Research papers on search agents powered by large language models that retrieve, reason over, and synthesize web information",
-          "matched_requirement_id": "req-7",
-          "selection_source": "carryover_cache",
-          "paper_id": "2611.32917v1",
-          "carry_days": 1
+          "carry_days": 2
         },
         {
           "id": "2611.30727v1",
@@ -198,246 +152,7 @@
           "matched_requirement_id": "req-7",
           "selection_source": "carryover_cache",
           "paper_id": "2611.30727v1",
-          "carry_days": 1
-        },
-        {
-          "id": "2611.33612v1",
-          "source": "arxiv",
-          "title": "Failure Broadens, Success Sharpens: Continual Adaptation of Tool-Use Agents Across Diverse Tasks with Dual-Polarity Memory",
-          "abstract": "Large language model agents can self-improve over time by utilizing procedural memory derived from prior task trajectories, yet the distinct utilities of memories derived from local successes and failures remain underexplored. This work studies this question in a realistic setting with heterogeneous streams of multi-domain tool-use tasks and various environment constraints common in real-world scenarios. We develop \\emph{Dual-Polarity Memory with Periodic Maintenance} (DualPM), a simple, retrieval-free memory workflow characterized by (1) customizable reflection and procedural memory generation from both local successes and failures within each trajectory, and (2) periodic memory consolidation over long task streams under a given memory capacity, preventing memory explosion. Online prequential evaluation with fine-grained metrics reveals that failure memory more strongly broadens coverage, success memory better streamlines execution, while combining both polarities effectively integrates both benefits. Further studies demonstrate that DualPM enables cross-domain memory generalization and continual memory adaptation, while external evaluation on EvoMemBench reveals the portability and effectiveness of DualPM as a general long-term procedural memory method.",
-          "authors": [
-            "Tianmai M. Zhang",
-            "Hoda Shajari",
-            "Amr Hendy",
-            "Xiaohu Liu",
-            "Piyush Behre",
-            "Omar Zia Khan",
-            "Ankur Gupta"
-          ],
-          "primary_category": "cs.CL",
-          "categories": [
-            "cs.CL"
-          ],
-          "published": "2026-11-25T01:38:15+00:00",
-          "link": "https://arxiv.org/pdf/2611.33612v1",
-          "tags": [
-            "keyword:search-rsi",
-            "query:search-rsi"
-          ],
-          "llm_score": 8.0,
-          "llm_evidence_en": "self-improving tool-use agents via dual-polarity memory",
-          "llm_evidence_cn": "基于双极记忆自我改进的工具使用智能体",
-          "llm_evidence": "基于双极记忆自我改进的工具使用智能体",
-          "canonical_evidence": "基于双极记忆自我改进的工具使用智能体",
-          "llm_tldr_en": "LLM agents self-improve via procedural memory, but success- and failure-derived memories are underexplored. DualPM builds reflection and procedural memory from both within each trajectory and periodically consolidates, improving continual adaptation across heterogeneous tool-use tasks.",
-          "llm_tldr_cn": "针对LLM智能体在多样工具使用任务中难以有效利用成功与失败经验的问题，论文提出双极记忆与周期维护（DualPM）这一无需检索的记忆流程，从局部成功与失败中生成反思与程序性记忆并定期整合。实验表明该简单流程能在异构多领域任务流中持续提升智能体适应能力，为智能体持续自我改进提供了轻量方案。",
-          "llm_tldr": "针对LLM智能体在多样工具使用任务中难以有效利用成功与失败经验的问题，论文提出双极记忆与周期维护（DualPM）这一无需检索的记忆流程，从局部成功与失败中生成反思与程序性记忆并定期整合。实验表明该简单流程能在异构多领域任务流中持续提升智能体适应能力，为智能体持续自我改进提供了轻量方案。",
-          "llm_title_zh": "失败拓宽，成功锐化：基于双极记忆的工具使用智能体跨多样任务的持续适应",
-          "llm_motivation_cn": "现有LLM智能体虽能借助程序性记忆自我提升，但来自成功与失败的经验各自价值尚未被充分区分利用。",
-          "llm_method_cn": "提出双极记忆与周期维护工作流DualPM，从每条轨迹的成功与失败中生成反思与程序性记忆，并周期性整合。",
-          "llm_result_cn": "在多领域异构工具使用任务流上，DualPM以无需检索的记忆流程持续提升智能体适应能力。",
-          "llm_conclusion_cn": "区分成功与失败经验并周期维护记忆，是实现工具使用智能体持续自我改进的有效途径。",
-          "llm_tags": [
-            "query:search-rsi"
-          ],
-          "matched_query_tag": "query:search-rsi",
-          "matched_query_text": "studies on agents that improve their own capabilities through iterative learning",
-          "matched_requirement_id": "req-3",
-          "selection_source": "carryover_cache",
-          "paper_id": "2611.33612v1",
-          "carry_days": 1
-        },
-        {
-          "id": "2611.34675v1",
-          "source": "arxiv",
-          "title": "RoboEvo$^2$: Recursive Robot Self-Improvement via Harness-Policy Co-Evolution",
-          "abstract": "Robots should adapt to unfamiliar environments and acquire new skills through interaction, then execute those skills efficiently with practice. Vision-language-action policies provide efficient control, but often need additional human demonstrations to handle unfamiliar settings; reasoning agents can discover solutions using broad prior knowledge and robot-control APIs, but repeated deliberation and repair are costly. Inspired by human learning through reasoning and practice, we propose RoboEvo$^2$, a framework for recursive harness-policy co-evolution. In Policy-to-Harness (P2H) evolution, policy failures guide a coding agent to search complementary Code, Code+ICL, and Code+Policy routes, consolidating verified solutions into reusable skills, routing strategies, and experience memory. In Harness-to-Policy (H2P) evolution, verified trajectories provide supervised training, while Counterfactual Preference Distillation (CPD) teaches the policy to favor successful corrections over failures from the same starting state. The improved policy provides stronger motor skills for subsequent search, while its remaining failures redirect harness evolution, closing the reciprocal loop. Through recursive co-evolution without additional human demonstrations, RoboEvo$^2$ improves standalone success from 11.0% to 84.1% and hybrid success from 30.4% to 90.5% on LIBERO-PRO, with similar gains and reduced agentic costs on RoboTwin C2R. Further experiments demonstrate autonomous task acquisition, cross-embodiment harness transfer, and 95.0% hybrid success on the Unitree G1-D. Our models and code will be publicly released.",
-          "authors": [
-            "Chenzhi Liu",
-            "Jiehong Lin",
-            "Wei Huang",
-            "Xuzhao Huang",
-            "Haoyuan Li",
-            "Yang Zhang",
-            "Junchao Huang",
-            "Chenyeyang Cai",
-            "Bo Wang",
-            "Kazuhiro Kosuge",
-            "Zhongrui Wang",
-            "Xiaojuan Qi"
-          ],
-          "primary_category": "cs.RO",
-          "categories": [
-            "cs.RO",
-            "cs.AI",
-            "cs.CV"
-          ],
-          "published": "2026-11-25T16:39:10+00:00",
-          "link": "https://arxiv.org/pdf/2611.34675v1",
-          "tags": [
-            "keyword:search-rsi",
-            "query:search-rsi"
-          ],
-          "llm_score": 8.0,
-          "llm_evidence_en": "recursive robot self-improvement via harness-policy co-evolution",
-          "llm_evidence_cn": "框架与策略协同进化的递归机器人自我改进",
-          "llm_evidence": "框架与策略协同进化的递归机器人自我改进",
-          "canonical_evidence": "框架与策略协同进化的递归机器人自我改进",
-          "llm_tldr_en": "Robots need to acquire and refine skills, but VLA policies need demos and reasoning agents are costly. RoboEvo^2 co-evolves harness and policy recursively, letting policy failures guide a coding agent to find and consolidate verified skills.",
-          "llm_tldr_cn": "针对视觉语言动作策略需额外示范适应新环境、推理智能体反复推理代价高的问题，论文提出RoboEvo^2，一种递归的框架-策略协同进化框架，由策略失败引导编码智能体搜索代码、代码加示例与代码加策略等路线，并将验证过的解固化为可复用技能。该框架使机器人能通过推理与实践的协同递归进化获得并高效执行新技能。",
-          "llm_tldr": "针对视觉语言动作策略需额外示范适应新环境、推理智能体反复推理代价高的问题，论文提出RoboEvo^2，一种递归的框架-策略协同进化框架，由策略失败引导编码智能体搜索代码、代码加示例与代码加策略等路线，并将验证过的解固化为可复用技能。该框架使机器人能通过推理与实践的协同递归进化获得并高效执行新技能。",
-          "llm_title_zh": "RoboEvo^2：通过框架-策略协同进化的递归机器人自我改进",
-          "llm_motivation_cn": "视觉语言动作策略需额外示范适应新环境，推理智能体反复推理修复代价高，二者各有局限。",
-          "llm_method_cn": "提出递归的框架-策略协同进化框架，由策略失败引导编码智能体搜索代码与策略路线并固化为可复用技能。",
-          "llm_result_cn": "该框架使机器人通过推理与实践的协同递归进化获得并高效执行新技能。",
-          "llm_conclusion_cn": "协同进化策略与可复用技能为机器人递归自我改进提供了可行范式。",
-          "llm_tags": [
-            "query:search-rsi"
-          ],
-          "matched_query_tag": "query:search-rsi",
-          "matched_query_text": "papers on recursive self-improvement methods for artificial intelligence systems",
-          "matched_requirement_id": "req-2",
-          "selection_source": "carryover_cache",
-          "paper_id": "2611.34675v1",
-          "carry_days": 1
-        },
-        {
-          "id": "2611.32951v1",
-          "source": "arxiv",
-          "title": "OmniHarness-RSI: Modality-Aware Harness Evolution for Omnimodal Understanding",
-          "abstract": "Recent advances in harness-based recursive self-improvement (RSI) have improved video understanding by evolving executable agent workflows without updating foundation model parameters. However, extending this paradigm to omnimodal understanding remains challenging, as the heterogeneous and interdependent nature of multimodal perception and reasoning creates a complex evolution space, making targeted harness optimization difficult. To address these challenges, we propose OmniHarness-RSI, a modality-aware framework for evolving agent harnesses. Specifically, we factorize the evolution space into three capability dimensions: modality routing and collaboration, modality-aware evidence localization, and modality-specific perception. Based on this factorization, we construct a Factorized-Harness Agent integrating specialized perception experts and audio-video retrieval tools. We further introduce modality-guided harness evolution, which identifies deficiencies through structured modality-capability attribution and refines corresponding harness strategies through interactive code revisions and execution feedback. Validation-guided selection and held-out evaluation assess generalization within and across datasets. Experiments on WorldSense, Daily-Omni, and OmniVideoBench demonstrate test accuracy improvements of 8.86, 8.13, and 6.23 percentage points, respectively, consistently outperforming modality-agnostic RSI. The evolved harnesses also demonstrate cross-dataset transfer without adaptation, while reducing planner calls and viewed frames.",
-          "authors": [
-            "Shilin Ma",
-            "Xingming Shui",
-            "Jinglin Chen",
-            "Zetong Zhao",
-            "Jingqi Tian",
-            "Deyi Zhu",
-            "Yansong Tang"
-          ],
-          "primary_category": "cs.CV",
-          "categories": [
-            "cs.CV"
-          ],
-          "published": "2026-11-24T16:53:27+00:00",
-          "link": "https://arxiv.org/pdf/2611.32951v1",
-          "tags": [
-            "keyword:search-rsi"
-          ],
-          "llm_score": 8.0,
-          "llm_evidence_en": "harness-based recursive self-improvement evolving agent workflows for omnimodal understanding",
-          "llm_evidence_cn": "基于harness的递归自我改进，为全模态理解演化智能体工作流",
-          "llm_evidence": "基于harness的递归自我改进，为全模态理解演化智能体工作流",
-          "canonical_evidence": "基于harness的递归自我改进，为全模态理解演化智能体工作流",
-          "llm_tldr_en": "OmniHarness-RSI factorizes the harness evolution space into modality routing, evidence localization, and modality-specific perception, enabling targeted recursive self-improvement of agent workflows for omnimodal understanding.",
-          "llm_tldr_cn": "基于harness的递归自我改进已能在不更新基础模型参数的情况下通过演化可执行智能体工作流提升视频理解，但扩展到全模态理解时，异构且相互依赖的多模态感知与推理使演化空间过于复杂、难以定向优化。作者提出OmniHarness-RSI，把演化空间分解为模态路由与协作、模态感知证据定位、模态特定感知三个能力维度，据此演化智能体harness。该因子化设计使优化更有针对性并提升全模态理解表现。这把harness级RSI范式推广到了全模态任务。",
-          "llm_tldr": "基于harness的递归自我改进已能在不更新基础模型参数的情况下通过演化可执行智能体工作流提升视频理解，但扩展到全模态理解时，异构且相互依赖的多模态感知与推理使演化空间过于复杂、难以定向优化。作者提出OmniHarness-RSI，把演化空间分解为模态路由与协作、模态感知证据定位、模态特定感知三个能力维度，据此演化智能体harness。该因子化设计使优化更有针对性并提升全模态理解表现。这把harness级RSI范式推广到了全模态任务。",
-          "llm_title_zh": "OmniHarness-RSI：面向全模态理解的模态感知harness演化",
-          "llm_motivation_cn": "基于harness的递归自我改进已在视频理解中奏效，但扩展到全模态理解时异构感知与推理造成复杂演化空间。",
-          "llm_method_cn": "提出OmniHarness-RSI模态感知框架，将演化空间分解为模态路由协作、模态感知证据定位与模态特定感知三个维度。",
-          "llm_result_cn": "通过在该因子化空间上定向优化harness，提升全模态理解中的智能体工作流表现。",
-          "llm_conclusion_cn": "表明模态感知的harness演化可扩展RSI范式至全模态任务。",
-          "llm_tags": [
-            "query:search-rsi"
-          ],
-          "matched_query_tag": "query:search-rsi",
-          "matched_query_text": "Papers on recursive self improvement methods for autonomous AI agents",
-          "matched_requirement_id": "req-8",
-          "selection_source": "carryover_cache",
-          "paper_id": "2611.32951v1",
-          "carry_days": 1
-        },
-        {
-          "id": "2611.32390v1",
-          "source": "arxiv",
-          "title": "Evolve to Learn: Gradient-aligned experience evolution for model self-improvement",
-          "abstract": "Self-evolving language models can continuously acquire useful experience through test-time interaction, reflection, and prompt optimization, yet turning such experience into model itself to ensure self improvement remains challenging. On-policy self-distillation (OPSD) provides a natural mechanism for internalizing test-time information into model parameters, yet it largely assumes that the gener- ated experience is worth learning. We show that this assumption does not always hold: experiences that improve test-time performance may provide limited or even harmful training signals. To better characterize which experience should be inter- nalized, we systematically analyze diverse mutated experiences across multiple tasks and reflection models, and find that gradient-based alignment is a more reli- able indicator of downstream distillation gains than immediate test-time improve- ment. Based on this finding, we propose E2L, a self-evolution framework that iteratively generates, evaluates, and distills experiences according to their esti- mated training utility. E2L closes the loop between experience generation and parameter learning, enabling agents to autonomously produce experience suitable for self-improvement.",
-          "authors": [
-            "Haoyuan Li",
-            "Gangyi Zhang",
-            "Dong Wang",
-            "Yang Liu",
-            "Daoxuan Liu",
-            "Jiancan Wu",
-            "Shiu-hong Kao",
-            "Wu Liu",
-            "Yicong Li",
-            "Yongdong Zhang"
-          ],
-          "primary_category": "cs.LG",
-          "categories": [
-            "cs.LG",
-            "cs.AI"
-          ],
-          "published": "2026-11-24T10:54:17+00:00",
-          "link": "https://arxiv.org/pdf/2611.32390v1",
-          "tags": [
-            "keyword:search-rsi",
-            "query:search-rsi"
-          ],
-          "llm_score": 8.0,
-          "llm_evidence_en": "selecting test-time experience worth internalizing for model self-improvement",
-          "llm_evidence_cn": "筛选值得内化的测试时经验以实现模型自我改进",
-          "llm_evidence": "筛选值得内化的测试时经验以实现模型自我改进",
-          "canonical_evidence": "筛选值得内化的测试时经验以实现模型自我改进",
-          "llm_tldr_en": "Evolve to Learn analyzes which test-time experiences actually help and proposes gradient-aligned experience evolution to select experiences worth internalizing via on-policy self-distillation.",
-          "llm_tldr_cn": "针对自演化语言模型虽能从测试时交互与反思中积累经验、但把经验内化为参数时默认其都值得学习的问题，论文系统分析多种变异经验，指出提升测试时表现的经验未必提供有益甚至可能有害的训练信号。为此提出梯度对齐的经验演化方法，筛选适合通过在线策略自蒸馏内化的经验。该工作强调经验质量筛选对模型持续自我改进的关键作用。",
-          "llm_tldr": "针对自演化语言模型虽能从测试时交互与反思中积累经验、但把经验内化为参数时默认其都值得学习的问题，论文系统分析多种变异经验，指出提升测试时表现的经验未必提供有益甚至可能有害的训练信号。为此提出梯度对齐的经验演化方法，筛选适合通过在线策略自蒸馏内化的经验。该工作强调经验质量筛选对模型持续自我改进的关键作用。",
-          "llm_title_zh": "在演化中学习：面向模型自我改进的梯度对齐经验演化",
-          "llm_motivation_cn": "自演化语言模型能通过测试时交互与反思积累经验，但并非所有经验都值得内化为参数。",
-          "llm_method_cn": "系统分析多种变异经验，提出梯度对齐的经验演化方法，筛选适合在线策略自蒸馏内化的经验。",
-          "llm_result_cn": "分析显示提升测试时表现的经验未必带来有益训练信号，据此筛选经验可改进自我改进效果。",
-          "llm_conclusion_cn": "该工作强调经验质量筛选对模型自我改进内化的重要性。",
-          "llm_tags": [
-            "query:search-rsi"
-          ],
-          "matched_query_tag": "query:search-rsi",
-          "matched_query_text": "studies on agents that improve their own capabilities through iterative learning",
-          "matched_requirement_id": "req-3",
-          "selection_source": "carryover_cache",
-          "paper_id": "2611.32390v1",
-          "carry_days": 1
-        },
-        {
-          "id": "2611.28420v1",
-          "source": "arxiv",
-          "title": "Diversity over Scale: Recursive Self-Improvement with Ensembles of Small Open-Weight Models",
-          "abstract": "The advancement of large language models (LLMs) has significantly enhanced the capabilities of agents across various tasks. Recursive self-improvement (RSI) loops, in which a language model repeatedly rewrites a program and builds on its previous version, now perform well in machine-learning tasks, but they rely on frontier models and hundreds of calls per run. Small open-weight models are far cheaper, yet when used alone, their programs often crash and their improvements stall. We propose DiVE (diverse models evolve), an ensemble method for RSI that aims to improve creativity and diversity of generated solutions. DiVE uses three components: a shared memory, a failure log, and best-idea-wins rounds. This allows models to write candidate solutions from the same context and retain the best idea at each iteration. On 22 MLE-bench Lite competitions, an ensemble of five 8-12B open-weight models has 25.4% less test error than its average member and 16.7% less than Llama 3.3 70B, and comes within 7.1% of Qwen 3.5 122B-A10B at 75% of its cost. Diversity among small models can thus stand in for part of the scale that RSI relies on.",
-          "authors": [
-            "Navapat Nananukul",
-            "Mayank Kejriwal"
-          ],
-          "primary_category": "cs.AI",
-          "categories": [
-            "cs.AI"
-          ],
-          "published": "2026-11-20T23:46:36+00:00",
-          "link": "https://arxiv.org/pdf/2611.28420v1",
-          "tags": [
-            "keyword:search-rsi"
-          ],
-          "llm_score": 8.0,
-          "llm_evidence_en": "ensemble method for recursive self-improvement with small open-weight models",
-          "llm_evidence_cn": "用小开源模型集成实现递归自我改进的方法",
-          "llm_evidence": "用小开源模型集成实现递归自我改进的方法",
-          "canonical_evidence": "用小开源模型集成实现递归自我改进的方法",
-          "llm_tldr_en": "Proposes DiVE, an ensemble RSI method using shared memory, failure logs and best-idea-wins rounds so small open-weight models can self-improve without costly frontier models.",
-          "llm_tldr_cn": "递归自我改进循环在机器学习任务中表现优异，但依赖前沿模型与数百次调用，成本高昂；小开源模型单独使用又常崩溃停滞。本文提出DiVE集成方法，通过共享记忆、失败日志与最佳想法胜出轮次，让多个小模型协作生成并改进程序。实验表明该方法以更低成本提升了自我改进的创造力与稳定性，为可负担的RSI提供了新思路。",
-          "llm_tldr": "递归自我改进循环在机器学习任务中表现优异，但依赖前沿模型与数百次调用，成本高昂；小开源模型单独使用又常崩溃停滞。本文提出DiVE集成方法，通过共享记忆、失败日志与最佳想法胜出轮次，让多个小模型协作生成并改进程序。实验表明该方法以更低成本提升了自我改进的创造力与稳定性，为可负担的RSI提供了新思路。",
-          "llm_title_zh": "多样性胜过规模：用小开源模型集成实现递归自我改进",
-          "llm_motivation_cn": "现有RSI循环依赖前沿模型且调用成本高，小开源模型单独使用易崩溃停滞。",
-          "llm_method_cn": "提出DiVE集成方法，用共享记忆、失败日志与最佳想法胜出轮次协调多个小模型改进程序。",
-          "llm_result_cn": "该方法以更低成本提升了自我改进的创造力与稳定性，避免程序崩溃与改进停滞。",
-          "llm_conclusion_cn": "为可负担、可扩展的递归自我改进提供了基于小模型集成的新思路。",
-          "llm_tags": [
-            "query:search-rsi"
-          ],
-          "matched_query_tag": "query:search-rsi",
-          "matched_query_text": "Papers on recursive self improvement methods for autonomous AI agents",
-          "matched_requirement_id": "req-8",
-          "selection_source": "carryover_cache",
-          "paper_id": "2611.28420v1",
-          "carry_days": 1
+          "carry_days": 2
         },
         {
           "id": "2611.34440v1",
@@ -489,50 +204,7 @@
           "matched_requirement_id": "req-4",
           "selection_source": "carryover_cache",
           "paper_id": "2611.34440v1",
-          "carry_days": 1
-        },
-        {
-          "id": "2611.30243v1",
-          "source": "arxiv",
-          "title": "Can Search Agents Correct Their Own Errors? Evaluating Retrieval, Evidence Delivery, and Answer Completion",
-          "abstract": "A search agent can leave an earlier error unresolved by missing the right source, overlooking a relevant passage, or failing to revise and deliver the answer after receiving the evidence. We evaluate these possibilities on BrowseComp-Plus by replaying each model's own wrong closed-book answer in conversation and intervening on what evidence reaches the model. In a supplied-evidence study spanning four open-weight checkpoints, 709 questions and 26,665 test conditions, a confident assistant prior reduced Nemotron's paired accuracy by 16.1 percentage points despite answer-bearing passages in context. When the user insisted on the prior, accuracy fell by 32.9 points for Nemotron and 12.6 for gpt-oss. Among gpt-oss responses that lost correctness in that condition, abstention was more common than repeating the prior. In separate search interventions with Qwen3.5 and Nemotron, placing a gold page first often left the decisive source unopened. Delivering a decisive passage in context improved accuracy over neutral delivery by 51.0 percentage points for Qwen3.5 and 22.4 for Nemotron. Even with the passage in context, Nemotron exhausted its search budget and returned no answer in 19 of 51 episodes. The tests distinguish failures of retrieval, passage delivery, correction and answer completion, giving system builders a way to test which changes resolve a recurring error.",
-          "authors": [
-            "Venkata Pagadala",
-            "K. Rajasekhara Rao",
-            "Pratyay Ganguly"
-          ],
-          "primary_category": "cs.IR",
-          "categories": [
-            "cs.IR"
-          ],
-          "published": "2026-11-23T08:08:27+00:00",
-          "link": "https://arxiv.org/pdf/2611.30243v1",
-          "tags": [
-            "keyword:search-rsi",
-            "query:search-rsi"
-          ],
-          "llm_score": 8.0,
-          "llm_evidence_en": "evaluates whether search agents revise answers after receiving retrieved evidence",
-          "llm_evidence_cn": "评估搜索智能体在获得检索证据后能否修正答案",
-          "llm_evidence": "评估搜索智能体在获得检索证据后能否修正答案",
-          "canonical_evidence": "评估搜索智能体在获得检索证据后能否修正答案",
-          "llm_tldr_en": "Replaying each model's own wrong closed-book answers on BrowseComp-Plus, the study shows search agents often fail to revise even with answer-bearing evidence, quantifying three failure modes.",
-          "llm_tldr_cn": "搜索智能体可能因漏检来源、忽略相关段落或未修订交付答案而让早期错误延续。本文在BrowseComp-Plus上重放模型自身的错误闭卷答案，并干预到达模型的证据，覆盖四个开源模型与两万余测试条件。结果显示即使答案段落已在上下文中，自信先验仍使配对准确率下降逾16个百分点，系统揭示检索、证据交付与答案完成三个环节的失效机制。",
-          "llm_tldr": "搜索智能体可能因漏检来源、忽略相关段落或未修订交付答案而让早期错误延续。本文在BrowseComp-Plus上重放模型自身的错误闭卷答案，并干预到达模型的证据，覆盖四个开源模型与两万余测试条件。结果显示即使答案段落已在上下文中，自信先验仍使配对准确率下降逾16个百分点，系统揭示检索、证据交付与答案完成三个环节的失效机制。",
-          "llm_title_zh": "搜索智能体能否纠正自身错误？评估检索、证据交付与答案完成",
-          "llm_motivation_cn": "搜索智能体常因漏检、忽略证据或未修订而无法纠正早期错误。",
-          "llm_method_cn": "在BrowseComp-Plus重放模型错误答案，并干预送达模型的证据做对照实验。",
-          "llm_result_cn": "即使证据在上下文中，自信先验仍使准确率下降16.1个百分点等。",
-          "llm_conclusion_cn": "系统揭示检索、证据交付与答案完成三类失效，为自我纠错指明方向。",
-          "llm_tags": [
-            "query:search-rsi"
-          ],
-          "matched_query_tag": "query:search-rsi",
-          "matched_query_text": "research on agentic search systems that autonomously plan retrieve and verify information",
-          "matched_requirement_id": "req-5",
-          "selection_source": "carryover_cache",
-          "paper_id": "2611.30243v1",
-          "carry_days": 1
+          "carry_days": 2
         },
         {
           "id": "2611.30671v1",
@@ -560,26 +232,171 @@
             "keyword:search-rsi"
           ],
           "llm_score": 8.0,
-          "llm_evidence_en": "recursive self-improvement loop between perception learning and data construction",
-          "llm_evidence_cn": "感知学习与数据构造之间的递归自我改进闭环",
-          "llm_evidence": "感知学习与数据构造之间的递归自我改进闭环",
-          "canonical_evidence": "感知学习与数据构造之间的递归自我改进闭环",
-          "llm_tldr_en": "DriveDreamer-RSI couples perception learning with agentic data generation in nested loops: gap-guided target adaptation outside and VLM scene editing inside, yielding recursive self-improvement.",
-          "llm_tldr_cn": "可控生成能扩充驾驶感知训练数据，但仅有视觉真实感并不保证学习增益。本文提出DriveDreamer-RSI，外环依据当前感知缺口生成带标注视频并在训练后更新目标，内环用视觉语言智能体通过观察与执行反馈迭代编辑场景。多轮迭代中数据构造与感知模型相互促进，验证了递归自我改进框架在驾驶感知上的有效性。",
-          "llm_tldr": "可控生成能扩充驾驶感知训练数据，但仅有视觉真实感并不保证学习增益。本文提出DriveDreamer-RSI，外环依据当前感知缺口生成带标注视频并在训练后更新目标，内环用视觉语言智能体通过观察与执行反馈迭代编辑场景。多轮迭代中数据构造与感知模型相互促进，验证了递归自我改进框架在驾驶感知上的有效性。",
+          "llm_evidence_en": "recursive self-improvement loop between driving perception learning and agentic data generation",
+          "llm_evidence_cn": "驾驶感知学习与智能体数据生成之间的递归自我改进循环",
+          "llm_evidence": "驾驶感知学习与智能体数据生成之间的递归自我改进循环",
+          "canonical_evidence": "驾驶感知学习与智能体数据生成之间的递归自我改进循环",
+          "llm_tldr_en": "DriveDreamer-RSI closes a recursive self-improvement loop between driving perception and data generation, with an outer gap-guided target adaptation loop and an inner vision-language agent that iteratively edits scenes from feedback.",
+          "llm_tldr_cn": "可控生成可扩展驾驶感知训练数据，但仅靠视觉真实感并不能保证学习收益，生成内容需随感知模型演化而自适应调整。作者提出DriveDreamer-RSI，通过感知学习与数据构建之间的反馈实现递归自我改进：外环执行缺口引导的目标自适应，依据当前感知缺口生成带标注视频并在训练后更新目标；内环用视觉语言智能体通过观察与执行反馈迭代编辑场景。该框架把数据生成纳入自我改进闭环，为感知模型的持续提升提供新范式。",
+          "llm_tldr": "可控生成可扩展驾驶感知训练数据，但仅靠视觉真实感并不能保证学习收益，生成内容需随感知模型演化而自适应调整。作者提出DriveDreamer-RSI，通过感知学习与数据构建之间的反馈实现递归自我改进：外环执行缺口引导的目标自适应，依据当前感知缺口生成带标注视频并在训练后更新目标；内环用视觉语言智能体通过观察与执行反馈迭代编辑场景。该框架把数据生成纳入自我改进闭环，为感知模型的持续提升提供新范式。",
           "llm_title_zh": "DriveDreamer-RSI：驾驶感知与智能体数据生成的递归自我改进",
-          "llm_motivation_cn": "仅靠视觉真实感的可控生成不能保证感知模型的学习增益。",
-          "llm_method_cn": "外环按感知缺口生成标注视频并更新目标，内环由视觉语言智能体迭代编辑场景。",
-          "llm_result_cn": "多轮迭代中数据构造与感知学习相互促进，持续提升感知性能。",
-          "llm_conclusion_cn": "提出感知与数据生成协同的递归自我改进框架。",
+          "llm_motivation_cn": "可控生成虽能扩充驾驶感知数据，但视觉真实感不等于学习收益，生成内容需随感知模型演进而自适应。",
+          "llm_method_cn": "构建递归自我改进框架，外环做缺口引导的目标自适应生成带标注视频，内环用视觉语言智能体迭代编辑场景。",
+          "llm_result_cn": "通过感知学习与数据构建的多轮反馈，生成数据随感知缺口调整，从而带来持续的学习增益。",
+          "llm_conclusion_cn": "将数据生成纳入递归自我改进闭环，可有效支撑驾驶感知模型的持续进化。",
           "llm_tags": [
             "query:search-rsi"
           ],
           "matched_query_tag": "query:search-rsi",
           "matched_query_text": "papers on recursive self-improvement methods for artificial intelligence systems",
-          "matched_requirement_id": "req-2",
+          "matched_requirement_id": "req-1",
           "selection_source": "carryover_cache",
           "paper_id": "2611.30671v1",
+          "carry_days": 1
+        },
+        {
+          "id": "2611.30287v1",
+          "source": "arxiv",
+          "title": "MMMem: Self-Improving Agents with Task-Aware Multimodal Experience Consolidation",
+          "abstract": "AI agents accumulate conversations, images, and documents through long-term interactions with users. Answering later questions often requires connecting evidence across these records, yet the resulting understanding is rarely retained, allowing mistakes to recur on related questions. Existing multimodal memory methods largely focus on storing and retrieving records, with limited mechanisms for learning from completed tasks and consolidating task-specific experience. We therefore propose MMMem, a task-aware multimodal memory framework that extracts and consolidates experience from completed tasks through four complementary strategies. First, source-linked multi-view memory organizes original text, images, and rendered pages alongside generated scene images that combine clues across records for retrieval. Second, source-generated tasks support knowledge alignment at two levels: warm-up consolidates source knowledge into task-relevant experiences in external memory, while self-training adapts the model's parametric knowledge to task demands. Third, the same vision-language model distills completed tasks into experiences that record the task context, conclusion, and support links. Finally, task-aware retrieval recalls source views and relevant experiences for answering and verification, while source-supported reuse guides long-term retention. Across three memory benchmarks and two vision-language readers, MMMem outperforms eight baselines. With Qwen3.5-9B, MMMem achieves relative gains of 36.9%, 17.6%, and 15.2% over the best-performing baselines on LoCoMo, Mem-Gallery, and LooGLE v2, respectively. Ablations show consistent gains from training and memory warm-up, while case studies illustrate how individual components work in practice.",
+          "authors": [
+            "Yuxuan Chen",
+            "Changwei Lv",
+            "Yunfei Li",
+            "Zhongjing Du",
+            "Kehui Tan",
+            "Zijun Liao",
+            "Ruochong Zheng",
+            "Hao Chen",
+            "Can Deng",
+            "Zheni Zeng",
+            "Chang Liu",
+            "Jie Chen"
+          ],
+          "primary_category": "cs.AI",
+          "categories": [
+            "cs.AI"
+          ],
+          "published": "2026-11-23T08:44:23+00:00",
+          "link": "https://arxiv.org/pdf/2611.30287v1",
+          "tags": [
+            "keyword:search-rsi",
+            "query:search-rsi"
+          ],
+          "llm_score": 8.0,
+          "llm_evidence_en": "self-improving agents that consolidate task experience in multimodal memory",
+          "llm_evidence_cn": "在多模态记忆中整合任务经验的自我改进智能体",
+          "llm_evidence": "在多模态记忆中整合任务经验的自我改进智能体",
+          "canonical_evidence": "在多模态记忆中整合任务经验的自我改进智能体",
+          "llm_tldr_en": "MMMem is a task-aware multimodal memory framework that extracts and consolidates experience from completed tasks via four strategies, letting agents retain understanding and avoid repeating mistakes on related questions.",
+          "llm_tldr_cn": "AI智能体在长期交互中积累对话、图像与文档，回答后续问题常需跨记录连接证据，但由此获得的理解很少被保留，导致相关问题上错误反复出现。现有方法偏重存储与检索，缺乏从已完成任务中学习并整合经验的机制。作者提出MMMem，通过四种互补策略提取并固化任务经验，包括源链接的多视图记忆组织。该框架让智能体在长期交互中持续自我改进，减少重复错误。",
+          "llm_tldr": "AI智能体在长期交互中积累对话、图像与文档，回答后续问题常需跨记录连接证据，但由此获得的理解很少被保留，导致相关问题上错误反复出现。现有方法偏重存储与检索，缺乏从已完成任务中学习并整合经验的机制。作者提出MMMem，通过四种互补策略提取并固化任务经验，包括源链接的多视图记忆组织。该框架让智能体在长期交互中持续自我改进，减少重复错误。",
+          "llm_title_zh": "MMMem：具备任务感知多模态经验整合的自我改进智能体",
+          "llm_motivation_cn": "多模态记忆方法多聚焦存储与检索，缺乏从已完成任务中学习并固化经验的机制，导致错误重复发生。",
+          "llm_method_cn": "提出MMMem任务感知多模态记忆框架，用四种互补策略从已完成任务中提取并整合经验，组织源链接多视图记忆。",
+          "llm_result_cn": "该框架使智能体能保留跨记录的理解并复用任务经验，减少在相关问题上的重复错误。",
+          "llm_conclusion_cn": "任务感知的经验整合是智能体在长期多模态交互中实现自我改进的关键机制。",
+          "llm_tags": [
+            "query:search-rsi"
+          ],
+          "matched_query_tag": "query:search-rsi",
+          "matched_query_text": "research on self-improvement mechanisms for autonomous agents",
+          "matched_requirement_id": "req-3",
+          "selection_source": "carryover_cache",
+          "paper_id": "2611.30287v1",
+          "carry_days": 1
+        },
+        {
+          "id": "2611.32185v2",
+          "source": "arxiv",
+          "title": "OVOK: A Recursive Self-Improving Agentic Framework for Video-Based Articulated Robot State Estimation",
+          "abstract": "Recovering articulated robot state from video supports metric spatial sensing for manipulation, scene reconstruction, and action planning. Yet the problem is ill-posed: different intrinsics, camera-to-robot poses, and joint angles can explain similar observations. Prior task-specific regressors typically assume known intrinsics, fit one robot through laborious data collection and robot-specific training, and still transfer poorly across scenes. Foundation models apply to any robot zero-shot, but their estimates have large errors. We present OVOK (One Video to Kinetics), a recursive self-improving agentic framework for this task. Under a human-authored protocol, an agentic initializer constructs robot-specific OVOK-4k; a proposer--executor--verifier loop then jointly evolves tools and executable workflows from feedback. Updated tools and workflows are accepted only when the verifier judges a positive improvement. The retained workflow is frozen for accurate inference. Experiments demonstrate that the evolved workflow achieves state-of-the-art results on DREAM-V and RoboKeyGen-V, delivering robust and accurate estimates.",
+          "authors": [
+            "Cheng Dai",
+            "Renkai Luo",
+            "Guanfeng Tang",
+            "Siming Li",
+            "Hao Zhao"
+          ],
+          "primary_category": "cs.RO",
+          "categories": [
+            "cs.RO",
+            "cs.CV"
+          ],
+          "published": "2026-11-24T08:35:58+00:00",
+          "link": "https://arxiv.org/pdf/2611.32185v2",
+          "tags": [
+            "keyword:search-rsi"
+          ],
+          "llm_score": 8.0,
+          "llm_evidence_en": "recursive self-improving agentic framework",
+          "llm_evidence_cn": "递归自我改进的智能体框架",
+          "llm_evidence": "递归自我改进的智能体框架",
+          "canonical_evidence": "递归自我改进的智能体框架",
+          "llm_tldr_en": "OVOK is a recursive self-improving agentic framework that builds robot-specific data and iteratively refines video-based articulated robot state estimation, improving over zero-shot foundation models and task-specific regressors.",
+          "llm_tldr_cn": "从视频恢复关节机器人状态是病态问题，专用回归器依赖已知内参与大量机器人特定训练，跨场景迁移差，而基础模型虽零样本可用但误差较大。OVOK提出递归自我改进的智能体框架，在人工协议下由智能体式初始化器构建机器人专属数据，并迭代精化估计流程。该循环提升了跨场景与跨机器人的估计精度，降低了人工采集与训练成本。",
+          "llm_tldr": "从视频恢复关节机器人状态是病态问题，专用回归器依赖已知内参与大量机器人特定训练，跨场景迁移差，而基础模型虽零样本可用但误差较大。OVOK提出递归自我改进的智能体框架，在人工协议下由智能体式初始化器构建机器人专属数据，并迭代精化估计流程。该循环提升了跨场景与跨机器人的估计精度，降低了人工采集与训练成本。",
+          "llm_title_zh": "OVOK：面向视频关节机器人状态估计的递归自我改进智能体框架",
+          "llm_motivation_cn": "从视频恢复关节机器人状态是病态问题，专用回归器依赖已知内参和大量机器人特定训练且跨场景迁移差。",
+          "llm_method_cn": "提出递归自我改进的智能体框架，在人工协议下由智能体式初始化器构建机器人专属数据，并迭代精化估计流程。",
+          "llm_result_cn": "递归自改进循环提升了跨场景与跨机器人的状态估计精度，优于零样本基础模型。",
+          "llm_conclusion_cn": "展示递归自我改进框架可自动化构建机器人特定模型，降低人工数据采集与训练成本。",
+          "llm_tags": [
+            "query:search-rsi"
+          ],
+          "matched_query_tag": "query:search-rsi",
+          "matched_query_text": "Papers on recursive self improvement methods for autonomous AI agents",
+          "matched_requirement_id": "req-5",
+          "selection_source": "carryover_cache",
+          "paper_id": "2611.32185v2",
+          "carry_days": 1
+        },
+        {
+          "id": "2611.32325v1",
+          "source": "arxiv",
+          "title": "A recursive self-improvement framework for electron microscopy analysis",
+          "abstract": "Resolving local atomic structures such as defects and interfaces from electron microscopy contrast relies heavily on researcher judgement, leading to low efficiency and subjective standards. Here we present PhyEvo-Mic-RSI, a physics-guided and expert-informed recursive self-improvement framework that turns one-off human corrections into reusable, verifiable capabilities by updating executable operators, parameters and routing rules with versioned inheritance. Given researcher-defined tasks, the system selects analysis paths from image features without expert labels, while testing and inheriting code updates under fixed budgets. Combining physical priors with expert feedback improves atomic point-defect detection over larger models and raises cross-material interface coverage from 5.13% to 72.11% within a 10% area budget. Adapting the framework to micrographs from unseen studies further separates touching nanoparticles by aligning optimization with particle-level measurements. This work moves computational microscopy beyond standalone models and static scripts towards self-evolving platforms that accumulate human scientific expertise",
+          "authors": [
+            "Yaotian Yang",
+            "Sijia Tao",
+            "Yuping Zhang",
+            "Jiangjie Qiu",
+            "Qinghua Zhang",
+            "Xiao Chen",
+            "Fei Wei"
+          ],
+          "primary_category": "cs.CV",
+          "categories": [
+            "cs.CV",
+            "cond-mat.mtrl-sci",
+            "cs.AI"
+          ],
+          "published": "2026-11-24T10:16:18+00:00",
+          "link": "https://arxiv.org/pdf/2611.32325v1",
+          "tags": [
+            "keyword:search-rsi"
+          ],
+          "llm_score": 8.0,
+          "llm_evidence_en": "explicit recursive self-improvement framework updating operators and rules",
+          "llm_evidence_cn": "显式递归自改进框架，更新算子与规则",
+          "llm_evidence": "显式递归自改进框架，更新算子与规则",
+          "canonical_evidence": "显式递归自改进框架，更新算子与规则",
+          "llm_tldr_en": "Proposes PhyEvo-Mic-RSI, a physics-guided recursive self-improvement framework for electron microscopy that turns expert corrections into reusable versioned capabilities and improves defect detection.",
+          "llm_tldr_cn": "针对电镜结构解析依赖人工判断、效率低且主观的问题，本文提出PhyEvo-Mic-RSI这一物理引导、专家参与的递归自改进框架，将一次性人工修正转化为可复用、可验证的能力，并通过带版本继承的代码更新在固定预算下测试与继承。实验表明其在原子点缺陷检测上优于更大模型，并提升跨材料泛化能力。该工作把RSI理念迁移到科学图像分析，展示了自改进系统的可迁移价值。",
+          "llm_tldr": "针对电镜结构解析依赖人工判断、效率低且主观的问题，本文提出PhyEvo-Mic-RSI这一物理引导、专家参与的递归自改进框架，将一次性人工修正转化为可复用、可验证的能力，并通过带版本继承的代码更新在固定预算下测试与继承。实验表明其在原子点缺陷检测上优于更大模型，并提升跨材料泛化能力。该工作把RSI理念迁移到科学图像分析，展示了自改进系统的可迁移价值。",
+          "llm_title_zh": "面向电子显微镜分析的递归自改进框架",
+          "llm_motivation_cn": "电镜图像解析高度依赖研究者主观判断，效率低且标准不一，亟需可复用的自动化自改进能力。",
+          "llm_method_cn": "提出PhyEvo-Mic-RSI，结合物理先验与专家反馈，通过带版本继承地更新可执行算子、参数和路由规则实现递归自改进。",
+          "llm_result_cn": "在原子点缺陷检测任务上超过更大模型，并提升跨材料泛化表现。",
+          "llm_conclusion_cn": "将一次性人工修正沉淀为可验证能力，证明RSI框架在科学图像分析中有效可行。",
+          "llm_tags": [
+            "query:search-rsi"
+          ],
+          "matched_query_tag": "query:search-rsi",
+          "matched_query_text": "papers on recursive self-improvement methods for artificial intelligence systems",
+          "matched_requirement_id": "req-1",
+          "selection_source": "carryover_cache",
+          "paper_id": "2611.32325v1",
           "carry_days": 1
         }
       ]

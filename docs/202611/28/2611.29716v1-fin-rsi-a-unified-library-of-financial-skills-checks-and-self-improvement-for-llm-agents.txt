@@ -1,0 +1,1168 @@
+Fin-RSI: A Unified Library of Financial Skills,
+Checks, and Self-Improvement for LLM Agents
+Wanghao Ye1
+Shwai He1
+Sihan Chen2
+Yiting Wang1
+Bowei Tian1
+Guoheng Sun1
+Ziyi Wang3
+Ziyao Wang1
+Yexiao He1
+Zheyu Shen1
+Meng Liu1
+Yuning Zhang1
+Meng Feng1
+Yifei Dong4
+Yanhong Qian1
+Yang Wang5
+Siyuan Peng1
+Yilong Dai6
+Zhenle Duan1
+Joshua Liu2
+Lang Xiong7
+Aarosh Das1
+Zhaoyi Liu1
+Daeun Jung1
+Aditya Sarkar1
+Parastoo Pilevar1
+Xiaochuan Gong1
+Yancheng Zhu1
+Yingying Fan1
+Qiong Wang1
+Ang Li1
+1University of Maryland, College Park
+2Carnegie Mellon University
+3Texas A&M University, College Station
+4University of Washington
+5Northeastern University
+6The University of Alabama
+7Stanford University
+Abstract
+As large language models (LLMs) become more capable,
+financial agents need tools they can readily discover and
+use. Yet financial software is fragmented across libraries
+with different interfaces and conventions, making it difficult
+to build reliable agent workflows. We present Fin-RSI, a
+unified Python library of financial skills, checks, and self-
+improvement designed for LLM agents. It brings together
+tools for market analysis, forecasting, portfolio construction,
+and trading research through shared interfaces across models
+and agent frameworks. Agents can find suitable tools from
+natural-language requests, reuse tested implementations, and
+improve generated programs through checking and feedback.
+Developers can extend the library with new tools without re-
+building integrations for each model. Across 20 open-weight
+models on six trading-position tasks, tool discovery increased
+the proportion of episodes producing valid programs from
+9.7% to 29.2%; for models with at least 14 billion parameters,
+it rose from 23.6% to 64.6%. We release the library and
+benchmark as a shared resource for the community and plan to
+expand its tools and task coverage as financial agents evolve.
+1
+Introduction
+The Fin-RSI library (RSI for recursive self-improvement)
+lets language-model agents use financial tools, checks and
+self-improvement methods through a common interface
+(Figure 1). Agents already analyse markets and trade (Yu
+et al. 2023; Zhang et al. 2024; Xiao et al. 2025; Yang et al.
+2024), or propose, implement and backtest factors and mod-
+els themselves (Li et al. 2025; Tang et al. 2025); Dong et al.
+(2025) survey these agents. Financial language models (Wu
+et al. 2023; Yang, Liu, and Wang 2023) support domain anal-
+ysis. Surveys (Nie et al. 2024; Chen et al. 2025a; Liang et al.
+2024) cover financial and time-series models for forecasting
+(Jin et al. 2024a) and portfolio decisions (Hwang et al. 2025).
+For a stock backtest, an agent needs tools that preserve
+financial conventions. A momentum program reading Ama-
+zon’s raw quotes across its 20-for-1 split in June 2022 sees a
+one-day fall of 95%, goes short, and still produces a backtest
+(Appendix Figure 4). Applying a split twice or trading on
+the close just read also passes without an error. Return fore-
+casts from language models (Lopez-Lira and Tang 2023) face
+look-ahead bias (Glasserman and Lin 2023), yet only about a
+quarter of 164 surveyed papers acknowledge this bias (Kong
+et al. 2026). Reusable implementations and checks let agents
+address these conventions as part of executing a task.
+Fin-RSI brings tool discovery, execution and correction
+into one workflow. Models can learn to call tools (Schick
+et al. 2023; Patil et al. 2024; Qin et al. 2024), even from
+documentation (Hsieh et al. 2023). Property-based and
+metamorphic tests check programs without known outputs
+(Claessen and Hughes 2000; Segura et al. 2016; Vikram et al.
+2023). Self-improvement methods use feedback to repair
+programs (Madaan et al. 2023; Shinn et al. 2023; Chen et al.
+2024) or learn reusable lessons (Zhao et al. 2024; Suzgun
+et al. 2026; Zhang et al. 2026; Agrawal et al. 2026); reasoning
+self-correction can fail without external feedback (Huang
+et al. 2024). Code benchmarks test programming (Chen et al.
+2021a; Lai et al. 2023; Zhuo et al. 2025), while financial
+benchmarks evaluate financial question answering, analysis
+and trading (Chen et al. 2021b; Islam et al. 2023; Xie et al.
+2024; Bigeard et al. 2025; Chen et al. 2025c). Repeated back-
+tests can select a strategy by chance (Harvey, Liu, and Zhu
+2016; Bailey et al. 2017); our benchmark checks the program
+against an independent reference. A user connects a model
+once through generate(messages) and shares that con-
+nection across tools and methods. As PyOD unifies outlier
+detectors (Zhao, Nasrullah, and Li 2019; Chen et al. 2025b)
+for use and comparison (Han et al. 2022), Fin-RSI gives
+agents reusable financial tools and compares improvement
+methods under one judge and budget. We contribute:
+• a library for agents: unified interfaces to financial skills,
+algorithms and checks, with route() matching a task
+description to a tested implementation (§3);
+• 7 self-improvement methods sharing an interface,
+financial tasks and a resource budget (§3);
+• a benchmark of 34 financial programming tasks with
+independent references, a hidden grader, a held-out split
+by algorithm and real prices around four stock splits (§4);
+• a study of 20 open-weight models: with route(), mod-
+els of 14B parameters or more were valid in 64.6% of
+episodes instead of 23.6% (§5.2; Figure 2a).
+2
+Related work
+Models and agents for finance.
+Financial models learn
+momentum and trend following (Lim, Zohren, and Roberts
+2019; Wood et al. 2021, 2024), rank stocks for cross-sectional
+arXiv:2611.29716v1  [cs.AI]  22 Nov 2026
+
+
+Fin-RSI
+engine
+algorithms
+data
+backtest benchmark
+skills 131
+rule cards 6 checks 39
+self-improvement 7
+your agent
+model
+pick or route()
+use it from
+MCP
+Python schemas
+Stock backtest
+buy / sell
+return
+write
+check
+improve
+deliver
+max. 3 runs
+hidden
+grader
+Figure 1: Fin-RSI at a glance. Left: the library, one piece per skill, rule card, check and self-improvement method; coloured
+pieces illustrate a selection. Middle: the agent is the user’s own model plus the pieces it picks or that route() names, used
+through MCP, tool schemas or Python. Right: a stock-strategy backtest illustrates buying and selling on historical prices and
+tracking returns; the curves are schematic. The agent writes a program and the checks run; a failure goes to the self-improvement
+method before the next attempt, within one budget for every method. Only the delivered program meets the hidden grader. The
+benchmark retains valid, accepted-but-wrong and rejected episodes. Appendix Figure 4 follows one episode.
+momentum (Poh et al. 2020) and allocate portfolios end to
+end (Zhang, Zohren, and Roberts 2020; Hwang and Zohren
+2025). They use order books (Zhang, Zohren, and Roberts
+2019), stock relations (Li et al. 2024; Hwang, Zohren, and
+Lee 2024), deep and Transformer forecasts (Lim and Zohren
+2021; Wen et al. 2023), and foundation models for prices (Shi
+et al. 2026) and time series (Liang et al. 2024; Jin et al. 2023,
+2024b); off-the-shelf models do not consistently beat finan-
+cial benchmarks (Rahimikia, Ni, and Wang 2025). Language
+models answer time-series questions (Kong et al. 2025a) and
+explain price patterns (Koa et al. 2026); robustness and eval-
+uation remain open problems (Kong et al. 2025b). They also
+supply portfolio views (Lee et al. 2025b), mine alpha factors
+(Shi, Duan, and Li 2026; Tang et al. 2025; Li et al. 2025) and
+trade in teams (Zhao et al. 2025). Generative models also
+mine factors (Shi et al. 2025), while reinforcement learning
+trains execution policies (Fang et al. 2021). These signals
+must become positions (Firoozye, Tan, and Zohren 2023);
+Fin-RSI makes that conversion checkable.
+Leakage and bias.
+Point-in-time language models avoid
+training on the future (Drinkall et al. 2024), yet models re-
+call pre-cutoff economic data even when told to respect his-
+torical boundaries (Lopez-Lira, Tang, and Zhu 2025) and
+hold investment preferences of their own against counter-
+evidence (Lee et al. 2025a). Some trading agents are built
+to respect data-availability timestamps (Zhao et al. 2025).
+These works govern what a model knows; Fin-RSI checks
+what a generated program does with the data it is given.
+Libraries and benchmarks.
+Qlib (Yang et al. 2020) and
+FinRL (Liu et al. 2020, 2022) give researchers a quantitative
+workflow and trading environments. FinTSB unifies the
+evaluation of financial forecasters (Hu et al. 2026). Fin-RSI
+supports the agent’s workflow: finding a financial function,
+running it and revising a program from explicit checks.
+3
+The Fin-RSI library
+Skills.
+The 131 skill documents use the Agent Skills
+format (Agent Skills 2026) to guide agents on financial data
+and tools, including changed defaults, licence changes and
+silent failure modes. Each claim is dated and its verification
+recorded. The catalogue provides 48 tested algorithms
+for 11 task types. Given raw quotes and split factors,
+positions() applies each split once and sets positions
+from the previous close; unsupported requests raise an
+error naming the right call. For a rule described in words,
+route(description, generate) asks the agent’s
+own model to find a matching algorithm, much as Gorilla
+and ToolLLM retrieve an API for a request (Patil et al.
+2024; Qin et al. 2024) and PyOD 2 lets a model choose the
+detector (Chen et al. 2025b). The 6 rule cards pair a rule,
+such as apply each split once, with its source, the checks
+that verify it and, where one exists, the call that follows
+it (Appendix A). Rules paired with verification also guide
+LLM-based hardware-code optimization (Wang et al. 2025).
+Checks.
+The 39 guards validate data, inputs and programs.
+Of 6 property checks, three run by default: finite output and
+two metamorphic tests (Segura et al. 2016). Expressing the
+same prices as adjusted closes must preserve the output.
+Changing prices from row k onward must leave positions
+through row k unchanged, catching same-close trading
+(Appendix Figure 4c). Three opt-in checks read the task:
+the program must take positions, size them as specified and
+hold none during warm-up. No check needs the expected
+output or reads the reference; every reference passes all six.
+explain() returns causes and relevant rule cards.
+Self-improvement behind one interface.
+Every method
+implements fit() on development tasks, solve() on
+a task and state(), so one can replace another without
+changing the agent. Inside solve() a method sees the task
+and one judge, check(code), which reports whether the
+program ran and which checks failed and why, never the
+grade (Appendix Figure 4b). All methods share the same
+
+
+Figure 2: Who gains from the library: valid episodes without it (F0), with its interface (F1), with route() (F4), or with the
+call named (F2). (a) Model-size groups: finding the call helps more than listing the interface (dashed: F0; line across F4: F2).
+(b) Every model, grouped by series and size in billions (shaded: 14B or more); F4 and F2 differ by at most 2 episodes per model.
+(c) Every rule and both variants: F2 and F4 beat F0 and F1 (grey dots: F1, F3).
+limits on model calls and program runs. The 7 methods
+adapt these approaches to one interface (Appendix Table 1):
+a single attempt (NoImprove); retries with the error
+(Chen et al. 2024), with the failed checks and their cards
+(CheckFeedback) or with a written reflection (Shinn
+et al. 2023); a reviewer per rule family (Team); an evolved
+prompt (Agrawal et al. 2026); and a playbook learned from
+development traces (Zhao et al. 2024; Zhang et al. 2026),
+kept only if no development task regresses.
+Agent interfaces.
+Fin-RSI installs as the Python package
+fin_skills, whose base install needs only numpy, pandas
+and scipy. One registry serves 67 tools as an MCP server
+(Model Context Protocol 2026), as OpenAI and Anthropic
+tool schemas and as Python calls, so the same agent runs on
+any of them, whether it acts through tool calls (Yao et al.
+2023) or through code (Wang et al. 2024).
+For the stock backtest in Figure 1, an agent describes
+its strategy in words, finds a matching algorithm with
+route() and calls positions() to compute hold-
+ings from prices and split factors. For a custom strategy,
+signal_positions() applies the same timing and split
+conventions to the agent’s own signal. Checks on a generated
+program identify failed properties and return the relevant rule
+cards. The agent can then revise the program with any of the 7
+methods, using the same task, checks and budget (Appendix
+A). Users can change their model or improvement method
+while retaining the same financial tools and workflow.
+4
+Benchmark
+The suite has 34 tasks: 17 algorithms in 5 fami-
+lies, in two variants each (Appendix Table 3). Each
+states a rule in prose and asks for solve(prices,
+split_factors), which returns positions or the value
+known at the previous close. Rules such as time-series mo-
+mentum and minimum-variance allocation also serve as
+baselines for learned strategies (Lim, Zohren, and Roberts
+2019; Wood, Roberts, and Zohren 2022; Hwang and Zohren
+2025); the others are common technical, risk and forecast
+rules. An error in any of them carries into every strategy
+built on it. Every task can be solved by hand or with one
+library call. Synthetic panels hold four assets over 128 busi-
+ness days with four splits of different ratios. Variant a gives
+cumulative split factors and sorted columns; variant b gives
+per-event ratios, shuffled columns and other parameters. A
+real panel with the as-traded closes of four stocks that all
+split within 128 sessions in 2022 checks every task on real
+prices (Appendix C); the study uses the synthetic panels.
+A program is valid only if it runs, passes every visible
+check and matches an independent numpy reference to within
+10−8 (10−5 for minimum variance). A hidden grader makes
+this comparison after the program is delivered, and its ver-
+dict never enters a model’s prompt. A program that passes
+every check but still differs from the reference is reported
+separately as accepted but wrong. Before any model ran, we
+confirmed that the references and the library agree, that cor-
+rect programs pass every check, and that a planted version of
+each failure fails both its check and the grade (Appendix C).
+Tasks are split by algorithm, so a held-out task asks for a
+rule that no development task uses: 18 development and 16
+held-out tasks, covering all 5 families.
+5
+Experiments
+5.1
+Setup
+We ran 20 open-weight instruction models from 8 families,
+2B to 32B total parameters, at temperature 0.1 on six
+position tasks: the Bollinger, RSI and Donchian rules,
+two variants each, on 3 synthetic seeds. An episode is
+one model’s attempt at one task and seed, with at most 3
+programs; refusals, truncated replies and programs that fail
+to run all count as failures. Variants and seeds share three
+rules, so we treat models as the independent units.
+The library.
+Five arms differ only in what the model is
+told about the library and whether it may import it. All share
+the prompt, the judge and the budget, with 18 episodes per
+model and arm. F0 has no library. F1 lists the interface of
+positions() in the system prompt. F2 adds one sentence
+naming the call that solves the task, providing a reference
+for successful tool discovery. F3 is F1 with each algorithm’s
+rule stated in one line, as tool documentation would give it
+
+
+Figure 3: How the library helps. (a) How episodes ended, by arm and model size; accepted but wrong programs passed every
+check and were still wrong. (b) The 360 F4 episodes: what route() named, whether the final program called positions(),
+and the outcome (band width: episodes). (c) Share of executed programs that failed each check (F0 open, F4 filled, F1–F3 grey).
+Small glyphs illustrate the failure types; the plotted rates come from the recorded programs.
+(Hsieh et al. 2023). F4 asks route(), then uses F2 with the
+named call, or F1 when no call is named.
+Feedback and self-improvement.
+Without the library,
+we compared three feedback conditions on the same tasks,
+seeds and models: Repeat retries without diagnostic
+feedback, Check names failed checks and Explain adds
+their causes. We compared 7 improvement methods under
+equal budgets on 5 core models.
+5.2
+Results
+Finding the call drives the gain.
+Without the library (F0),
+9.7% of the 360 episodes were valid. Listing the interface
+(F1) raised this to 16.1%, better than F0 for 10 models and
+worse for 2 (two-sided sign test over models, p = 0.04), but
+most F1 programs used the library only to wrap a rule of
+their own, and 92 of 962 called positions(). Stating
+every rule (F3) did not change this (16.1%). Naming the call
+(F2) raised validity to 29.7%, better than F0 for 11 models
+and worse for none (p < 0.001), and better than F1 for 9 and
+worse for 4 (p = 0.27). With route() the models found the
+call themselves: it named the task’s rule in 274 of the 360 F4
+episodes (Figure 3b), and F4 was valid in 29.2% of episodes,
+within one point of F2, beating F0 for 11 models without a
+loss. Each rule and both variants improve (Figure 2c).
+Larger models gain the most.
+The 8 models of 14B
+parameters or more routed every episode to the right rule
+and went from 23.6% to 64.6% valid, level with F2 (63.9%).
+All 8 improved, six by seven episodes or more. Within
+each series with both size groups, models of 14B or more
+gained more than the smaller models (Figure 2b). Among 12
+smaller models, route() correctly routed 130 episodes;
+qwen3-4b rose from 1 to 10 valid episodes out of 18.
+The library reduces timing errors, and feedback repairs
+programs.
+Without the library, 258 of the 451 programs
+that ran traded on the close they read and 208 took positions
+during warm-up; with route(), 33 and 46 of 263 did (Fig-
+ure 3c), and the checks rejected every one of them. Retries
+recovered many episodes: in F4, 44 of the 105 valid episodes
+came after a failed first program (Figure 3a).
+Richer feedback recovers more episodes.
+Without the
+library, validity increased with richer feedback: 12, 22
+and 37 of 360 with Repeat, Check and Explain
+(Appendix Table 2). With failed checks and rule cards,
+CheckFeedback and Evolve quadrupled single-attempt
+validity on the core models (16 against 4 of 90 episodes).
+These results point to a practical requirement for agent
+libraries: the model must be able to find the implementation
+that fits its task. The interface alone gave a smaller gain,
+even when it described every rule. With route(), agents
+selected the call themselves and approached the baseline
+in which it was supplied. Pairing that discovery step with
+executable checks gives agents both a tested implementation
+to use and specific feedback for revising their own programs.
+6
+Conclusion
+Fin-RSI is a library for agents: one set of interfaces con-
+nects different language models to financial tools, checks
+and self-improvement methods. Across 20 models, finding
+the matching call raised pooled validity beyond listing the
+interface. As agents become more capable, this common in-
+terface lets them reuse tested implementations and act on
+feedback, supporting reliable financial programs.
+7
+Broader impact
+Unified interfaces make a new tool or check reusable across
+models, reducing the need for separate integrations. Re-
+searchers can extend the same library as models and tasks
+evolve. The shared benchmark, equal budgets and public run
+records support reproducible comparisons and the study of
+failures. Together, they give researchers a common base for
+building tools for increasingly capable financial agents.
+Limitations.
+Our study covers position rules and open-
+weight models up to 32B. The same interface supports other
+task families and larger models.
+
+
+References
+Agent Skills. 2026.
+Agent Skills Specification.
+https:
+//agentskills.io/specification. Accessed 2026-11-04.
+Agrawal, L. A.; Tan, S.; Soylu, D.; Ziems, N.; Khare,
+R.; Opsahl-Ong, K.; Singhvi, A.; Shandilya, H.; Ryan,
+M. J.; Jiang, M.; Potts, C.; Sen, K.; et al. 2026.
+GEPA: Reflective Prompt Evolution Can Outperform
+Reinforcement Learning.
+In International Conference
+on Learning Representations (ICLR).
+Bailey, D. H.; Borwein, J.; López de Prado, M.; and Zhu,
+Q. J. 2017. The Probability of Backtest Overfitting. Journal
+of Computational Finance, 20(4): 39–69.
+Bigeard,
+A.;
+Nashold,
+L.;
+Krishnan,
+R.;
+and
+Wu,
+S.
+2025.
+Finance
+Agent
+Benchmark:
+Benchmark-
+ing
+LLMs
+on
+Real-world
+Financial
+Research
+Tasks.
+arXiv preprint arXiv:2508.00828.
+Chen, L.; Liu, S.; Yan, J.; Wang, X.; Liu, H.; Li, C.;
+Jiao, K.; Ying, J.; Liu, Y. V.; Yang, Q.; and Li, X.
+2025a.
+Advancing Financial Engineering with Foun-
+dation Models: Progress, Applications, and Challenges.
+arXiv preprint arXiv:2507.18577.
+Chen, M.; Tworek, J.; Jun, H.; Yuan, Q.; Pinto, H. P. d. O.;
+Kaplan, J.; Edwards, H.; Burda, Y.; Joseph, N.; Brockman,
+G.; et al. 2021a. Evaluating Large Language Models Trained
+on Code. arXiv preprint arXiv:2107.03374.
+Chen, S.; Qian, Z.; Siu, W.; Hu, X.; Li, J.; Li, S.; Qin, Y.;
+Yang, T.; Xiao, Z.; Ye, W.; Zhang, Y.; Dong, Y.; and Zhao, Y.
+2025b. PyOD 2: A Python Library for Outlier Detection with
+LLM-powered Model Selection. In Companion Proceedings
+of the ACM on Web Conference 2025, 2807–2810.
+Chen, X.; Lin, M.; Schärli, N.; and Zhou, D. 2024. Teaching
+Large Language Models to Self-Debug.
+In International
+Conference on Learning Representations (ICLR).
+Chen, Y.; Yao, Z.; Liu, Y.; Xin, A.; Ye, J.; Yu, J.;
+Hou, L.; and Li, J. 2025c.
+StockBench: Can LLM
+Agents Trade Stocks Profitably In Real-world Markets?
+arXiv preprint arXiv:2510.02209.
+Chen, Z.; Chen, W.; Smiley, C.; Shah, S.; Borova, I.; Lang-
+don, D.; Moussa, R.; Beane, M.; Huang, T.-H.; Routledge,
+B.; and Wang, W. Y. 2021b.
+FinQA: A Dataset of Nu-
+merical Reasoning over Financial Data.
+In Proceedings
+of the 2021 Conference on Empirical Methods in Natural
+Language Processing (EMNLP), 3697–3711.
+Claessen, K.; and Hughes, J. 2000.
+QuickCheck: A
+Lightweight Tool for Random Testing of Haskell Programs.
+In Proceedings of the Fifth ACM SIGPLAN International
+Conference on Functional Programming (ICFP), 268–279.
+Dong, Y.; Wu, F.; Zhang, K.; Dai, Y.; Zhang, S.; Ye, W.;
+Chen, S.; and Cheng, Z.-Q. 2025. Large Language Model
+Agents in Finance: A Survey Bridging Research, Practice,
+and Real-World Deployment. In Findings of the Association
+for Computational Linguistics: EMNLP 2025, 17889–17907.
+Drinkall, F.; Rahimikia, E.; Pierrehumbert, J. B.; and Zohren,
+S. 2024. Time Machine GPT. In Findings of the Association
+for Computational Linguistics: NAACL 2024, 3281–3292.
+Fang, Y.; Ren, K.; Liu, W.; Zhou, D.; Zhang, W.; Bian, J.;
+Yu, Y.; and Liu, T.-Y. 2021. Universal Trading for Order
+Execution with Oracle Policy Distillation. In Proceedings of
+the AAAI Conference on Artificial Intelligence, volume 35.
+Firoozye, N.; Tan, V.; and Zohren, S. 2023.
+Canon-
+ical Portfolios: Optimal Asset and Signal Combination.
+arXiv preprint arXiv:2202.10817.
+Glasserman, P.; and Lin, C. 2023.
+Assessing Look-
+Ahead Bias in Stock Return Predictions Generated by GPT
+Sentiment Analysis. arXiv preprint arXiv:2309.17322.
+Han, S.; Hu, X.; Huang, H.; Jiang, M.; and Zhao, Y. 2022.
+ADBench: Anomaly Detection Benchmark. In Advances in
+Neural Information Processing Systems 35 (NeurIPS 2022),
+Datasets and Benchmarks Track.
+Harvey, C. R.; Liu, Y.; and Zhu, H. 2016.
+. . . and
+the Cross-Section of Expected Returns.
+The Review
+of Financial Studies, 29(1): 5–68.
+Hsieh, C.-Y.; Chen, S.-A.; Li, C.-L.; Fujii, Y.; Ratner, A.;
+Lee, C.-Y.; Krishna, R.; and Pfister, T. 2023. Tool Documen-
+tation Enables Zero-Shot Tool-Usage with Large Language
+Models. arXiv preprint arXiv:2308.00675.
+Hu, Y.; Li, Y.; Liu, P.; Zhu, Y.; Li, N.; Dai, T.; Xia, S.;
+Cheng, D.; and Jiang, C. 2026.
+A Comprehensive and
+Practical Benchmark for Financial Time Series Forecasting.
+Frontiers of Computer Science.
+Huang, J.; Chen, X.; Mishra, S.; Zheng, H. S.; Yu, A. W.;
+Song, X.; and Zhou, D. 2024. Large Language Models Can-
+not Self-Correct Reasoning Yet. In International Conference
+on Learning Representations (ICLR).
+Hwang, Y.; Kong, Y.; Zohren, S.; and Lee, Y. 2025.
+Decision-informed Neural Networks with Large Language
+Model Integration for Portfolio Optimization. arXiv preprint
+arXiv:2502.00828.
+Journal version: Expert Systems with
+Applications 334, 134389, doi:10.1016/j.eswa.2026.134389.
+Hwang,
+Y.;
+and
+Zohren,
+S.
+2025.
+Signature-
+Informed
+Transformer
+for
+Asset
+Allocation.
+arXiv preprint arXiv:2510.03129.
+Hwang, Y.; Zohren, S.; and Lee, Y. 2024.
+Tem-
+poral
+Representation
+Learning
+for
+Stock
+Similari-
+ties and Its Applications in Investment Management.
+arXiv preprint arXiv:2407.13751.
+Islam, P.; Kannappan, A.; Kiela, D.; Qian, R.; Scher-
+rer,
+N.;
+and
+Vidgen,
+B.
+2023.
+FinanceBench:
+A
+New
+Benchmark
+for
+Financial
+Question
+Answering.
+arXiv preprint arXiv:2311.11944.
+Jin, M.; Kong, Y.; Liang, Y.; Zhang, C.; Xue, S.; Wang,
+X.; Zhang, J.; Wang, Y.; Chen, H.; Li, X.; et al. 2023. Large
+Models for Time Series and Spatio-Temporal Data: A Survey
+and Outlook. arXiv preprint arXiv:2310.10196.
+Jin, M.; Wang, S.; Ma, L.; Chu, Z.; Zhang, J. Y.; Shi,
+X.; Chen, P.-Y.; Liang, Y.; Li, Y.-F.; Pan, S.; and Wen, Q.
+2024a. Time-LLM: Time Series Forecasting by Reprogram-
+ming Large Language Models. In International Conference
+on Learning Representations (ICLR).
+Jin, M.; Zhang, Y.; Chen, W.; Zhang, K.; Liang, Y.; Yang, B.;
+Wang, J.; Pan, S.; and Wen, Q. 2024b. Position: What Can
+
+
+Large Language Models Tell Us about Time Series Analy-
+sis. In Proceedings of the 41st International Conference on
+Machine Learning (ICML), volume 235 of PMLR.
+Koa, K. J. L.; Chen, J.; Ma, Y.; Zheng, H.; and Chua, T.-
+S. 2026. Reasoning on Time-Series for Financial Techni-
+cal Analysis. In The Fourteenth International Conference
+on Learning Representations (ICLR).
+Kong, Y.; Lee, H.; Hwang, Y.; Lopez-Lira, A.; Levy, B.;
+Mehta, D.; Wen, Q.; Choi, C.; Lee, Y.; and Zohren, S.
+2026. Evaluating LLMs in Finance Requires Explicit Bias
+Consideration. arXiv preprint arXiv:2602.14233.
+Kong, Y.; Yang, Y.; Hwang, Y.; Du, W.; Zohren, S.; Wang,
+Z.; Jin, M.; and Wen, Q. 2025a. Time-MQA: Time Series
+Multi-Task Question Answering with Context Enhancement.
+arXiv preprint arXiv:2503.01875.
+Kong, Y.; Yang, Y.; Wang, S.; Liu, C.; Liang, Y.;
+Jin, M.; Zohren, S.; Pei, D.; Liu, Y.; and Wen, Q.
+2025b.
+Achieving Time Series Reasoning Requires Re-
+thinking Model Design, Tasks Formulation, and Evaluation.
+arXiv preprint arXiv:2502.01477.
+Lai, Y.; Li, C.; Wang, Y.; Zhang, T.; Zhong, R.; Zettle-
+moyer, L.; Yih, W.-t.; Fried, D.; Wang, S.; and Yu,
+T. 2023.
+DS-1000: A Natural and Reliable Bench-
+mark for Data Science Code Generation.
+In Proceed-
+ings of the 40th International Conference on Machine
+Learning (ICML), volume 202 of PMLR.
+Lee, H.; Seo, J.; Park, S.; Lee, J.; Ahn, W.; Choi, C.; Lopez-
+Lira, A.; and Lee, Y. 2025a. Your AI, Not Your View: The
+Bias of LLMs in Investment Analysis. In Proceedings of the
+6th ACM International Conference on AI in Finance (ICAIF).
+Lee, Y.; Kim, Y.; Kim, J.; Kim, S.; and Lee, Y. 2025b. LLM-
+Enhanced Black-Litterman Portfolio Optimization. In CIKM
+2025 Workshop on Financial AI.
+Li, T.; Liu, Z.; Shen, Y.; Wang, X.; Chen, H.; and Huang,
+S. 2024.
+MASTER: Market-Guided Stock Transformer
+for Stock Price Forecasting. In Proceedings of the AAAI
+Conference on Artificial Intelligence, volume 38.
+Li, Y.; Yang, X.; Yang, X.; Xu, M.; Wang, X.; Liu,
+W.; and Bian, J. 2025.
+R&D-Agent-Quant: A Multi-
+Agent Framework for Data-Centric Factors and Model
+Joint Optimization.
+In Advances in Neural Information
+Processing Systems 38 (NeurIPS 2025).
+Liang, Y.; Wen, H.; Nie, Y.; Jiang, Y.; Jin, M.; Song, D.;
+Pan, S.; and Wen, Q. 2024. Foundation Models for Time
+Series Analysis: A Tutorial and Survey. In Proceedings of
+the 30th ACM SIGKDD Conference on Knowledge Discovery
+and Data Mining (KDD ’24), 6555–6565.
+Lim, B.; and Zohren, S. 2021. Time-Series Forecasting with
+Deep Learning: A Survey. Philosophical Transactions of the
+Royal Society A, 379(2194): 20200209.
+Lim, B.; Zohren, S.; and Roberts, S. 2019. Enhancing Time-
+Series Momentum Strategies Using Deep Neural Networks.
+The Journal of Financial Data Science, 1(4): 19–38.
+Liu, X.-Y.; Xia, Z.; Rui, J.; Gao, J.; Yang, H.; Zhu, M.;
+Wang, C. D.; Wang, Z.; and Guo, J. 2022. FinRL-Meta:
+Market Environments and Benchmarks for Data-Driven Fi-
+nancial Reinforcement Learning.
+In Advances in Neu-
+ral Information Processing Systems 35 (NeurIPS 2022),
+Datasets and Benchmarks Track.
+Liu, X.-Y.; Yang, H.; Chen, Q.; Zhang, R.; Yang, L.; Xiao, B.;
+and Wang, C. D. 2020. FinRL: A Deep Reinforcement Learn-
+ing Library for Automated Stock Trading in Quantitative
+Finance. arXiv preprint arXiv:2011.09607.
+Lopez-Lira, A.; and Tang, Y. 2023. Can ChatGPT Forecast
+Stock Price Movements? Return Predictability and Large
+Language Models. arXiv preprint arXiv:2304.07619.
+Lopez-Lira, A.; Tang, Y.; and Zhu, M. 2025. The Memo-
+rization Problem: Can We Trust LLMs’ Economic Forecasts?
+arXiv preprint arXiv:2504.14765.
+Madaan, A.; Tandon, N.; Gupta, P.; Hallinan, S.; Gao, L.;
+Wiegreffe, S.; Alon, U.; Dziri, N.; Prabhumoye, S.; Yang,
+Y.; Gupta, S.; Majumder, B. P.; Hermann, K.; Welleck, S.;
+Yazdanbakhsh, A.; and Clark, P. 2023. Self-Refine: Itera-
+tive Refinement with Self-Feedback. In Advances in Neural
+Information Processing Systems 36 (NeurIPS 2023).
+Model Context Protocol. 2026.
+Model Context Pro-
+tocol
+Specification,
+revision
+2026-07-28.
+https://
+modelcontextprotocol.io/specification/2026-07-28.
+Nie, Y.; Kong, Y.; Dong, X.; Mulvey, J. M.; Poor, H. V.;
+Wen, Q.; and Zohren, S. 2024. A Survey of Large Language
+Models for Financial Applications: Progress, Prospects and
+Challenges. arXiv preprint arXiv:2406.11903.
+Patil, S. G.; Zhang, T.; Wang, X.; and Gonzalez, J. E.
+2024.
+Gorilla: Large Language Model Connected with
+Massive APIs.
+In Advances in Neural Information
+Processing Systems 37 (NeurIPS 2024).
+Poh, D.; Lim, B.; Zohren, S.; and Roberts, S. 2020. Building
+Cross-Sectional Systematic Strategies by Learning to Rank.
+arXiv preprint arXiv:2012.07149.
+Qin, Y.; Liang, S.; Ye, Y.; Zhu, K.; Yan, L.; Lu, Y.; Lin,
+Y.; Cong, X.; Tang, X.; Qian, B.; et al. 2024.
+Tool-
+LLM: Facilitating Large Language Models to Master 16000+
+Real-world APIs. In The Twelfth International Conference
+on Learning Representations (ICLR).
+Rahimikia,
+E.;
+Ni,
+H.;
+and
+Wang,
+W.
+2025.
+Re(Visiting) Time Series Foundation Models in Finance.
+arXiv preprint arXiv:2511.18578.
+Schick, T.; Dwivedi-Yu, J.; Dessì, R.; Raileanu, R.; Lomeli,
+M.; Hambro, E.; Zettlemoyer, L.; Cancedda, N.; and Scialom,
+T. 2023. Toolformer: Language Models Can Teach Them-
+selves to Use Tools.
+In Advances in Neural Information
+Processing Systems 36 (NeurIPS 2023).
+Segura, S.; Fraser, G.; Sánchez, A. B.; and Ruiz-Cortés, A.
+2016. A Survey on Metamorphic Testing. IEEE Transactions
+on Software Engineering, 42(9): 805–824.
+Shi, H.; Song, W.; Zhang, X.; Shi, J.; Luo, C.; Ao, X.;
+Arian, H.; and Seco, L. A. 2025. AlphaForge: A Frame-
+work to Mine and Dynamically Combine Formulaic Al-
+pha Factors.
+In Proceedings of the AAAI Conference on
+Artificial Intelligence, volume 39.
+
+
+Shi, Y.; Duan, Y.; and Li, J. 2026. Navigating the Alpha
+Jungle: An LLM-Powered MCTS Framework for Formulaic
+Alpha Factor Mining. In Proceedings of the AAAI Conference
+on Artificial Intelligence, volume 40, 997–1005.
+Shi, Y.; Fu, Z.; Chen, S.; Zhao, B.; Xu, W.; Zhang, C.; and Li,
+J. 2026. Kronos: A Foundation Model for the Language of
+Financial Markets. In Proceedings of the AAAI Conference
+on Artificial Intelligence, volume 40, 25366–25373.
+Shinn, N.; Cassano, F.; Gopinath, A.; Narasimhan, K.; and
+Yao, S. 2023. Reflexion: Language Agents with Verbal Re-
+inforcement Learning. In Advances in Neural Information
+Processing Systems 36 (NeurIPS 2023).
+Suzgun, M.; Yuksekgonul, M.; Bianchi, F.; Jurafsky, D.; and
+Zou, J. 2026. Dynamic Cheatsheet: Test-Time Learning with
+Adaptive Memory. In Proceedings of the 19th Conference of
+the European Chapter of the Association for Computational
+Linguistics (Volume 1: Long Papers), 7080–7106.
+Tang, Z.; Chen, Z.; Yang, J.; Mai, J.; Zheng, Y.; Wang, K.;
+Chen, J.; and Lin, L. 2025. AlphaAgent: LLM-Driven Alpha
+Mining with Regularized Exploration to Counteract Alpha
+Decay. In Proceedings of the 31st ACM SIGKDD Conference
+on Knowledge Discovery and Data Mining V.2 (KDD).
+Vikram, V.; Lemieux, C.; Sunshine, J.; and Padhye, R. 2023.
+Can Large Language Models Write Good Property-Based
+Tests? arXiv preprint arXiv:2307.04346.
+Wang, X.; Chen, Y.; Yuan, L.; Zhang, Y.; Li, Y.; Peng, H.;
+and Ji, H. 2024. Executable Code Actions Elicit Better LLM
+Agents. In Proceedings of the 41st International Conference
+on Machine Learning (ICML), volume 235 of PMLR.
+Wang, Y.; Ye, W.; Guo, P.; He, Y.; Wang, Z.; Tian, B.;
+He, S.; Sun, G.; Shen, Z.; Chen, S.; Srivastava, A.; Zhang,
+Q.; Qu, G.; and Li, A. 2025.
+SymRTLO: Enhancing
+RTL Code Optimization with LLMs and Neuron-Inspired
+Symbolic Reasoning. In Advances in Neural Information
+Processing Systems 38 (NeurIPS 2025).
+Wen, Q.; Zhou, T.; Zhang, C.; Chen, W.; Ma, Z.; Yan, J.;
+and Sun, L. 2023.
+Transformers in Time Series: A Sur-
+vey. In Proceedings of the Thirty-Second International Joint
+Conference on Artificial Intelligence (IJCAI), Survey Track.
+Wood,
+K.;
+Giegerich,
+S.;
+Roberts,
+S.;
+and
+Zohren,
+S.
+2021.
+Trading
+with
+the
+Momentum
+Trans-
+former: An Intelligent and Interpretable Architecture.
+arXiv preprint arXiv:2112.08534.
+Wood, K.; Kessler, S.; Roberts, S. J.; and Zohren,
+S.
+2024.
+Few-Shot
+Learning
+Patterns
+in
+Finan-
+cial
+Time-Series
+for
+Trend-Following
+Strategies.
+arXiv preprint arXiv:2310.10500.
+Wood, K.; Roberts, S.; and Zohren, S. 2022.
+Slow Mo-
+mentum with Fast Reversion: A Trading Strategy Using
+Deep Learning and Changepoint Detection.
+The Journal
+of Financial Data Science, 4(1): 111–129.
+Wu, S.; Irsoy, O.; Lu, S.; Dabravolski, V.; Dredze, M.;
+Gehrmann, S.; Kambadur, P.; Rosenberg, D.; and Mann,
+G. 2023.
+BloombergGPT: A Large Language Model for
+Finance. arXiv preprint arXiv:2303.17564.
+Xiao, Y.; Sun, E.; Luo, D.; and Wang, W. 2025. Tradin-
+gAgents: Multi-Agents LLM Financial Trading Framework.
+arXiv preprint arXiv:2412.20138.
+Xie, Q.; Han, W.; Chen, Z.; Xiang, R.; Zhang, X.;
+He, Y.; Xiao, M.; Li, D.; Dai, Y.; Feng, D.; Xu, Y.;
+et al. 2024. FinBen: A Holistic Financial Benchmark for
+Large Language Models.
+In Advances in Neural Infor-
+mation Processing Systems 37 (NeurIPS 2024), Datasets
+and Benchmarks Track, 95716–95743.
+Yang, H.; Liu, X.-Y.; and Wang, C. D. 2023.
+Fin-
+GPT: Open-Source Financial Large Language Models.
+arXiv preprint arXiv:2306.06031.
+Yang, H.; Zhang, B.; Wang, N.; Guo, C.; Zhang, X.; Lin,
+L.; Wang, J.; Zhou, T.; Guan, M.; Zhang, R.; and Wang,
+C. D. 2024. FinRobot: An Open-Source AI Agent Platform
+for Financial Applications using Large Language Models.
+arXiv preprint arXiv:2405.14767.
+Yang, X.; Liu, W.; Zhou, D.; Bian, J.; and Liu, T.-Y. 2020.
+Qlib: An AI-oriented Quantitative Investment Platform.
+arXiv preprint arXiv:2009.11189.
+Yao, S.; Zhao, J.; Yu, D.; Du, N.; Shafran, I.; Narasimhan,
+K.; and Cao, Y. 2023. ReAct: Synergizing Reasoning and
+Acting in Language Models. In The Eleventh International
+Conference on Learning Representations (ICLR).
+Yu, Y.; Li, H.; Chen, Z.; Jiang, Y.; Li, Y.; Zhang,
+D.;
+Liu,
+R.;
+Suchow,
+J.
+W.;
+and
+Khashanah,
+K.
+2023.
+FinMem: A Performance-Enhanced LLM Trad-
+ing Agent with Layered Memory and Character Design.
+arXiv preprint arXiv:2311.13743.
+Zhang, Q.; Hu, C.; Upasani, S.; Ma, B.; Hong, F.; Ka-
+manuru, V.; Rainton, J.; Wu, C.; Ji, M.; Li, H.; Thakker,
+U.; Zou, J.; and Olukotun, K. 2026.
+Agentic Context
+Engineering: Evolving Contexts for Self-Improving Lan-
+guage Models. In The Fourteenth International Conference
+on Learning Representations (ICLR).
+Zhang, W.; Zhao, L.; Xia, H.; Sun, S.; Sun, J.; Qin,
+M.; Li, X.; Zhao, Y.; Zhao, Y.; Cai, X.; Zheng, L.;
+Wang, X.; and An, B. 2024.
+A Multimodal Founda-
+tion Agent for Financial Trading: Tool-Augmented, Diver-
+sified, and Generalist.
+In Proceedings of the 30th ACM
+SIGKDD Conference on Knowledge Discovery and Data
+Mining (KDD ’24), 4314–4325.
+Zhang,
+Z.;
+Zohren,
+S.;
+and
+Roberts,
+S.
+2019.
+DeepLOB:
+Deep
+Convolutional
+Neu-
+ral
+Networks
+for
+Limit
+Order
+Books.
+IEEE
+Transactions on Signal Processing, 67(11): 3001–3012.
+Zhang, Z.; Zohren, S.; and Roberts, S. 2020.
+Deep
+Learning for Portfolio Optimization.
+The Journal of
+Financial Data Science, 2(4): 8–20.
+Zhao, A.; Huang, D.; Xu, Q.; Lin, M.; Liu, Y.-J.; and Huang,
+G. 2024.
+ExpeL: LLM Agents Are Experiential Learn-
+ers. In Proceedings of the AAAI Conference on Artificial
+Intelligence, volume 38, 19632–19642.
+Zhao, L.; Sun, R.; Jiang, Z.; Yang, B.; Bai, Y.; Chen, M.;
+Li, J.; and Bai, Z. 2025.
+ContestTrade: A Multi-Agent
+Trading System Based on Internal Contest Mechanism.
+arXiv preprint arXiv:2508.00554.
+
+
+Zhao, Y.; Nasrullah, Z.; and Li, Z. 2019. PyOD: A Python
+Toolbox for Scalable Outlier Detection. Journal of Machine
+Learning Research (JMLR MLOSS), 20(96): 1–7.
+Zhuo, T. Y.; Vu, M. C.; Chim, J.; Hu, H.; Yu, W.;
+Widyasari, R.; Yusuf, I. N. B.; Zhan, H.; He, J.; Paul, I.;
+et al. 2025.
+BigCodeBench: Benchmarking Code Gen-
+eration with Diverse Function Calls and Complex In-
+structions.
+In The Thirteenth International Conference
+on Learning Representations (ICLR).
+A
+The library in use
+Figure 4 follows a stock-backtest program through the
+workflow in Figure 1. The agent’s momentum program
+runs without an error but mistakes a stock split for a price
+collapse. A failed check points to the relevant rule; a one-line
+revision then passes. The agent receives an explanation of
+the failure while the independent grade stays hidden.
+The same model connection supports each improvement
+method. This example uses Reflexion with the library on a
+benchmark task; generate wraps the user’s model:
+from fin_skills import rsi
+from fin_skills.tasks import suite
+def generate(messages):
+return my_model.chat(messages)
+tasks = suite()
+method = rsi.Reflexion(library=True)
+method.fit(generate, tasks.dev)
+episode = method.solve(
+generate, tasks.heldout[0], seed=11)
+An agent finds an algorithm with route() and passes prices
+and split factors to positions(), which handles execu-
+tion timing, warm-up and scale. signal_positions()
+applies the same conventions to an agent’s own rule;
+rolling() provides volatility, risk and forecasts using
+information available at the previous close.
+The 6 rule cards explain execution timing, causal features,
+split adjustment and conventions, warm-up and the first re-
+turn. Each task receives the applicable cards; explain()
+retrieves the ones that address a failed check. This gives the
+agent guidance tied to the program it has just written.
+B
+Learning from failed programs
+Table 1 brings debugging (Chen et al. 2024), reflection
+(Shinn et al. 2023), multi-role review, playbooks (Zhao et al.
+2024; Zhang et al. 2026) and prompt evolution (Agrawal
+et al. 2026) into one interface. Team uses the same model
+to write and review programs, with each reviewer assigned a
+rule family. PlaybookLearning keeps lessons that preserve
+performance on every development task; Evolve keeps a
+prompt addition when it improves the development score.
+The learned state stays fixed during testing.
+For comparison, Repeat, Check and Explain vary only
+the feedback after a failed attempt. They share the prompt
+and budget, and deliver the first program to pass the visible
+checks. Table 2 reports the no-library results.
+Method
+How it improves the program
+NoImprove
+One program, without feedback.
+SelfDebug
+Retry on execution errors
+until the program runs.
+CheckFeedback
+Retry with failed checks,
+causes and their rule cards.
+Reflexion
+Add a written reflection before each retry.
+Team
+Use a writer and one reviewer
+assigned to each rule family.
+PlaybookLearning
+Add learned entries on tool use, retrieval
+and experience to check feedback.
+Evolve
+Evolve a prompt over 3 generations
+using 4 development tasks; then
+add it to the failed-check feedback.
+Table 1: Seven ways to improve a program under the same
+prompt, judge and budget. These are adaptations of the cited
+approaches, using one library interface.
+Method
+qwen-
+coder-
+32b
+mistral-
+small-
+24b
+granite-
+8b
+olmo3-
+7b
+phi4-
+mini all
+NoImprove
+1
+3
+0
+0
+0
+4
+SelfDebug
+1
+3
+0
+0
+0
+4
+CheckFeedback
+7
+9
+0
+0
+0 16
+Reflexion
+5
+6
+0
+0
+0 11
+Team
+2
+5
+0
+0
+0
+7
+Evolve
+7
+9
+0
+0
+0 16
+PlaybookLearning
+7
+8
+0
+0
+0 15
+Table 2: Valid episodes without the library, out of 18 per
+core model. Across all 20 models and 360 episodes per arm,
+Repeat was valid in 12, Check in 22 and Explain in 37.
+C
+Tasks, prices and evaluation
+The task suite covers 17 algorithms in five families, with
+two variants of each rule (Table 3). Development includes 5
+fixed algorithms and 4 of the remaining 12, selected with a
+seed. Synthetic panels use seeded Gaussian returns and four
+splits at fixed rows: 2-for-1, 3-for-1, 3-for-2 and 1-for-2. The
+real panel spans 128 sessions, 31 March 2022 to 3 October
+2022. It reconstructs as-traded quotes from adjusted closes
+and a split table checked against company announcements;
+the reconstruction code is released.
+Visible checks provide feedback, while an independent
+reference grades each program with tolerance 10−8 (10−5
+for minimum variance). Before evaluating models, we
+confirmed that the reference and library agree on every task
+and panel, within 2.8×10−14 (1.4×10−6 for minimum vari-
+ance). Correct programs passed every check; planted errors
+failed both their checks and the independent grade. Programs
+run in separate processes with time and memory limits.
+D
+How models used the library
+Figure 5 retains all 20 models under every condition. F1
+lists the 12 algorithms accepted by positions() and
+permits importing fin_skills. F2 also names the call
+that implements the task’s rule. In F4, route() selects
+
+
+(a) Real closes: Amazon, 2022
+long
+short
+run 1 on the wrong side
+(b) One episode of momentum_a: a check catches the bug, the grade stays hidden
+your model
+def solve(prices, split_factors):
+p = prices
+m = p.shift(1) / p.shift(21)
+...
+run 1 of 3
+finite output
+split representation
+execution lag
+output changed when given the
+same prices as adjusted closes
+check, cause, rule card; never the grade
+def solve(prices, split_factors):
+p = prices * split_factors
+m = p.shift(1) / p.shift(21)
+...
+run 2 of 3
+accepted
+hidden
+grader
+benchmark
+valid or not
+hidden from the method
+(c) execution_lag needs no expected output: perturb prices from row k on and see which positions move
+row k
+dark: moved
+prices
+lagged (library)
+same close
+×2, or × a factor per stock
+w = positions(p)
+w = positions(p).shift(-1)
+first moves at row k+1
+moves at row k
+it read the close it trades over
+Figure 4: A one-line error, caught and repaired. (a) Amazon’s 20-for-1 split on 6 June 2022 reduces its raw quote by 95%.
+Reading raw quotes makes the momentum program short for 25 sessions, although the reference is long on 10 (shaded). (b) Three
+default checks test momentum_a. The split-equivalence failure returns its cause (shortened here) and the split-adjustment card.
+The agent repairs one line on its second of at most 3 runs. Only the benchmark receives the hidden grade. These verdicts hold
+across every synthetic seed and the real panel. (c) On synthetic prices, lagged inverse-volatility positions first change at k+1
+and pass the timing check; positions read one row early change at k and fail.
+Family
+Development
+Held out
+Portfolio
+Cross-sectional
+momentum; inverse
+volatility
+Hierarchical risk parity;
+minimum variance
+Signal
+Bollinger reversion;
+moving-average
+crossover; MACD;
+momentum;
+volatility-targeted
+momentum
+Donchian breakout; RSI
+reversion
+Volatility Historical volatility
+Exponentially weighted
+volatility
+Risk
+–
+Historical VaR/ES; normal
+VaR/ES
+Forecast
+Mean
+Drift
+Table 3: The 17 algorithms and their development split.
+Each has two task variants. Portfolio and signal tasks use
+positions(); the other families use rolling().
+that name and counts toward the episode’s budget. Each
+arm allows 3 programs, 6 model calls and 12,288 generated
+tokens per episode, with a limit of 4,096 per reply. All six
+property checks provide Check feedback.
+Choosing a tested implementation mattered more than
+importing the package. Programs imported fin_skills
+in 892 of 962 cases in F1 and 859 of 881 in F4. When
+the final F4 program called positions(), 86 of 160
+episodes were valid. When it passed its own rule to
+signal_positions(), 16 of 147 were valid.
+Figure 5: Valid episodes out of 18 for every model and arm.
+Darker cells indicate more valid episodes; blue marks mod-
+els of 14B or more, magenta the smaller models. The bars
+show what route() selected in F4. The bottom row gives
+the overall percentages and correct selections out of 360. B
+denotes model size in billions of parameters.
+The separate feedback study used the three default checks
+and 2,048 output tokens per call. It compared feedback across
+20 models and the 7 methods on 5 core models, with appli-
+cable cards in the first prompt (Table 2). Each program ran
+in isolation, with network and subprocess access disabled.

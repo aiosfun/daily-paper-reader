@@ -1,0 +1,1418 @@
+MM-DataLoop: Closing the Data-Side Loop for Recursive Self-Improvement in
+MLLM Post-Training
+Likang Peng
+Chen JuB Xu Chen
+Xiangyang Wu
+Jinsong Lan
+Haihong Tang
+Ying Chen
+Alibaba Group
+Abstract
+Recursive self-improvement (RSI) offers a path toward
+improving models through repeated evaluation and revi-
+sion.
+We study its data side in multimodal language
+model (MLLM) post-training, where heterogeneous opera-
+tions and cross-round evidence must be coordinated. MM-
+DataLoop organizes data interventions into five operation
+families and connects them through an Observe–Diagnose–
+Plan–Execute–Verify–Reflect cycle with shared rule mem-
+ory. Across 34 candidate rounds on Qwen3.5-0.8B and five
+benchmarks, we hold the base initialization, shared training
+schedule and evaluation protocol fixed while varying data
+recipes. The five-benchmark mean reaches 63.04 at R33,
+up 5.32 points from the zero-shot baseline; R29, R32, and
+R33 form a close top cluster within 0.09 points. In eight-
+candidate comparisons, guided search reaches the prese-
+lected target in six candidates and identifies the top ob-
+served candidate, while random arms show higher means
+and lower dispersion. The selected R29 recipe also scores
+above two full-pool baselines under the same epoch sched-
+ule. Together, these findings establish MM-DataLoop as
+a traceable workflow and provide an empirical basis for
+studying how data-side decisions shape outcomes across
+MLLM post-training recipes.
+1. Introduction
+Recursive self-improvement (RSI) relies on repeated eval-
+uation and revision. In MLLM post-training, this process
+can also operate on the training data: benchmark outcomes
+inform subsequent acquisition, synthesis, denoising, and
+recipe composition. While much work focuses on model
+updates or autonomous experiment design, coordinating
+heterogeneous data operations and carrying evidence from
+one recipe to the next remains central to the data side of the
+loop. We study MM-DataLoop as a workflow for doing so
+with benchmark feedback and recorded experience.
+BCorresponding Author.
+Recent curation work studies selection and data qual-
+ity [13, 45, 61], mixture optimization [60], and fixed-
+protocol data-selection comparisons [48].
+CurateEvo
+evolves curation code from failed agent trajectories for
+agentic post-training [52]; MMPostTrainBench evaluates
+autonomous multimodal post-training research with devel-
+opment feedback and independent evaluation [37]. MM-
+DataLoop addresses the data-preparation workflow itself: it
+links acquisition, synthesis (including CoT production), de-
+noising, and mixture composition to model feedback and
+persistent operational rules.
+Its 34-round record makes
+these transformations and their benchmark profiles in-
+spectable across candidate recipes.
+We present MM-DataLoop, a data-side iteration work-
+flow for MLLM post-training, organized around five op-
+eration families—Acquire, Synthesize, Denoise, Compose,
+and Codify. Its six stages—Observe, Diagnose, Plan, Ex-
+ecute, Verify, and Reflect—carry benchmark feedback and
+prior outcomes through a shared rule memory. In our empir-
+ical study, candidates share a base initialization and train-
+ing schedule while data recipes change, creating a con-
+sistent protocol for comparing outcomes. As recipe size
+changes, the fixed-epoch schedule also changes training ex-
+posure; we report pool size and optimizer steps alongside
+scores. A five-tag diagnostic vocabulary structures feed-
+back to planning, while the experiment log also retains un-
+classified anomalies for subsequent review.
+Across 34 candidate rounds on Qwen3.5-0.8B, the
+highest reported equal-weight mean on MMBench [36],
+ChartQA [43], MMMU [67], MathVista [39], and Real-
+WorldQA [59] is 63.04% at R33, a 5.32 pp increase over
+the zero-shot baseline. R29, R32, and R33 form a closely
+spaced top cluster within 0.09 points. In an eight-candidate
+comparison, guided search reaches the preselected target
+in six candidates, while random-search arms yield higher
+means and lower dispersion. The results reveal how tar-
+geted proposals and broad sampling expose different useful
+regions of the data-operation space. Our contributions are:
+• An end-to-end data-operation framework. Five opera-
+tion families and a six-stage cycle connect data acquisition,
+1
+arXiv:2611.29254v1  [cs.CV]  22 Nov 2026
+
+
+(a) MM-DataLoop framework
+Iteration
+Observe
+Scores & errors
+01
+Diagnose
+Tag failures
+02
+Plan
+Propose actions
+03
+Execute
+Edit & train
+04
+Verify
+Score & check
+05
+Reflect
+Codify rules
+06
+Checks on selected rounds
+Researcher selects next candidate
+write rules
+read
+Benchmark feedback
+Five-benchmark development suite
+A
+B
+C
+D MMBench
+ChartQA
+MMMU
+MathVista
+RealWorldQA
+Global memory
+Rules persist across iterations
+Active
+Retired
+Provisional
+Training pool
+Candidate recipes / data checks
+Samples
+Recipe
+Lineage
+(b) Data-only iteration results
++5.32 pp
+Five-benchmark mean (%)
+Running best
+New high
+Other trials
+58
+60
+62
+Base 57.72
+R5  Rebalance recipe
+R14  Synthesize chart QA
+R15  Filter subsets
+R23  Denoise labels
+R29  62.95
+Representative
+R33  Peak 63.04
+R34  Final 62.62
+R16  -0.68 pp
+R31  -1.85 pp
+0
+5
+10
+15
+20
+25
+30
+34
+Candidate round (R0 baseline; R1-R34 candidates)
+Figure 1. MM-DataLoop overview. (a) The six-stage data-side loop connects frozen benchmark feedback, scoped rule memory, and an
+evolving training pool. (b) The five-benchmark trajectory summarizes candidate outcomes and key data interventions.
+example production and transformation, filtering, recipe
+composition, and cross-round rule memory.
+• Empirical evidence across data interventions.
+The
+34-round record links synthesis, CoT supervision, source
+and subset filtering, answer-format choices, and image-
+resolution changes to benchmark-level outcomes under a
+consistent training protocol.
+• Comparative reference points for curation. Curated-
+versus-full-pool,
+selective-versus-random deletion,
+and
+guided-versus-random search comparisons provide comple-
+mentary evidence on recipe quality, target attainment, and
+score consistency.
+2. Related Work
+Model-Side Recursive Self-Improvement.
+Recent RSI
+research includes methods that iterate the model or policy
+using its own outputs.
+Examples include self-rewarding
+training [65], self-play [8], and reinforced self-training [14,
+50]. Rationale distillation [66, 68] and constitutional self-
+critique [2] also use generated feedback or supervision. Re-
+flexion uses linguistic feedback and episodic memory to
+improve agent performance across trials [49], while the AI
+Scientist organizes research into an autonomous experiment
+loop [38]. MM-DataLoop focuses this iteration on data,
+holding the base-model initialization, training hyperparam-
+eters, and evaluation protocol fixed.
+MLLM Post-Training & Data Recipes.
+Multimodal ap-
+plications include retrieval [5, 10, 11, 58], video under-
+standing [17], virtual try-on [6], human animation and back-
+ground generation [29, 63], and audio-visual localization
+and segmentation [32–35]. Inference acceleration [22, 55]
+complements the data and training stack.
+MLLM post-
+training uses instruction corpora alongside efficient adapta-
+tion methods such as LoRA [15]. Data collections range
+from general instruction corpora [4, 30, 31] to domain-
+specific pools [43, 47].
+More recent systems combine
+broader collections with stronger backbones [1, 9, 51, 56].
+Recipe studies compare data mixtures and their effects on
+model performance [12, 25, 26, 44, 46]. Related work stud-
+ies contrastive pre-training and embeddings [54, 57], la-
+tent reasoning supervision [27], temporal localization and
+grounding under varied supervision [16, 18–21, 53, 69], and
+open-vocabulary action recognition [23]. MM-DataLoop
+records how each result informs later data revisions, sup-
+porting continued search.
+Data Curation, Agent Memory, & Evaluation.
+Data
+curation studies selection [13, 45, 61], mixture optimiza-
+tion [60, 64], and processing pipelines [3].
+Token-level
+governance refines individual samples [28]; complemen-
+tary visual learning methods study unified tokenization [7]
+and open-vocabulary or annotation-light segmentation [40–
+42, 62].
+DataEnvGym [24] formalizes modular teacher-
+2
+
+
+agent environments that map student errors or weak skills to
+targeted generation plans and evaluate the resulting exam-
+ples through updated-student feedback. Its focus is teacher-
+agent policies. MM-DataLoop instead connects acquisition,
+synthesis and rewriting, denoising, mixture composition,
+and rule codification through persistent outcome records.
+It evaluates complete training-pool recipes from a shared
+base checkpoint with fresh adapters over a 34-round MLLM
+trajectory, using full-pool, random-deletion, and random-
+search reference arms to inspect interactions between oper-
+ations.
+Table 1 makes the comparison concrete at the level of
+experimental object and evidence.
+Complementary systems study fixed-protocol selection
+of multimodal reasoning data [48], evolve executable cura-
+tion strategies from failed agent trajectories [52], and evalu-
+ate autonomous multimodal post-training with development
+feedback and independent evaluation [37]. MM-DataLoop
+analyzes interacting curation operations over an evolving
+multimodal training pool, preserving benchmark profiles
+for cross-round recipe comparisons.
+3. MM-DataLoop
+3.1. Overview
+MM-DataLoop couples benchmark-driven diagnosis, a five-
+family data-operation space, and scoped rule memory in
+a recurring optimization of the training-pool recipe. The
+workflow links candidate outcomes to later interventions,
+while the fresh-base training contract keeps the model ini-
+tialization fixed across rounds. Figure 1 summarizes these
+interacting components.
+3.2. Data Operation Families
+Data operations fall into five families according to what they
+change. The classification applies to the operation rather
+than the tool: generating samples is Synthesize, while judg-
+ing or removing existing samples is Denoise. Each sup-
+ported operation has one family assignment.
+Acquire brings external assets into the pipeline through
+ingestion, extraction, or OCR, with source and preprocess-
+ing information.
+Synthesize creates new examples from
+existing assets, including rewritten QA, CoT demonstra-
+tions, and MCQs; provenance fields cover the source model,
+prompt, and verification where recorded. Denoise repairs,
+normalizes, or removes existing samples through rules or
+model judgments.
+Compose changes collection-level properties such as
+subset ratios, length distribution, difficulty, and curriculum
+to form candidate recipes.
+Codify turns experience into
+structured rules for global memory. Table 2 lists the op-
+eration types represented in the framework; each candidate
+recipe specifies the operations used in that round.
+3.3. Data Iteration Cycle
+The
+workflow
+is
+expressed
+as
+Observe
+→
+Diag-
+nose →Plan →Execute →Verify →Reflect.
+A
+candidate round produces model ˆFt and pool ˆPt; its record
+includes the recipe and benchmark outcome. R0 denotes
+the original base checkpoint F0, and B the five-benchmark
+development suite. The next recipe uses available results
+and project state,
+connecting candidate outcomes to
+subsequent data decisions in the next round.
+Observe evaluates a model and records scores and er-
+rors. Diagnose organizes candidate failure modes (§3.4).
+Plan uses available tags, prior rules, scores, and experiment
+history to propose hypotheses Ht and operations Πt. Exe-
+cute builds a candidate pool and trains a fresh LoRA adapter
+from F0. Verify evaluates candidate outcomes and applies
+the structural checks available for the candidate data. Re-
+flect records the outcome and any resulting rule for later
+consideration.
+Together, these stages organize the docu-
+mented cycle from benchmark feedback to recipe revision.
+The workflow combines scripts for evaluation and
+data operations with LLM-assisted diagnosis and plan-
+ning.
+Available client code identifies Qwen3.8-27B as
+the configured default synthesis model.
+The analysis
+uses a five-tag failure vocabulary and a bounded oper-
+ation menu; researcher decisions, benchmark feedback,
+and LLM-assisted proposals jointly shape candidate recipes
+across the recorded search.
+Algorithm 1 gives the round update.
+3.4. Failure Diagnostic Vocabulary
+Diagnose uses three sample-level tags and two aggregate
+tags. Format-violation marks outputs that violate the re-
+quired answer format. Hallucination marks content unsup-
+ported by visual or factual evidence. Reasoning-skip marks
+a missing intermediate step when an explicit reasoning trace
+is required. At the aggregate level, length-drift marks a shift
+in answer-length distribution, and task-mix-mismatch marks
+task-level changes associated with the data mixture. Tags
+may co-occur. Errors not covered by the vocabulary remain
+available as additional anomalies for later review.
+3.5. Global Memory Schema
+Global memory stores rules and retains failure records
+across rounds.
+Each rule carries the fields in Table 3.
+Reflect writes rules through Codify; Plan retrieves entries
+whose scope matches the current task and whose status is
+active. Codify can create, update, or retire a rule. Retired
+entries remain available for audit but are excluded from de-
+fault planning reads under the active-rule policy.
+For example, a rewriting candidate with a lower bench-
+mark score can motivate a rule favoring verification-based
+filtering. The entry records its supporting rounds and ap-
+plicable data settings. A later plan can retrieve that rule
+3
+
+
+Table 1. Complementary scopes of DataEnvGym and MM-DataLoop. The comparison focuses on the unit each study organizes and
+evaluates.
+Study dimension
+DataEnvGym [24]
+MM-DataLoop
+Iteration unit
+Teacher-agent policy and its data-generation actions
+Training-pool recipe across candidate rounds
+Operation scope
+Targeted example generation in modular teacher environments
+Acquisition, synthesis, filtering/denoising, and mixture composi-
+tion
+Training contract
+Student feedback within the teacher-agent environment
+Fresh LoRA adapter from a shared base for every recipe
+Empirical record
+Modular policy evaluation across environment configurations
+34-round MLLM recipe trajectory with random-search and
+random-deletion arms
+Table 2. Overview of Data Operations. In I/O, X = sample, Q/A = question/answer, T = teacher.
+Operation
+Family
+Input →Output
+Main Use
+Dataset Ingestion
+Acquire
+URL →Asset
+Source Selection, License, Versioning
+Source Segmentation
+Acquire
+Doc →Units
+Segmentation, OCR, Frame Extraction
+Teacher QA Rewriting
+Synthesize
+(Q, A) →(Q′, A′)
+Form / Style / Length Alignment
+CoT Distillation
+Synthesize
+(Q, T) →(Q, CoT + A)
+Rejection-Sampled CoT Distillation
+MCQ Conversion
+Synthesize
+(Q, A) →(Q, opts)
+Free-Form →MCQ
+Instruction Evolution
+Synthesize
+Q →Q′
+Difficulty / Diversity Expansion
+Rule-based Filtering
+Denoise
+X →Keep/Drop
+Length / Language / Corrupt-Image
+Structural Repair
+Denoise
+X →X′
+<image> Repair, Format Align
+Verifier Screening
+Denoise
+(X, T) →Keep/Drop
+Teacher-as-Verifier
+Mixture Weighting
+Compose
+Subsets →Recipe
+Static Subset Weighting
+Curriculum Design
+Compose
+Pool →Ordered Recipe
+Staged / Leveled Schedule
+Rule Codification
+Codify
+Obs. →Rule Entry
+Experience →Memory
+when considering label-denoise.
+New evidence can nar-
+row a rule’s scope or retire it; its supporting record remains
+available to inform subsequent planning and audits.
+3.6. Candidate Evaluation and Data Checks
+Candidate outcomes are recorded across five benchmarks,
+and recipe comparisons inform subsequent search. Struc-
+tural preflight validation is available in the data pipeline and
+was used for selected candidate datasets, including the later
+random-search arms. Candidate selection integrates LLM-
+assisted proposals, scripted data operations, benchmark re-
+sults, and researcher decisions.
+Each iteration therefore
+links its recipe to the corresponding measured benchmark
+profile for direct comparison.
+4. Iteration Study Setup
+We report 34 candidate rounds on five multimodal bench-
+marks.
+The base-model initialization, optimizer, batch,
+epoch, and evaluation settings are shared across candidates,
+while data recipes vary. The same five-benchmark suite pro-
+vides a consistent development/evaluation signal through-
+out diagnosis, selection, and planning. Accordingly, scores
+characterize outcomes within this iterative study.
+Base Model & Training Protocol.
+The base model is
+Qwen3.5-0.8B (instruct). Each round starts from the same
+base checkpoint with a newly initialized LoRA adapter,
+keeping learned weights independent across recipes. We
+Table 3. Global Memory Fields. Entries link operational
+recommendations to their evidence and scope.
+Field
+Semantics
+text
+natural-language rule with an explicit applicability
+condition
+evidence
+rounds supporting or refuting the rule; positive and
+negative evidence share this set
+scope
+applicability tags: benchmark, task form, data-
+operation family, or model configuration
+status
+active / retired / provisional; only active rules partic-
+ipate in default planning reads
+hint
+operational hint to next-round planning, mappable to
+operations or families of Table 2
+lineage
+creation/update context: round index, triggering
+hypothesis, verification-snapshot pointer
+use LoRA (r=32, α=64), AdamW, a cosine schedule, ef-
+fective batch size 128, three epochs, and cutoff length
+2,048.
+The configured synthesis teacher is Qwen3.8-
+27B; available client code records this default model iden-
+tifier.
+The starting pool draws from LLaVA [30, 31],
+ShareGPT4V [4], MathV360K [47], and ChartQA [43]. Be-
+cause pool size changes across rounds, the fixed three-epoch
+schedule yields recipe-dependent numbers of examples, to-
+kens, and optimizer steps; we report available step counts
+with the results.
+4
+
+
+Algorithm 1: One Round of MM-DataLoop
+Input: original base F0; retained state (Ft−1, Pt−1, Mt−1); benchmarks B; failure vocabulary V ; experiment history Ht−1.
+Output: retained state (Ft, Pt, Mt) and history Ht.
+Notation: Sobs
+t
+, Et = observed scores and errors; St = candidate scores; Dt = tags; Rt = retrieved rules; Ht, Πt = hypotheses and
+operations; Jt = candidate record.
+1. (Sobs
+t
+, Et) ←EVALUATE(Ft−1, B)
+▷Observe
+2. Dt ←DIAGNOSE(Et; V )
+▷Diagnose
+3. Rt ←RETRIEVE(Mt−1; Dt, B)
+▷Active rules in scope
+4. (Ht, Πt) ←PLAN(Dt, Rt, Sobs
+t
+, Ht−1)
+▷Plan
+5. ˆPt ←EXECUTE(Pt−1, Πt);
+ˆFt ←TRAIN(F0, ˆPt)
+▷Fresh adapter
+6. Jt ←VERIFY( ˆFt, ˆPt, B);
+St ←Jt.scores
+▷Candidate results
+7. (Ft, Pt) ←SELECTNEXT(Ft−1, Pt−1, ˆFt, ˆPt, Jt)
+▷next state, informed by recorded results
+8. Ht ←Ht−1 ∪{(t, Ht, Πt, ˆPt, Jt)}
+▷retain candidate record
+9. Mt ←CODIFY(Mt−1, Ht, Jt)
+▷Reflect for later planning
+Evaluation Protocol and Use.
+Evaluation covers the five
+benchmarks in Table 4, including MCQ and free-form tasks.
+The four-benchmark evaluation package uses temperature
+0.7, top-p 0.8, top-k 20, and presence penalty 1.5; MMMU
+uses its separate kit at temperature 0, top-p 1, and top-k
+−1. We use the available fixed prompts, post-processing,
+and rule-based answer matching, yielding a consistent pro-
+tocol for within-study comparisons. Absolute scores may
+differ from official model reports; throughout the search, the
+benchmark suite supplies development feedback for com-
+paring candidate recipes.
+Scoring & Seed Protocol.
+St,b is candidate round t’s ac-
+curacy on benchmark b, in percent; ¯St is the equal-weight
+five-benchmark mean. ∆R0 compares with the zero-shot
+baseline, while ∆Prev compares with the preceding num-
+bered round. The four-benchmark suite averages seeds 42
+and 43; MMMU uses two evaluation runs. Candidate means
+use the available complete benchmark scores.
+R2, R3,
+and R23 also have additional same-checkpoint evaluation
+records for repeatability checks.
+Compute Budget.
+All candidates use the shared three-
+epoch training schedule described above.
+The random-
+search arms contain eight candidates each; pool sizes and
+optimizer steps vary with the sampled recipes. We report
+candidate counts and available step counts alongside out-
+comes for each sampled arm.
+Evaluation Repeatability and Recipe Controls.
+The
+recipe and planning state evolve across rounds. Repeated
+evaluations of selected checkpoints characterize evaluation
+repeatability under the available protocol.
+R29 random-
+deletion variants are distinct data recipes and are analyzed
+as recipe-level controls alongside the guided and random-
+search arms in the reported comparison.
+Reproducibility and Ethics.
+The supplementary mate-
+rial lists the recipe record and settings. The study uses pub-
+lic datasets and derived examples; any released artifacts will
+follow the relevant licenses, attribution terms, and research-
+use restrictions for each source.
+5. Study Results and Comparative Analyses
+5.1. Thirty-Four-Round Search
+Across the 34 candidate rounds, R33 has the highest re-
+ported five-benchmark mean: 63.04, compared with 57.72
+for the zero-shot base (+5.32 points). R29 (62.95), R32
+(62.99), and R33 form a tight top cluster spanning 0.09
+points, comparable to the 0.276-point spread across three
+random-deletion recipes. R33 is the highest-scoring candi-
+date; R29 is a representative, simpler recipe. R34 illustrates
+benchmark trade-offs: it attains the study’s highest MMMU
+score (43.00) alongside a mean of 62.62 within the same
+evaluation suite.
+Table 4 compares the zero-shot base with R33. The re-
+sulting profile combines gains on MMBench, ChartQA, and
+RealWorldQA with near-baseline results on MMMU and
+MathVista, showing how recipe outcomes distribute across
+complementary benchmark skills.
+The trajectory spans distinct phases: early rounds estab-
+lish the role of format and mixture choices; R15–R17 eval-
+uate subset filtering and scale; R23 applies verifier-based
+removal; R27–R31 examine selective filtering; and R32–
+R34 vary image resolution. Table 5 makes the complete
+score path visible alongside the focused comparisons be-
+low. The resolution sequence compares: R29 (native res-
+olution) scores 62.95, R32 (geometry upsampling) 62.99,
+5
+
+
+Table 4. Benchmark decomposition for the zero-shot base and
+highest-scoring R33 under the five-benchmark development
+protocol.
+Benchmark
+Split / format
+Base
+R33
+∆(pp)
+MMBench
+en/dev, MCQ
+55.11
+73.54
++18.43
+ChartQA
+test, numeric free-form
+72.64
+78.46
++5.82
+MMMU
+val, mixed
+42.67
+42.22
+−0.45
+MathVista
+testmini, mixed
+58.40
+57.85
+−0.55
+RealWorldQA
+test, MCQ/open
+59.80
+63.14
++3.34
+Equal-weight mean
+57.72
+63.04
++5.32
+R33 (mixed geometry resolution) 63.04, and R34 (broader
+upsampling) 62.62.
+R32 raises MMMU to 42.72, while
+R34 raises it to 43.00; both trade off MathVista relative to
+R29. These results illustrate how pool-level interventions
+shift capabilities in opposite directions within a fixed model
+and a shared five-benchmark evaluation setting.
+5.2. Data Scale and Curation
+We compared R29 with a full raw pool (A1) and a near-
+identical full pool cleaned only by deduplication, empty-
+field removal, and path checks (A2-v2). Table 7 shows that
+both full-pool recipes score near 60.1, while R29 scores
+62.95. Under the common three-epoch schedule, the se-
+lected smaller recipe therefore provides a stronger observed
+score profile than either full-pool recipe. The table also re-
+ports training exposure: A1/A2-v2 process about 497K ex-
+amples and 9,786 steps, whereas R29 uses 141K examples
+and 3,162 steps. These recipe-level results pair pool com-
+position with the corresponding training exposure.
+5.3. Guided and Random Search Profiles
+We compare the eight-candidate guided-search window
+R24–R31 with two eight-candidate random arms from the
+same R23 starting recipe. Arm B samples from the broader
+operation set available after later discoveries; arm B′ is re-
+stricted to operations available before R23. The random
+candidates were executed without access to the project score
+history.
+Table 8 summarizes the results.
+Guided search
+reaches the highest single score (62.95) and crosses the pre-
+selected 62.86-point target on its sixth candidate; neither
+random arm crosses that target in eight candidates. The ran-
+dom arms show higher means and lower dispersion. Permu-
+tation tests compare the maximum (guided vs B: p = 0.498;
+vs B′: p = 0.498) and mean (p = 0.834 and p = 0.672)
+across arms. Together, the results reveal complementary
+search profiles: guided search reaches the observed top can-
+didate sooner, while random search samples a higher-mean,
+more concentrated set in these runs. Arm B draws on an
+operation set informed by earlier discoveries. Candidate
+counts are equal, while pool sizes and optimizer steps vary
+across candidates; Table 8 therefore reports candidate-level
+outcomes under the shared three-epoch schedule.
+5.4. Selective Filtering and Random Deletion
+R29 removes 9,967 verifier-flagged ScienceQA examples
+from R23 and scores 62.95, +0.49 points over R23. Three
+equal-count random-deletion recipes average 62.74 (scores
+62.93, 62.87, and 62.42; SD 0.276); R29 is +0.21 points
+above their mean.
+The random runs use 3,171 steps,
+compared with 3,162 for R29, and represent three dis-
+tinct deletion recipes.
+Per-benchmark changes are het-
+erogeneous, including higher MathVista/RealWorldQA and
+lower MMMU/MMBench/ChartQA relative to the random-
+control mean. This comparison characterizes the bench-
+mark profile associated with selective removal alongside
+matched-count random deletion in these runs.
+Format-stratified diagnostic.
+A seed-42 answer-format
+analysis groups the R29-versus-base score changes into four
+MCQ/option-bearing strata averaging +3.68 points and five
+free-form/numeric strata averaging −2.14 points. The pro-
+file highlights answer format as a useful axis for data se-
+lection and for interpreting aggregate benchmark means,
+with the complete benchmark-by-benchmark breakdown
+provided in the supplement.
+6. Empirical Findings
+The following recipe-level observations connect concrete
+data interventions with benchmark outcomes.
+Read to-
+gether with the full trajectory, they show how source, filter-
+ing criterion, answer format, and pool composition shape
+the observed performance profile across the search.
+Cross-Round Feedback in the Search.
+Three transitions
+show how observed outcomes informed later plans. R18–
+R22 remained below R17; diagnosis identified label noise,
+and R23 introduced verification-based filtering, reaching
++0.42 points over R17. R27 produced a mixed benchmark
+profile that motivated the follow-up filtering tests in R28
+and R29. Earlier, an image-token placement error in R3
+prompted a validation gate at R6; the same error signature
+was not recorded again through R31. Together, these cases
+trace feedback from diagnosis and memory to subsequent
+data operations in later rounds.
+6.1. Targeted Synthesis
+Targeted Synthesis With A 27B Teacher.
+Task-specific
+synthesis can raise a target score while redistributing the
+aggregate profile. Adding 1.6K chart-computation exam-
+ples at R14 raises ChartQA from 74.72 to 77.10; 3.1K more
+at R25 yields 78.84. At R20, 2.8K synthesized MCQs shift
+MMMU by +0.11 and MathVista by −1.15 points relative
+to R17. These examples show how data production can tar-
+get task skills while revealing cross-benchmark trade-offs.
+6
+
+
+Table 5. Five-benchmark mean across the complete 34-candidate trajectory. Bold marks the highest reported mean; R29, R32, and R33
+are within 0.09 points.
+R0
+R1
+R2
+R3
+R4
+R5
+R6
+R7
+R8
+R9
+R10
+R11
+R12
+R13
+R14
+R15
+R16
+R17
+Mean
+57.72
+54.97
+44.70
+44.97
+48.21
+57.97
+58.52
+58.89
+58.68
+59.08
+59.46
+59.42
+59.18
+59.52
+59.82
+61.19
+60.51
+62.04
+R18
+R19
+R20
+R21
+R22
+R23
+R24
+R25
+R26
+R27
+R28
+R29
+R30
+R31
+R32
+R33
+R34
+Mean
+61.66
+61.29
+61.76
+61.86
+61.40
+62.46
+62.10
+62.21
+62.02
+62.36
+61.90
+62.95
+62.42
+61.10
+62.99
+63.04
+62.62
+Table 6. Cross-round footprint of the five data-operation families
+over R1–R31. R32–R34 extend recipe composition through
+image-resolution variants.
+Family
+Rounds
+Role in trajectory
+Acquire
+R1–R19
+Establishes the source pool during the initial rounds.
+Synthesize
+R13–R26
+Adds task-specific augmentation after the base recipe
+stabilizes.
+Denoise
+R15–R31
+Drives subset filtering, verifier-based relabeling, and
+groundedness filtering.
+Compose
+R1–R31
+Assembles recipes throughout the search; tunes ratios
+in early stages.
+Codify
+R3–R27
+Records validation gates and operational rules in
+memory.
+Table 7. Full-pool baselines and selected recipe. Mean scores use
+the same five-benchmark protocol; training exposure differs with
+pool size.
+Recipe
+Samples
+Steps
+Mean
+A1: raw pool
+496,933
+9,786
+60.10
+A2-v2: basic hygiene only
+496,269
+9,786
+60.06
+R29: selected curation recipe
+141,052
+3,162
+62.95
+Table 8. Eight-candidate search arms. Mean and standard
+deviation are across candidate means; permutation tests compare
+guided search with each random arm.
+Arm
+Best
+Mean
+SD
+p (mean / max)
+Guided, R24–R31
+62.95
+62.13
+0.53
+–
+Random, broad ops (B)
+62.64
+62.35
+0.29
+0.834 / 0.498
+Random, pre-R23 ops (B′)
+62.73
+62.24
+0.39
+0.672 / 0.498
+6.2. Filtering Decisions
+Label Rewriting And Verification-Based Filtering.
+An
+earlier rewriting attempt associated with R15 changed about
+87% of answers; inspection of its outputs informed the later
+choice to preserve source answers during verification-based
+filtering.
+R23 retains original answers and removes ex-
+amples flagged by the verifier at confidence 0.9 or above.
+It removes 31.0% of the R17 input pool and has a five-
+benchmark mean 0.42 points higher than R17. Restoring
+2,449 MapQA examples at R24 is followed by a 0.36-point
+lower mean than R23. The sequence contrasts answer trans-
+formation with label screening and source restoration across
+the recorded recipes and outcomes.
+Separate Criteria For Label Correctness And Ground-
+ing.
+Label verification asks whether an answer is correct;
+groundedness screening asks whether the image supports
+it, so the criteria guide distinct filters. R27–R29 compare
+removals centered on external-knowledge samples, mainly
+ScienceQA (A), and other verifier-flagged samples (B). Rel-
+ative to R23, R27 is −0.10 points, R28 is −0.56, and R29
+is +0.49.
+R29 also improves MathVista by 1.83 points
+and RealWorldQA by 1.41 points. R28 retains ScienceQA
+and scores 41.00 on MMMU, while R29 removes it and
+improves the aggregate; the paired profiles make both the
+benchmark trade-offs and the role of subset identity visible.
+Three equal-count random-deletion variants average 62.74,
+while R29 scores 62.95. The per-benchmark profile and ag-
+gregate means provide a direct comparison of selective and
+random removal (Section 5.4).
+Provenance Filtering And Quality Scores.
+Provenance
+filtering selects subsets by image-path prefix. Quality-score
+filtering removes samples below a threshold on an LLM-
+generated score.
+R15 excludes eight MathV360K sub-
+sets (about 148K examples), retaining 123K and improv-
+ing MathVista/MMMU by 3.15/1.72 points over R14; R17
+applies the same filter at full retained-pool scale and adds
++0.85 pp over R15. R19’s quality-score diagnosis labels
+82.6% of 192K MathV360K samples low-quality. Inspec-
+tion links these scores to short answers (average 20 charac-
+ters), revealing how answer format can shape quality judg-
+ments. Removing the lowest-scored bucket at R22 reduces
+the average by 0.64 pp.
+Together, these results contrast
+provenance-based selection and score-based filtering for the
+tested short-answer data.
+6.3. Recipe Trade-offs
+Filtering Granularity And Subset Effects.
+Removing
+FigureQA/IconQA/Super-CLEVR at R16 is followed by a
+0.68-point lower mean; removing MapQA at R22 is fol-
+lowed by a 0.64-point lower mean relative to R17. Fully re-
+moving ScienceQA at R31 lowers the mean by 1.85 points.
+R21, R24, and R28 provide additional subset-removal or
+restoration comparisons (see the supplementary material).
+Across these recipes, the outcomes vary with which sub-
+sets are changed: R23’s verifier-based filter removes 31%
+of the pool without lowering MMMU, while R29’s selec-
+7
+
+
+tive removal improves the five-benchmark mean.
+These
+round-level contrasts make subset identity and filtering cri-
+teria concrete design choices across the search.
+Mixture Composition Across Early Rounds.
+R5–R7
+progressively shift the LLaVA/MathV allocation (50K/75K,
+40K/100K, and 25K/125K), while the five-benchmark mean
+rises from 57.97 to 58.52 to 58.89. Since both source pro-
+portions change together, this sequence is best read as evi-
+dence that recipe composition is a meaningful control sur-
+face, motivating the later subset-level and targeted interven-
+tions. The full round ledger preserves each allocation along-
+side its benchmark results for every candidate.
+Answer-Length Trade-offs In The Tested Recipes.
+Sev-
+eral recipes show trade-offs between long-answer super-
+vision and short-answer performance.
+R2 adds 30K
+ShareGPT4V samples (average 910 characters),
+with
+ChartQA/RealWorldQA about 24/26 pp below baseline.
+R19 adds 15K complex-reasoning samples (500–1200 char-
+acters), and MathVista falls 2.10 pp relative to R17. R26 re-
+places 8,999 geometry answers with teacher CoT accepted
+by answer matching (median trace: 358 characters), chang-
+ing MathVista/MMMU by −0.42/−1.45 pp relative to R23.
+R8 uses raw CoT, followed by condensed versions at R9–
+R11; R9 averages 0.19 pp above R7. Across these candidate
+recipes, answer length co-varies with source and mixture
+composition, and benchmark outcomes capture their com-
+bined effects across the five-benchmark profile.
+Answer Format as an Outcome Axis.
+A seed-42
+answer-format analysis of R29 versus the zero-shot base
+shows distinct aggregate profiles:
+four MCQ/option-
+bearing strata average +3.68 points, while five free-
+form/numeric strata average −2.14 points.
+This pattern
+makes answer format a useful axis for selecting data trans-
+formations and interpreting benchmark outcomes; the sup-
+plement provides the full per-benchmark breakdown.
+Top-Cluster Recipe Diversity.
+The highest reported
+mean is 63.04 at R33; R29, R32, and R33 lie within
+0.09 points despite using distinct recipes: selective verifier-
+based removal, geometry upsampling, and mixed na-
+tive/upsampled geometry. R34 reaches the highest MMMU
+score alongside a lower mean, showing how recipe choice
+can target a capability profile while redistributing outcomes
+across the complete five-benchmark evaluation suite.
+Benchmark-Level Trade-offs.
+R23 returns MMMU to
+its zero-shot value of 42.67. Relative to R23, R29 raises
+the five-benchmark mean by 0.49 points, with MathVista
+up 1.83 and RealWorldQA up 1.41, while MMMU is lower
+by 1.56. This profile shows how a data recipe can favor
+different capability combinations. The equal-weight mean
+provides a consistent summary across rounds, and the per-
+benchmark scores show which skills move with each recipe.
+Paired Comparisons Across Related Recipes.
+Paired
+comparisons isolate recipe choices within the full tra-
+jectory:
+R21/R22 vary MapQA and non-math-residue
+removal; R27–R29 compare groundedness-filter groups;
+R30/R31 extend R29’s policy. At the search level, guided
+proposals cross the preselected 62.86-point target on their
+sixth candidate, while neither random arm reaches it in
+eight. Random arms nevertheless have higher means and
+lower dispersion in these windows, so target attainment and
+average candidate behavior provide complementary views
+of search outcomes across all three eight-candidate arms.
+7. Conclusion
+Across 34 rounds, MM-DataLoop organizes data operations
+into an empirical workflow for shaping five-benchmark out-
+comes from a shared base-model initialization and train-
+ing schedule. Five operation families organize the inter-
+ventions, while the feedback cycle carries observed out-
+comes into later planning. Paired-round and search com-
+parisons clarify how targeted proposals, filtering, synthesis,
+and recipe composition behave within the studied search.
+Scoped rule memory preserves evidence from accepted and
+rejected candidates, including the rounds and task con-
+ditions that support each rule.
+Together, the workflow,
+recipes, and logs make data-side iteration inspectable and
+provide a concrete foundation for comparative studies of
+MLLM post-training across recipes and benchmarks.
+Limitations.
+This study instantiates the workflow for
+fixed-base SFT of Qwen3.5-0.8B across five benchmarks,
+providing a concrete setting for measuring how data-
+operation rules transfer across model scales, training ob-
+jectives, and evaluation suites. Teacher-assisted synthesis
+and verification define the operation space examined here;
+broader post-training objectives provide natural extensions.
+The shared three-epoch schedule applies to recipes with
+different pool sizes, so the resulting examples processed
+and optimizer steps vary; both are reported to make each
+recipe’s training exposure interpretable. The operation vo-
+cabulary and memory schema can grow with new tasks and
+evaluation needs. Round-level lineage and recipe records
+give future studies a common reference for extending the
+workflow to new model families and benchmark suites as
+the empirical record expands.
+8
+
+
+LLM Usage Statement
+OpenAI Codex (GPT-6) assisted with manuscript organi-
+zation and language editing, literature identification, and
+consistency checks against project records. Within the re-
+ported project, a configured teacher LLM generated syn-
+thetic examples and verifier judgments, while a chat-mode
+LLM classified failures and proposed data operations. The
+available project records identify the configured model de-
+faults and documented workflow; the authors reviewed the
+manuscript and remain responsible for the claims and im-
+plementation.
+References
+[1] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin
+Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun
+Tang, Humen Zhong, Yuanzhi Zhu, Mingkun Yang, Zhao-
+hai Li, Jianqiang Wan, Pengfei Wang, Wei Ding, Zheren Fu,
+Yiheng Xu, Jiabo Ye, Xi Zhang, Tianbao Xie, Zesen Cheng,
+Hang Zhang, Zhibo Yang, Haiyang Xu, and Junyang Lin.
+Qwen2.5-VL technical report. arXiv:2502.13923, 2025. 2
+[2] Yuntao Bai, Saurav Kadavath, Sandipan Kundu, Amanda
+Askell,
+Jackson
+Kernion,
+Andy
+Jones,
+Anna
+Chen,
+Anna Goldie, Azalia Mirhoseini, Cameron McKinnon,
+et al. Constitutional AI: Harmlessness from AI feedback.
+arXiv:2212.08073, 2022. 2
+[3] Daoyuan Chen, Yilun Huang, Zhijian Ma, Hesen Chen,
+Xuchen Pan, Ce Ge, Dawei Gao, Yuexiang Xie, Zhaoyang
+Liu,
+Jinyang
+Gao,
+et
+al.
+Data-juicer:
+A
+one-
+stop data processing system for large language models.
+arXiv:2309.02033, 2023. 2
+[4] Lin Chen, Jinsong Li, Xiaoyi Dong, Pan Zhang, Conghui
+He, Jiaqi Wang, Feng Zhao, and Dahua Lin. ShareGPT4V:
+Improving large multi-modal models with better captions. In
+ECCV, 2024. 2, 4
+[5] Lei Chen, Chen Ju, Xu Chen, Zhicheng Wang, Yuheng Jiao,
+Hongfeng Zhan, Zhaoyang Li, Shihao Xu, Zhixiang Zhao,
+Tong Jia, et al. Pailitao-VL: Unified embedding and reranker
+for real-time multi-modal industrial search. arXiv preprint
+arXiv:2602.13704, 2026. 2
+[6] Mengting Chen, Xi Chen, Zhonghua Zhai, Chen Ju, Xuewen
+Hong, Jinsong Lan, and Shuai Xiao. Wear-Any-Way: Ma-
+nipulable virtual try-on via sparse correspondence align-
+ment. In ECCV, pages 124–142, 2024. 2
+[7] Yizhu Chen, Chen Ju, Zhicheng Wang, Shuai Xiao, Xu
+Chen, Jinsong Lan, Xiaoyong Zhu, and Ying Chen. Wave-
+particle (continuous-discrete) dualistic visual tokenization
+for unified understanding and generation.
+arXiv preprint
+arXiv:2511.01593, 2025. 2
+[8] Zixiang Chen, Yihe Deng, Huizhuo Yuan, Kaixuan Ji, and
+Quanquan Gu. Self-play fine-tuning converts weak language
+models to strong language models. In ICML, 2024. 2
+[9] Zhe Chen, Jiannan Wu, Wenhai Wang, Weijie Su, Guo Chen,
+Sen Xing, Muyan Zhong, Qinglong Zhang, Xizhou Zhu,
+Lewei Lu, Bin Li, Ping Luo, Tong Lu, Yu Qiao, and Jifeng
+Dai.
+InternVL: Scaling up vision foundation models and
+aligning for generic visual-linguistic tasks. In CVPR, 2024.
+2
+[10] Zida Cheng, Chen Ju, Shuai Xiao, Xu Chen, Zhonghua Zhai,
+Xiaoyi Zeng, Weilin Huang, and Junchi Yan.
+Category-
+oriented representation learning for image to multi-modal re-
+trieval. arXiv preprint arXiv:2305.03972v4, 2023. 2
+[11] Zida Cheng, Shuai Xiao, Zhonghua Zhai, Xiaoyi Zeng,
+and Weilin Huang.
+MIXER: Image to multi-modal re-
+trieval learning for industrial application.
+arXiv preprint
+arXiv:2305.03972v1, 2023. 2
+[12] Matt Deitke, Christopher Clark, Sangho Lee, Rohun Tri-
+pathi, Yue Yang, Jae Sung Park, Mohammadreza Salehi,
+Niklas Muennighoff, Kyle Lo, Luca Soldaini, et al. Molmo
+and PixMo: Open weights and open data for state-of-the-art
+multimodal models. arXiv:2409.17146, 2024. 2
+[13] Samir Yitzhak Gadre, Gabriel Ilharco, Alex Fang, Jonathan
+Hayase, Georgios Smyrnis, Thao Nguyen, Ryan Marten,
+Mitchell Wortsman, Dhruba Ghosh, Jieyu Zhang, Eyal Or-
+gad, Rahim Entezari, Giannis Daras, Sarah Pratt, Vivek
+Ramanujan, Yonatan Bitton, Kalyani Marathe, Stephen
+Mussmann, Richard Vencu, Mehdi Cherti, Ranjay Krishna,
+Pang Wei Koh, Olga Saukh, Alexander Ratner, Shuran Song,
+Hannaneh Hajishirzi, Ali Farhadi, Romain Beaumont, Se-
+woong Oh, Alexandros Dimakis, Jenia Jitsev, Yair Carmon,
+Vaishaal Shankar, and Ludwig Schmidt.
+DataComp: In
+search of the next generation of multimodal datasets.
+In
+NeurIPS Datasets and Benchmarks Track, 2023. 1, 2
+[14] Caglar G¨ulc¸ehre, Tom Le Paine, Srivatsan Srinivasan, Kse-
+nia Konyushkova, Lotte Weerts, Abhishek Sharma, Aditya
+Siddhant, Alex Ahern, Miaosen Wang, Chenjie Gu, et al.
+Reinforced self-training (ReST) for language modeling.
+arXiv:2308.08998, 2023. 2
+[15] Edward J. Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-
+Zhu, Yuanzhi Li, Shean Wang, Lu Wang, and Weizhu Chen.
+LoRA: Low-rank adaptation of large language models. In
+ICLR, 2022. 2
+[16] Chen Ju, Peisen Zhao, Siheng Chen, Ya Zhang, Yanfeng
+Wang, and Qi Tian. Divide and conquer for single-frame
+temporal action localization. In ICCV, pages 13435–13444,
+2021. 2
+[17] Chen Ju, Tengda Han, Kunhao Zheng, Ya Zhang, and Weidi
+Xie. Prompting visual-language models for efficient video
+understanding. In ECCV, pages 105–124, 2022. 2
+[18] Chen Ju, Peisen Zhao, Siheng Chen, Ya Zhang, Xiaoyun
+Zhang, Yanfeng Wang, and Qi Tian. Adaptive mutual super-
+vision for weakly-supervised temporal action localization.
+IEEE Transactions on Multimedia, 25:6688–6701, 2022. 2
+[19] Chen Ju, Zeqian Li, Peisen Zhao, Ya Zhang, Xiaopeng
+Zhang, Qi Tian, Yanfeng Wang, and Weidi Xie. Multi-modal
+prompting for low-shot temporal action localization. arXiv
+preprint arXiv:2303.11732, 2023.
+9
+
+
+[20] Chen Ju, Haicheng Wang, Jinxiang Liu, Chaofan Ma, Ya
+Zhang, Peisen Zhao, Jianlong Chang, and Qi Tian.
+Con-
+straint and union for partially-supervised temporal sentence
+grounding. arXiv preprint arXiv:2302.09850, 2023.
+[21] Chen Ju, Kunhao Zheng, Jinxiang Liu, Peisen Zhao, Ya
+Zhang, Jianlong Chang, Qi Tian, and Yanfeng Wang. Distill-
+ing vision-language pre-training to collaborate with weakly-
+supervised temporal action localization.
+In CVPR, pages
+14751–14762, 2023. 2
+[22] Chen Ju, Haicheng Wang, Haozhe Cheng, Xu Chen,
+Zhonghua Zhai, Weilin Huang, Jinsong Lan, Shuai Xiao,
+and Bo Zheng. TURBO: Informativity-driven acceleration
+plug-in for vision-language large models. In ECCV, pages
+436–455, 2024. 2
+[23] Chen Ju, Xu Chen, and Shuai Xiao. R-OVAR: Robust open-
+vocabulary action recognition for practicality. In ICIP, pages
+1–6, 2026. 2
+[24] Zaid Khan, Elias Stengel-Eskin, Jaemin Cho, and Mohit
+Bansal. DataEnvGym: Data generation agents in teacher en-
+vironments with student feedback. In International Confer-
+ence on Learning Representations, 2025. 2, 4
+[25] Hugo Laurenc¸on, L´eo Tronchon, Matthieu Cord, and Victor
+Sanh. What matters when building vision-language models?
+In NeurIPS, 2024. 2
+[26] Bo Li, Yuanhan Zhang, Dong Guo, Renrui Zhang, Feng Li,
+Hao Zhang, Kaichen Zhang, Peiyuan Zhang, Yanwei Li, Zi-
+wei Liu, and Chunyuan Li. LLaVA-OneVision: Easy visual
+task transfer. TMLR, 2025. 2
+[27] Yiqi Li, Xu Chen, Chen Ju, Jiangchao Yao, Zhaoyang Li,
+Jinsong Lan, Xiaoyong Zhu, and Yu Wang. Structural pro-
+cess supervision for latent chain-of-thought reasoning. arXiv
+preprint arXiv:2609.09928, 2026. 2
+[28] Weixiong Lin, Chen Ju, Shuai Xiao, Haicheng Wang, and
+Yuheng Jiao.
+Squeeze out tokens from sample for finer-
+grained data governance. In ICIP, pages 1–6, 2026. 2
+[29] Chang Liu, Mengting Chen, Yixuan Huang, Haoning Wu,
+Chen Ju, Shuai Xiao, Jinsong Lan, and Yanfeng Wang. Im-
+proving human image animation via semantic representation
+alignment. arXiv preprint arXiv:2605.10523, 2026. 2
+[30] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee.
+Visual instruction tuning. In NeurIPS, 2023. 2, 4
+[31] Haotian Liu, Chunyuan Li, Yuheng Li, and Yong Jae Lee.
+Improved baselines with visual instruction tuning. In CVPR,
+2024. 2, 4
+[32] Jinxiang Liu, Chen Ju, Weidi Xie, and Ya Zhang.
+Ex-
+ploiting transformation invariance and equivariance for self-
+supervised sound localisation. In ACM MM, pages 3742–
+3753, 2022. 2
+[33] Jinxiang Liu, Chen Ju, Chaofan Ma, Yanfeng Wang, Yu
+Wang, and Ya Zhang. Audio-aware query-enhanced trans-
+former for audio-visual segmentation.
+arXiv preprint
+arXiv:2307.13236, 2023.
+[34] Jinxiang Liu, Yikun Liu, Fei Zhang, Chen Ju, Ya Zhang, and
+Yanfeng Wang.
+Audio-visual segmentation via unlabeled
+frame exploitation. In CVPR, pages 26318–26329, 2024.
+[35] Jinxiang Liu, Yu Wang, Chen Ju, Chaofan Ma, Ya Zhang,
+and Weidi Xie. Annotation-free audio-visual segmentation.
+In WACV, pages 5592–5602, 2024. 2
+[36] Yuan Liu, Haodong Duan, Yuanhan Zhang, Bo Li, Songyang
+Zhang, Wangbo Zhao, Yike Yuan, Jiaqi Wang, Conghui He,
+Ziwei Liu, Kai Chen, and Dahua Lin. MMBench: Is your
+multi-modal model an all-around player? In ECCV, 2024. 1
+[37] Yuxin Liu, Yuxuan Wang, Zhenxin Lei, Lingchen Meng,
+Yuchong Sun, Junming Lin, Hongcheng Liu, Yunfei Chu,
+Qize Yang, Jin Xu, Lei Zhang, and Zhendong Mao. MM-
+PostTrainBench: Benchmarking autonomous research for
+multimodal post-training. arXiv preprint arXiv:2610.05398,
+2026. 1, 3
+[38] Chris Lu, Cong Lu, Robert Tjarko Lange, Jakob Fo-
+erster, Jeff Clune, and David Ha.
+The AI scientist:
+Towards fully automated open-ended scientific discovery.
+arXiv:2408.06292, 2024. 2
+[39] Pan Lu, Hritik Bansal, Tony Xia, Jiacheng Liu, Chunyuan Li,
+Hannaneh Hajishirzi, Hao Cheng, Kai-Wei Chang, Michel
+Galley, and Jianfeng Gao. MathVista: Evaluating mathemat-
+ical reasoning of foundation models in visual contexts. In
+ICLR, 2024. 1
+[40] Chaofan Ma, Yuhuan Yang, Chen Ju, Fei Zhang, Jinxiang
+Liu, Yu Wang, Ya Zhang, and Yanfeng Wang. DiffusionSeg:
+Adapting diffusion towards unsupervised object discovery.
+arXiv preprint arXiv:2303.09813, 2023. 2
+[41] Chaofan Ma, Yuhuan Yang, Chen Ju, Fei Zhang, Ya Zhang,
+and Yanfeng Wang.
+AttrSeg: Open-vocabulary semantic
+segmentation via attribute decomposition-aggregation.
+In
+NeurIPS, pages 10258–10270, 2023.
+[42] Chaofan Ma, Yuhuan Yang, Chen Ju, Yue Shi, Ya Zhang,
+and Yanfeng Wang. FreeSegDiff: Annotation-free saliency
+segmentation with diffusion models. In ICASSP, pages 1–5,
+2025. 2
+[43] Ahmed Masry, Do Xuan Long, Jia Qing Tan, Shafiq Joty,
+and Enamul Hoque. ChartQA: A benchmark for question
+answering about charts with visual and logical reasoning. In
+Findings of ACL, 2022. 1, 2, 4
+[44] Brandon McKinzie, Zhe Gan, Jean-Philippe Fauconnier,
+Sam Dodge, Bowen Zhang, Philipp Dufter, Dhruti Shah, Xi-
+anzhi Du, Futang Peng, Floris Weers, et al. MM1: Methods,
+analysis & insights from multimodal LLM pre-training. In
+ECCV, 2024. 2
+[45] Guilherme Penedo, Hynek Kydl´ıˇcek, Loubna Ben Allal,
+Anton Lozhkov, Margaret Mitchell, Colin Raffel, Leandro
+Von Werra, and Thomas Wolf. The FineWeb datasets: De-
+canting the web for the finest text data at scale. In NeurIPS
+Datasets and Benchmarks Track, 2024. 1, 2
+[46] Min Shi, Fuxiao Liu, Shihao Wang, Shijia Liao, Subhashree
+Radhakrishnan, De-An Huang, Hongxu Yin, Karan Sapra,
+Yaser Yacoob, Humphrey Shi, et al. Eagle: Exploring the de-
+sign space for multimodal LLMs with mixture of encoders.
+arXiv:2408.15998, 2024. 2
+[47] Wenhao Shi, Zhiqiang Hu, Yi Bin, Junhua Liu, Yang Yang,
+See-Kiong Ng, Lidong Bing, and Roy Ka-Wei Lee. Math-
+LLaVA: Bootstrapping mathematical reasoning for multi-
+modal large language models. In Findings of EMNLP, 2024.
+2, 4
+10
+
+
+[48] Yosub
+Shin,
+Michael
+Buriek,
+Boris
+Sobolev,
+Pavel
+Bushuyeu, Vikas Kumar, Haoyang Xu, Samuel Watson,
+and Igor Molybog. Data-efficient curation for multimodal
+reasoning under fixed training protocols.
+arXiv preprint
+arXiv:2601.10922, 2026. 1, 3
+[49] Noah Shinn, Federico Cassano, Ashwin Gopinath, Karthik
+Narasimhan, and Shunyu Yao. Reflexion: Language agents
+with verbal reinforcement learning. In NeurIPS, 2023. 2
+[50] Avi Singh, John D. Co-Reyes, Rishabh Agarwal, Ankesh
+Anand, Piyush Patil, Xavier Garcia, Peter J. Liu, James
+Harrison, Jaehoon Lee, Kelvin Xu, et al.
+Beyond human
+data: Scaling self-training for problem-solving with lan-
+guage models. TMLR, 2024. 2
+[51] Shengbang Tong, Ellis Brown, Penghao Wu, Sanghyun
+Woo, Manoj Middepogu, Sai Charitha Akula, Jihan Yang,
+Shusheng Yang, Adithya Iyer, Xichen Pan, Austin Wang,
+Rob Fergus, Yann LeCun, and Saining Xie. Cambrian-1: A
+fully open, vision-centric exploration of multimodal LLMs.
+arXiv:2406.16860, 2024. 2
+[52] Dingzirui Wang, Xuanliang Zhang, Keyan Xu, Qingfu Zhu,
+and Wanxiang Che.
+CurateEvo: Data-curation evolving
+for agentic post-training. arXiv preprint arXiv:2607.06140,
+2026. 1, 3
+[53] Haicheng Wang, Chen Ju, Weixiong Lin, Chaofan Ma,
+Shuai Xiao, Ya Zhang, and Yanfeng Wang. Contrast-unity
+for partially-supervised temporal sentence grounding.
+In
+ICASSP, pages 1–5, 2025. 2
+[54] Haicheng Wang, Chen Ju, Weixiong Lin, Shuai Xiao, Mengt-
+ing Chen, Yixuan Huang, Chang Liu, Mingshuai Yao, Jin-
+song Lan, Ying Chen, et al. Advancing myopia to holism:
+Fully contrastive language-image pre-training.
+In CVPR,
+pages 29791–29802, 2025. 2
+[55] Haicheng Wang, Zhemeng Yu, Gabriele Spadaro, Chen Ju,
+Victor Qu´etu, Shuai Xiao, and Enzo Tartaglione. FOLDER:
+Accelerating multi-modal large language models with en-
+hanced performance. In ICCV, pages 23614–23625, 2025.
+2
+[56] Peng Wang, Shuai Bai, Sinan Tan, Shijie Wang, Zhihao Fan,
+Jinze Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin
+Ge, Yang Fan, Kai Dang, Mengfei Du, Xuancheng Ren, Rui
+Men, Dayiheng Liu, Chang Zhou, Jingren Zhou, and Jun-
+yang Lin. Qwen2-VL: Enhancing vision-language model’s
+perception of the world at any resolution. arXiv:2409.12191,
+2024. 2
+[57] Zhicheng Wang, Chen Ju, Xu Chen, Shuai Xiao, Jin-
+song Lan, Xiaoyong Zhu, Ying Chen, and Zhiguo Cao.
+Explore more, learn better: Parallel MLLM embeddings
+under mutual information minimization.
+arXiv preprint
+arXiv:2511.01588, 2025. 2
+[58] Xiangyang Wu, Chen Ju, Xu Chen, Likang Peng, Jinsong
+Lan, Haihong Tang, and Yang Hu.
+TRIAD: Multimodal
+retrieval across abstraction, constraints, and state.
+arXiv
+preprint arXiv:2611.12364, 2026. 2
+[59] xAI.
+RealWorldQA.
+https://huggingface.co/
+datasets/xai-org/RealworldQA, 2024. 1
+[60] Sang Michael Xie, Hieu Pham, Xuanyi Dong, Nan Du,
+Hanxiao Liu, Yifeng Lu, Percy Liang, Quoc V. Le, Tengyu
+Ma, and Adams Wei Yu. DoReMi: Optimizing data mixtures
+speeds up language model pretraining. In NeurIPS, 2023. 1,
+2
+[61] Sang Michael Xie, Shibani Santurkar, Tengyu Ma, and Percy
+Liang. Data selection for language models via importance
+resampling. In NeurIPS, 2023. 1, 2
+[62] Yuhuan Yang, Chaofan Ma, Chen Ju, Fei Zhang, Jiangchao
+Yao, Ya Zhang, and Yanfeng Wang. Multi-modal prototypes
+for open-world semantic segmentation. International Jour-
+nal of Computer Vision, 132(12):6004–6020, 2024. 2
+[63] Mingshuai Yao, Mengting Chen, Qinye Zhou, Yabo Zhang,
+Ming Liu, Xiaoming Li, Shaohui Liu, Chen Ju, Shuai
+Xiao, Qingwen Liu, et al. Beyond static scenes: Camera-
+controllable background generation for human motion. arXiv
+preprint arXiv:2504.02004, 2025. 2
+[64] Jiasheng Ye, Peiju Liu, Tianxiang Sun, Yunhua Zhou, Jun
+Zhan, and Xipeng Qiu.
+Data mixing laws: Optimizing
+data mixtures by predicting language modeling performance.
+arXiv:2403.16952, 2024. 2
+[65] Weizhe Yuan, Richard Yuanzhe Pang, Kyunghyun Cho, Xian
+Li, Sainbayar Sukhbaatar, Jing Xu, and Jason E. Weston.
+Self-rewarding language models. In ICML, 2024. 2
+[66] Zheng Yuan, Hongyi Yuan, Chengpeng Li, Guanting Dong,
+Keming Lu, Chuanqi Tan, Chang Zhou, and Jingren Zhou.
+Scaling relationship on learning mathematical reasoning
+with large language models. arXiv:2308.01825, 2023. 2
+[67] Xiang Yue, Yuansheng Ni, Kai Zhang, Tianyu Zheng, Ruoqi
+Liu, Ge Zhang, Samuel Stevens, Dongfu Jiang, Weim-
+ing Ren, Yuxuan Sun, Cong Wei, Botao Yu, Ruibin Yuan,
+Renliang Sun, Ming Yin, Boyuan Zheng, Zhenzhu Yang,
+Yibo Liu, Wenhao Huang, Huan Sun, Yu Su, and Wenhu
+Chen. MMMU: A massive multi-discipline multimodal un-
+derstanding and reasoning benchmark for expert AGI.
+In
+CVPR, 2024. 1
+[68] Eric Zelikman, Yuhuai Wu, Jesse Mu, and Noah D. Good-
+man.
+STaR: Bootstrapping reasoning with reasoning.
+In
+NeurIPS, 2022. 2
+[69] Peisen Zhao, Lingxi Xie, Chen Ju, Ya Zhang, Yanfeng Wang,
+and Qi Tian. Bottom-up temporal action localization with
+mutual regularization. In ECCV, pages 539–555, 2020. 2
+11

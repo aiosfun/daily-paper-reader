@@ -1,0 +1,1311 @@
+OmniHarness-RSI: Modality-Aware Harness Evolution for Omnimodal
+Understanding
+Shilin Ma*, Xingming Shui*, Jinglin Chen, Zetong Zhao
+Jingqi Tian, Deyi Zhu, Yansong Tang
+Tsinghua Shenzhen International Graduate School, Tsinghua University
+Abstract
+Recent
+advances
+in
+harness-based
+recursive
+self-
+improvement (RSI) have improved video understanding
+by evolving executable agent workflows without updat-
+ing foundation model parameters.
+However, extending
+this
+paradigm
+to
+omnimodal
+understanding
+remains
+challenging, as the heterogeneous and interdependent
+nature of multimodal perception and reasoning creates
+a complex evolution space,
+making targeted harness
+optimization difficult.
+To address these challenges, we
+propose OmniHarness-RSI, a modality-aware framework
+for evolving agent harnesses. Specifically, we factorize the
+evolution space into three capability dimensions: modality
+routing and collaboration, modality-aware evidence local-
+ization, and modality-specific perception.
+Based on this
+factorization, we construct a Factorized-Harness Agent
+integrating specialized perception experts and audio-video
+retrieval tools.
+We further introduce modality-guided
+harness evolution, which identifies deficiencies through
+structured
+modality-capability
+attribution
+and
+refines
+corresponding harness strategies through interactive code
+revisions and execution feedback. Validation-guided selec-
+tion and held-out evaluation assess generalization within
+and across datasets. Experiments on WorldSense, Daily-
+Omni, and OmniVideoBench demonstrate test accuracy
+improvements of 8.86, 8.13, and 6.23 percentage points,
+respectively, consistently outperforming modality-agnostic
+RSI. The evolved harnesses also demonstrate cross-dataset
+transfer without adaptation, while reducing planner calls
+and viewed frames.
+1. Introduction
+Harness-based recursive self-improvement (RSI) improves
+agent performance by optimizing executable perception and
+reasoning workflows while keeping foundation model pa-
+rameters frozen [9, 13, 25, 27].
+Recent methods refine
+*Equal contribution.
+context construction, evidence acquisition, and agent work-
+flows through code revisions and execution feedback [16,
+29, 32] in video understanding. These studies highlight the
+potential of harness evolution to improve agent capabilities
+by refining how frozen models and external tools are or-
+chestrated for evidence acquisition and reasoning.
+Despite these advances, extending harness-based RSI to
+omnimodal understanding remains challenging. As illus-
+trated in Fig. 1, omnimodal questions require different com-
+binations of audio, visual, and textual evidence, calling for
+task-dependent modality routing and cross-modal collabo-
+ration [20, 31]. For instance, speech-related questions rely
+heavily on audio perception, visual event recognition re-
+quires detailed video analysis, and cross-modal reasoning
+may require temporally aligned evidence from both. Har-
+ness evolution must therefore account for coupled strate-
+gies governing expert routing and collaboration, evidence
+localization, and modality-specific perception. Their inter-
+actions create an entangled evolution space, making failure
+attribution ambiguous and the effects of unfocused modifi-
+cations difficult to assess.
+To address these challenges, we propose OmniHarness-
+RSI, a modality-aware harness evolution framework for
+omnimodal understanding. Our key insight is modality-
+aware evolution space factorization, which organizes ed-
+itable harness strategies into three complementary capa-
+bility dimensions: modality routing and collaboration,
+modality-aware evidence localization, and modality-
+specific perception.
+These dimensions govern which
+modalities and experts to invoke and how to coordinate
+them, where to locate question-relevant evidence, and how
+to interpret that evidence, respectively.
+Based on this
+factorization, we construct a Factorized-Harness Agent
+that integrates specialized perception experts and audio-
+video retrieval tools within a shared executable harness.
+This structure links the capability dimensions to concrete
+editable components, enabling targeted and coordinated
+revisions.
+Building on this factorization, we introduce
+modality-guided harness evolution, comprising struc-
+tured modality-capability attribution and capability-
+1
+arXiv:2611.32951v1  [cs.CV]  24 Nov 2026
+
+
+(a) Video Understanding
+(b) Omnimodal Understanding
+Primarily Visual Capabilities
+Heterogeneous, Coupled Capabilities
+···
+Q
+What happened?
+A
+Put the mug on the table.
+Q
+What is beside the mug?
+A
+An alarm clock.
+Video
+Audio
+···
+Q
+What was said?
+Q
+What action occurred?
+Q
+What happened when the alarm sounded?
+Audio
++
+Transcript
+Video
+Video
++
+Audio
+Temporal Alignment
+Video
+Understanding
+visual perception
+Harness Evolution
+</>
+Evolve
+Improved
+Performance
+Entangled Optimization Space
+Interdependent harness strategies
+Harness Evolution
+</>
+Evolve
+Unfocused Edits
+Limited Gains
+Focused Evolution for Visual Perception
+Harness Evolution Struggles with Entangled Optimization
+Figure 1. Harness evolution for video and omnimodal understanding. (a) Video-centric tasks primarily emphasize visual perception,
+providing a relatively focused space for harness evolution. (b) Omnimodal questions require different combinations of audio, visual, and
+textual evidence, often with temporal alignment. The resulting interactions among harness strategies make failure attribution and targeted
+refinement more challenging, motivating modality-aware harness evolution.
+aligned harness refinement. Rather than treating failures
+as general workflow deficiencies, our evolution agent iden-
+tifies the affected modalities and specific harness strate-
+gies, enabling fine-grained diagnosis of modality-specific
+perception and cross-modal coordination failures. Guided
+by these attributions, the agent performs targeted code revi-
+sions to address recurring failure patterns, using interactive
+local trials to assess corrected errors and potential regres-
+sions. This process connects modality-aware failure diag-
+nosis with capability-aligned optimization, enabling more
+focused and effective evolution. Furthermore, we introduce
+a generalization-aware evolution and evaluation proto-
+col with disjoint evolution, validation, and test sets. Harness
+candidates are selected based on validation performance,
+while generalization is assessed at three levels: evolution-
+set improvement, in-distribution generalization, and cross-
+dataset transfer without further adaptation.
+This proto-
+col distinguishes evolution-set improvement, in-distribution
+generalization, and cross-dataset transfer.
+Experiments on WorldSense, Daily-Omni, and Om-
+niVideoBench show that our modality-guided RSI improves
+held-out test accuracy by 8.86, 8.13, and 6.23 percentage
+points over the initial Factorized-Harness Agent, respec-
+tively, and consistently outperforms modality-agnostic RSI
+on the same architecture. The WorldSense-evolved harness
+transfers to Daily-Omni and OmniVideoBench without fur-
+ther evolution, yielding test gains of 7.67 and 12.10 points
+over the initial agent, respectively, with performance com-
+parable to or better than harnesses evolved directly on the
+target datasets.
+Inference analysis further shows consis-
+tent reductions in planner calls and viewed frames across
+all three benchmarks, indicating more efficient use of plan-
+ning interactions and visual inputs.
+2. Related Work
+2.1. Omnimodal Understanding
+Recent advances in omnimodal large language models have
+enabled unified perception and reasoning across audio, vi-
+sual, and textual modalities [5, 6, 11, 18, 30, 31]. Beyond
+unified architectures, recent studies further enhance audio-
+visual reasoning through reinforcement learning, cross-
+modal representation alignment, and modality-aware train-
+ing strategies [4, 8, 15, 19, 28, 33]. Meanwhile, emerg-
+ing benchmarks systematically evaluate fine-grained audio-
+visual understanding, temporal alignment, and cross-modal
+reasoning [2, 7, 10, 12, 21, 23, 34]. Complementing model-
+centric approaches, agent-based methods leverage adaptive
+perception and tool orchestration to acquire and integrate
+multimodal evidence [3, 20, 24]. Despite these advances,
+the automated optimization of modality-specific percep-
+tion and cross-modal collaboration through executable har-
+ness evolution remains relatively underexplored. Our work
+addresses this direction through modality-aware evolution
+space factorization and targeted harness refinement without
+updating foundation model parameters.
+2.2. Harness Evolution for Video Understanding
+Recent studies have explored harness-based recursive self-
+improvement (RSI) as a promising paradigm for enhanc-
+ing video understanding without modifying foundation
+model parameters.
+VideoHarness-RSI [29] introduces
+automated evolution of executable context-construction
+pipelines, while Video-RSI [16] leverages active video in-
+vestigation and execution feedback to refine evidence ac-
+quisition strategies. VideoEvoHarness [32] jointly evolves
+question generation and solving harnesses from unlabeled
+2
+
+
+videos.
+More recently, VideoHarness-SRSI [14] investi-
+gates overfitting and unreliable feedback in recursive har-
+ness optimization, introducing structured search mecha-
+nisms to improve generalization. Despite these advances,
+existing methods primarily investigate harness evolution in
+video-centric settings, while the heterogeneous expert ca-
+pabilities and complex cross-modal dependencies in om-
+nimodal understanding introduce additional optimization
+challenges. Our OmniHarness-RSI addresses these chal-
+lenges through capability-structured evolution, targeted in-
+teractive refinement, and generalization-guided harness se-
+lection.
+3. Method
+3.1. Overview and Problem Formulation
+We propose OmniHarness-RSI, a modality-aware re-
+cursive self-improvement framework that systematically
+evolves executable agent harnesses for omnimodal un-
+derstanding.
+Our framework improves agent capabili-
+ties by optimizing executable perception and reasoning
+workflows while keeping the parameters of all underly-
+ing foundation models frozen.
+As illustrated in Fig. 2,
+OmniHarness-RSI consists of three key components: (i)
+a Factorized-Harness Agent that organizes editable har-
+ness strategies into three complementary capability dimen-
+sions, (ii) modality-guided harness evolution that combines
+structured modality-capability attribution with capability-
+aligned harness refinement, and (iii) a generalization-aware
+selection and evaluation protocol that assesses transferable
+improvements beyond evolution samples.
+Formally, given an omnimodal understanding dataset
+D = {(vi, ai, qi, yi)}N
+i=1, where vi, ai, qi, and yi denote
+the video, audio, question, and ground-truth answer, re-
+spectively, we consider an agent harness Hθ that orches-
+trates a collection of pretrained perception experts E =
+{E1, . . . , EK}. Here, θ represents the executable harness
+configuration, including tool invocation, perception strate-
+gies, evidence retrieval, and expert collaboration. The agent
+produces its prediction through
+ˆyi = Hθ(vi, ai, qi; E).
+(1)
+Our objective is to progressively optimize θ to improve task
+performance and generalization across diverse omnimodal
+understanding scenarios.
+3.2. Modality-Aware Evolution Space Factorization
+Omnimodal understanding involves intertwined capabilities
+for visual, auditory, and cross-modal reasoning. The har-
+ness strategies supporting these capabilities interact, cre-
+ating an entangled evolution space that makes it difficult
+to attribute failures to specific strategies and target revi-
+sions accordingly. To address this challenge, we introduce
+modality-aware evolution space factorization, which or-
+ganizes editable harness strategies into three complemen-
+tary capability dimensions:
+Modality Routing and Collaboration.
+This dimension
+governs which modalities and experts to use for a question,
+in what order, and how to combine their observations and
+resolve conflicting evidence.
+Modality-Aware Evidence Localization. This dimension
+governs how to search different modalities for question-
+relevant evidence and locate the corresponding video
+frames or audio segments.
+Modality-Specific Perception.
+This dimension governs
+how visual, audio, and audio-video experts interpret the se-
+lected evidence to extract the details needed to answer the
+question.
+Based on these three capability dimensions, we represent
+the executable harness configuration as
+θ =
+ θrc, {θm
+loc}m∈M, {θm
+perc}m∈M
+
+,
+(2)
+where θrc, θm
+loc, and θm
+perc denote routing and collabora-
+tion, evidence localization, and perception strategies, re-
+spectively, and M indexes supported modalities or modal-
+ity combinations. These are editable harness strategies; all
+foundation model parameters remain frozen.
+Based on this factorization, we design a Factorized-
+Harness Agent that maps each capability dimension to con-
+crete models, tools, and editable harness components. We
+use Qwen3.8-27B as the planner to decompose the question
+into evidence needs, select localization tools and percep-
+tion experts, and integrate their observations into an answer.
+Given question q and accumulated context hs−1, it selects
+an expert or tool es and an operation us:
+(es, us) = πθrc(q, hs−1),
+(3)
+where πθrc is the harness-governed routing and collab-
+oration policy.
+Its editable components include planner
+prompts, tool availability and invocation rules, and logic for
+passing expert observations to the planner. Revising these
+components changes modality selection, call ordering, and
+policies for accepting, cross-checking, or overriding con-
+flicting observations.
+For evidence localization, we use SigLIP2 [22] for
+visual retrieval and CLAP [26] for audio retrieval, to-
+gether with Qwen3-ASR-1.7B and Qwen3-ForcedAligner-
+0.6B [17] for time-aligned speech transcripts. The corre-
+sponding harness strategies θm
+loc include query-construction
+prompts, retrieval parameters such as candidate counts, and
+logic for combining, filtering, reranking, and deduplicat-
+ing candidates.
+Transcript-based localization can be re-
+fined through keyword queries, transcript search strategies,
+and rules that map speech anchors to relevant time inter-
+vals. These components determine where to seek evidence
+through the available tools.
+3
+
+
+Evolution Space Factorization
+⟳
+Modality-Guided
+Harness Evolution
+Generalization-Aware
+Evolution and Evaluation
+Inputs
+Video
+Audio
+Question
+⚙Executable Harness Hθ
+θ = (θrc, {θloc
+m}m M
+∈, {θperc
+m}m M
+∈)
+Planner
+Modality Routing and Collaboration
+Modality-Aware Evidence Localization
+Visual Expert
+Qwen3-VL-
+8B-Instruct
+Audio / Audio-Video
+Expert
+Qwen2.5-Omni-7B
+ASR + Forced Aligner
+Qwen3-ASR-1.7B
+Qwen3-ForcedAligner-0.6B
+Visual Retrieval
+SigLIP2
+Audio Retrieval
+CLAP
+Predicted
+Answer
+Execution
+Trajectory
+Run current
+harness on
+evolution set
+Devo
+Collect
+trajectories
+Tt
+Evolution Agent
+(GPT-6.1-Sol)
+Structured
+Modality-Capability
+Attribution
+</>
+Capability-Aligned
+Harness Refinement
+Interactive Local Trials
+corrected
+regressions
+trace feedback
+Candidate Harness Hθ̂t
+Dataset Partitions
+Evolution Set
+Devo
+Validation Set
+Dval
+Test Set
+Dtest
+Current Harness Hθt
+Candidate Harness Hθ̂t
+Evaluate
+on Dval
+Validation-Based Harness Selection
+Three-Level Generalization Evaluation
+Evolution-set
+improvement
+In-distribution
+generalization
+Cross-dataset
+transfer
+Final Selected Harness
+Qwen3.8-27B
+Modality-Specific Perception
+All foundation models frozen
+Targeted trial subset with correct-case controls
+One candidate submitted per round
+Correct-answer gain > δ: accept; otherwise retain
+Figure 2. Overview of OmniHarness-RSI. The Factorized-Harness Agent separates editable strategies into modality routing and col-
+laboration, modality-aware evidence localization, and modality-specific perception, with foundation models frozen. Structured modality-
+capability attribution guides capability-aligned harness refinement through interactive local trials. Validation-based harness selection ac-
+cepts or rejects the single candidate submitted each round. The final selected harness undergoes three-level generalization evaluation:
+evolution-set improvement, in-distribution generalization, and cross-dataset transfer.
+For perception, Qwen3-VL-8B-Instruct [1] serves as
+the visual expert, while Qwen2.5-Omni-7B [30] handles
+audio and joint audio-video understanding.
+Their har-
+ness strategies θm
+perc include task prompts, input organiza-
+tion, interface-supported frame counts and sampling density
+within selected intervals, and output formats and process-
+ing. For example, revisions can direct the visual expert to
+identify a target attribute or the audio expert to distinguish a
+target sound from background music. Truncation, concate-
+nation, and simple parsing of returned text further shape the
+observations available to the planner.
+The three dimensions organize strategies within a shared
+executable harness, allowing coordinated revisions across
+dimensions.
+We use GPT-6.1-Sol as the outer evolution
+agent to refine this harness through the modality-guided
+evolution process described next.
+3.3. Modality-Guided Harness Evolution
+While modality-aware factorization organizes the evolution
+space into capability dimensions, this structure alone does
+not ensure effective optimization. Omnimodal understand-
+ing involves complex tool interactions and tightly coupled
+capabilities across modalities. Applying conventional evo-
+lution methods for video understanding [16, 29] to these
+tasks can lead to two problems: ambiguous failure attribu-
+tion, where the modality capabilities limiting performance
+remain unclear, and multiple unfocused harness modifica-
+tions, which change several capabilities, making individual
+effects difficult to assess and subsequent refinement harder
+to target.
+To address these challenges, we introduce modality-
+guided harness evolution, which comprises the following
+two components.
+Structured Modality-Capability Attribution. At evolu-
+tion round t, we evaluate the current harness Hθt on Devo
+to measure task accuracy and record per-example execu-
+tion trajectories Tt = {τi}. Each trajectory contains tool
+calls, retrieved evidence, expert observations, reasoning,
+and the final prediction with its correctness label. For incor-
+rect predictions, the GPT-6.1-Sol evolution agent analyzes
+the corresponding trajectories using the factorized space in
+Sec. 3.2, identifying likely deficiencies in routing and col-
+laboration, evidence localization, or perception.
+For routing and collaboration, attribution identifies the
+execution steps involving inappropriate modality selection,
+expert invocation order, evidence exchange, or conflict res-
+olution. Within localization and perception, the agent per-
+forms modality–capability attribution along two axes: the
+affected modality (e.g., visual or audio) and the specific ed-
+itable harness strategy implicated in the failure. Here, ca-
+pability refers to a fine-grained strategy, such as retrieval
+query construction, frame sampling within selected inter-
+vals, or expert prompting. For example, a diagnosis may
+associate the visual modality with retrieval query construc-
+4
+
+
+tion or frame sampling, or the audio modality with expert
+prompting. A trajectory may implicate multiple interacting
+strategies across these dimensions.
+This process augments binary task outcomes with struc-
+tured attribution results grounded in execution evidence and
+linked to concrete harness revision targets. These results
+guide subsequent editing and are assessed through interac-
+tive local trials.
+Capability-Aligned Harness Refinement. In practice, we
+find that attempting to address all identified failure patterns
+in a single harness revision yields limited improvement. We
+therefore prioritize focused revisions targeting specific fail-
+ure patterns. For a selected pattern, the GPT-6.1-Sol evolu-
+tion agent selects questions from Devo to form a trial subset,
+including cases exhibiting the pattern and related cases that
+the current harness answers correctly. This subset supports
+targeted assessment of the proposed changes while provid-
+ing controls for detecting regressions.
+Guided by the attribution results, the agent modifies the
+harness strategies associated with the selected pattern and
+evaluates candidate revisions on this subset. Comparing the
+current and revised harnesses on the same questions reveals
+which errors are corrected and whether previously correct
+predictions deteriorate. The agent also examines execution
+traces to assess how the revised strategies affect evidence
+acquisition and interpretation. It uses this feedback to re-
+fine the implementation and explore alternative revisions
+through repeated local trials. A revision may involve mul-
+tiple components when they jointly contribute to the same
+failure pattern, and the trial subset can be adjusted as the
+analysis reveals additional relevant cases.
+This process couples targeted strategy modification with
+execution-based feedback on relevant examples. At the end
+of each evolution round, GPT-6.1-Sol selects the candidate
+harness it judges to perform best based on the local trial
+feedback and submits only this candidate for validation-
+based selection (Sec. 3.4).
+3.4. Generalization-Aware Evolution and Evalua-
+tion
+Modality-guided harness evolution refines harness strate-
+gies through interactive local trials, but improvements on
+trial subsets may not generalize. We therefore complement
+capability-aligned harness refinement with a generalization-
+aware selection and evaluation protocol that separates
+validation-based harness selection from final generalization
+evaluation.
+Validation-Based Harness Selection.
+For each dataset
+used in evolution, we construct three disjoint partitions:
+Devo, Dval, and Dtest. To mitigate overfitting to the evolu-
+tion set during iterative harness refinement, we base candi-
+date acceptance on accuracy improvements over the current
+harness on the held-out validation set.
+At evolution round t, the GPT-6.1-Sol evolution agent
+submits one candidate harness Hˆθt based on local trial feed-
+back. We compare it with the current harness Hθt retained
+from the preceding round on the same validation set. Let
+Cval(θ) denote the number of validation questions correctly
+answered by Hθ. The harness configuration is updated as
+θt+1 =
+(ˆθt,
+Cval(ˆθt) −Cval(θt) > δ,
+θt,
+otherwise,
+(4)
+where δ ≥0 is a predefined threshold measured in correctly
+answered questions. The candidate harness is accepted only
+if its net gain strictly exceeds δ; otherwise, the current har-
+ness is retained. This criterion assesses candidate revisions
+beyond their trial subsets. Aggregate validation feedback
+supports harness selection; test samples remain excluded
+from harness refinement and selection.
+Three-Level Generalization Evaluation. We assess the
+final selected harness at three complementary levels.
+(i) Evolution-set improvement.
+Performance gains on
+Devo characterize harness improvement on evolution sam-
+ples used during iterative refinement.
+(ii) In-distribution generalization. Evaluation on held-
+out Dtest measures whether evolved harness strategies ex-
+tend to unseen examples from the same dataset.
+(iii) Cross-dataset transfer. Direct evaluation on datasets
+from different sources, without further adaptation or har-
+ness modification, assesses the transferability of evolved
+harness strategies across different data distributions.
+At each level, we report gains over the initial harness
+under the corresponding benchmark metric. Together, these
+evaluations distinguish improvement on evolution samples
+from generalization to unseen examples and transfer across
+datasets.
+4. Experiments
+4.1. Experimental Setup
+Datasets
+and
+metrics.
+We
+evaluate
+on
+three
+multiple-choice audio-video question-answering bench-
+marks:
+WorldSense [7], Daily-Omni [34], and Om-
+niVideoBench [10].
+They cover complementary aspects
+of omnimodal understanding, including visual, auditory,
+temporal,
+and cross-modal reasoning in WorldSense;
+everyday event understanding and audio-visual alignment
+in Daily-Omni; and 13 perception and reasoning categories
+in OmniVideoBench. We randomly partition each dataset
+into evolution, validation, and test sets in an approximate
+ratio of 40:10:50.
+Performance is measured by answer
+accuracy (%), with gains reported in percentage points.
+Agent configurations. We consider two agent architectures
+sharing the same Qwen3.8-27B planner. The Single-Expert
+Agent employs Qwen2.5-Omni-7B as its sole perception
+5
+
+
+Table 1. Effectiveness of Modality-Guided RSI across three benchmarks. We report accuracy (%) on the evolution, validation, and test
+splits. Gain rows show changes in percentage points relative to each architecture’s initial harness. Bold denotes the highest accuracy and
+largest gain in each column.
+Method
+WorldSense
+Daily-Omni
+OmniVideoBench
+Evolve
+Valid
+Test
+Evolve
+Valid
+Test
+Evolve
+Valid
+Test
+Single-Expert Agent
+48.25
+48.17
+46.44
+69.34
+54.63
+63.96
+31.93
+54.32
+36.48
+Single-Expert Agent
++ Modality-Agnostic RSI
+43.18
+48.84
+44.88
+66.36
+57.41
+59.82
+29.97
+58.02
+38.97
+−5.07
++0.67
+−1.56
+−2.98
++2.78
+−4.14
+−1.96
++3.70
++2.49
+Factorized-Harness Agent
+57.78
+52.49
+54.20
+75.97
+76.85
+74.08
+40.06
+56.79
+42.17
+Factorized-Harness Agent
++ Modality-Agnostic RSI
+58.83
+55.48
+54.55
+72.08
+78.70
+75.61
+39.50
+58.02
+45.02
++1.05
++2.99
++0.35
+−3.89
++1.85
++1.53
+−0.56
++1.23
++2.85
+Factorized-Harness Agent
++ Modality-Guided RSI
+65.03
+57.81
+63.06
+81.01
+83.33
+82.21
+44.82
+64.20
+48.40
++7.25
++5.32
++8.86
++5.04
++6.48
++8.13
++4.76
++7.41
++6.23
+expert, operating within an unfactorized harness evolu-
+tion space where heterogeneous modality capabilities re-
+main entangled. In contrast, our Factorized-Harness Agent
+integrates multiple modality-specific experts and retrieval
+tools, and organizes the evolution space into three modality-
+related capability dimensions, as described in Sec. 3.2. For
+both architectures, the initial harness exposes predefined
+tool interfaces and provides basic tool-use instructions that
+guide the planner in selecting and invoking tools to answer
+questions.
+Evolution and evaluation protocol. We use GPT-6.1-Sol
+as the evolution agent and allow up to 10 evolution rounds
+per experiment. Candidate acceptance follows Eq. 4; evo-
+lution terminates early if the submitted candidate harness is
+rejected in three consecutive rounds. All model parameters
+remain frozen, and the planner is limited to 10 interaction
+steps per question at inference time.
+We compare our Modality-Guided RSI (Sec. 3.3) with
+Modality-Agnostic RSI, adapted from prior video harness
+evolution method [29]. The latter follows a general-purpose
+harness evolution paradigm, optimizing executable strate-
+gies based on execution trajectories and evaluation feed-
+back. In contrast, our approach explicitly leverages the fac-
+torized modality-capability space to identify specific defi-
+ciencies and guide subsequent harness refinement through
+execution feedback.
+4.2. Main Results
+Effectiveness of harness evolution. Table 1 compares dif-
+ferent agent architectures and harness evolution strategies
+across three benchmarks.
+For the Single-Expert Agent,
+Modality-Agnostic RSI struggles to achieve consistent im-
+provements, reducing test accuracy by 1.56 and 4.14 per-
+centage points on WorldSense and Daily-Omni, respec-
+tively, with only a 2.49-point gain on OmniVideoBench.
+This suggests that directly evolving an entangled harness
+has limited effectiveness in optimizing heterogeneous omn-
+imodal capabilities.
+Introducing the Factorized-Harness Agent improves the
+effectiveness of Modality-Agnostic RSI, yielding positive
+test gains of 0.35, 1.53, and 2.85 points across the three
+benchmarks. However, these improvements remain mod-
+est, and evolution-set accuracy still decreases by 3.89 and
+0.56 points on Daily-Omni and OmniVideoBench. These
+results indicate that factorizing the evolution space provides
+a better foundation for harness optimization, but factoriza-
+tion alone is insufficient to fully exploit the structured capa-
+bility space.
+In contrast, our Modality-Guided RSI achieves substan-
+tial and consistent improvements, increasing test accuracy
+by 8.86, 8.13, and 6.23 points over the initial Factorized-
+Harness Agent, and outperforming Modality-Agnostic RSI
+by 8.51, 6.60, and 3.38 points, respectively. Moreover, im-
+provements are observed across all evolution, validation,
+and test splits.
+These results demonstrate the effective-
+ness of combining modality-aware evolution space factor-
+ization with modality-guided harness refinement, enabling
+more focused optimization of modality-specific perception
+and cross-modal collaboration.
+Notably, even before evolution, the Factorized-Harness
+Agent outperforms the Single-Expert Agent by 7.76, 10.12,
+and 5.69 points on the three test sets, highlighting the bene-
+fits of the factorized architecture and additional specialized
+perception and retrieval tools.
+Cross-dataset generalization.
+As shown in Table 1,
+Modality-Guided RSI achieves consistent improvements on
+both evolution and held-out test sets, demonstrating effec-
+tive harness optimization and in-distribution generalization.
+We further investigate cross-dataset transfer in Table 2 by
+directly applying the WorldSense-evolved harness to Daily-
+Omni and OmniVideoBench without additional evolution.
+Compared with the initial Factorized-Harness Agent,
+6
+
+
+Table 2. Harness generalization across datasets. Accuracy (%)
+of the Factorized-Harness Agent with Modality-Guided RSI on
+each target dataset or transfer from WorldSense.
+Method
+Daily-Omni
+OmniVideoBench
+Valid
+Test
+Valid
+Test
+Factorized-Harness Agent
+76.85
+74.08
+56.79
+42.17
++ Target-evolved harness
+83.33
+82.21
+64.20
+48.40
++ WorldSense-evolved harness
+80.56
+81.75
+64.20
+54.27
+Table 3.
+Accuracy (%) on Daily-Omni and OmniVideoBench.
+OmniAgent (matched) uses the same planner and perception mod-
+els as our system; other baseline scores are reported in the cited
+papers. Our WorldSense-evolved harness is frozen on both target
+datasets.
+Method
+Daily-Omni
+OmniVideoBench
+Qwen3-Omni-30B [20]
+72.08
+38.40
+SyncRA [33]
+Qwen3-Omni-30B-A3B
+79.09
+47.07
+OmniAgent (o3, reported) [20]
+82.71
+59.10
+OmniAgent (matched) [20]
+71.68
+41.90
+OmniHarness-RSI (ours)
+82.12
+54.00
+the transferred harness improves test accuracy by 7.67
+and 12.10 percentage points on Daily-Omni and Om-
+niVideoBench, respectively.
+Notably, its performance is
+comparable to that of harnesses evolved directly on the tar-
+get datasets, achieving 81.75% versus 82.21% on Daily-
+Omni and even outperforming target-specific evolution on
+OmniVideoBench (54.27% versus 48.40%). These results
+demonstrate that Modality-Guided RSI learns transferable
+harness strategies that generalize across different omni-
+modal understanding benchmarks, rather than merely op-
+timizing dataset-specific execution patterns.
+Comparison with existing methods.
+Table 3 compares omnimodal models and agents on the
+full Daily-Omni and OmniVideoBench benchmarks. Our
+WorldSense-evolved harness achieves 82.12% and 54.00%
+accuracy without target-specific evolution. OmniAgent [20]
+adopts a similar multi-expert architecture but uses stronger
+closed-source models.
+For a fair comparison, we repro-
+duce it using the same planner and perception models as
+ours. OmniHarness-RSI outperforms this reproduction by
+10.44 and 12.10 percentage points, respectively, supporting
+the benefits of our factorized harness design and Modality-
+Guided RSI under matched model configurations.
+Compared with Qwen3-Omni-30B, OmniHarness-RSI
+improves accuracy by 10.04 and 15.60 points on Daily-
+Omni and OmniVideoBench, respectively. It also surpasses
+SyncRA with Qwen3-Omni-30B-A3B [33] by 3.03 and
+Table 4. Inference resource usage before and after harness evo-
+lution. All values are per-question averages for the Factorized-
+Harness Agent. Initial and Evolved denote its harnesses before
+and after Modality-Guided RSI, respectively. Tool calls include
+perception experts, ASR, and audio/visual localization tools. Bold
+indicates lower usage within each dataset.
+Dataset
+Harness
+Planner
+calls
+Tool
+calls
+Viewed
+frames
+WorldSense
+Initial
+5.32
+6.71
+177.93
+Evolved
+4.40
+7.22
+171.02
+Daily-Omni
+Initial
+4.94
+6.52
+129.39
+Evolved
+2.92
+4.49
+110.70
+OmniVideoBench
+Initial
+6.83
+8.90
+217.64
+Evolved
+6.45
+9.75
+207.35
+6.93 points. These gains demonstrate that an evolved har-
+ness can effectively coordinate smaller perception experts
+to outperform a larger unified omnimodal model.
+4.3. Further Analysis
+Inference Efficiency.
+To examine whether the perfor-
+mance gains of Modality-Guided RSI require additional in-
+ference resources, Table 4 compares planner calls, tool in-
+vocations, and viewed frames before and after evolution.
+Despite achieving higher accuracy across all three bench-
+marks, the evolved harness reduces planner calls by 17.3%,
+40.9%, and 5.6% on WorldSense, Daily-Omni, and Om-
+niVideoBench, respectively, while reducing viewed frames
+by 3.9%, 14.4%, and 4.7%. On Daily-Omni, tool calls also
+decrease by 31.1%, achieving simultaneous improvements
+across all three resource metrics. Although tool calls in-
+crease slightly on the other two benchmarks, the consistent
+reductions in planning interactions and visual inputs indi-
+cate that accuracy gains do not depend on uniformly in-
+creased resource consumption. Instead, the evolved harness
+demonstrates more effective allocation of planning and per-
+ception resources, enabling more efficient evidence acqui-
+sition and utilization.
+Evolution Dynamics. Figure 3 illustrates the performance
+trajectory of Modality-Guided RSI across ten successive
+harness checkpoints on WorldSense. The test success rate
+rises steadily during the early stages of evolution, increas-
+ing from 54.20% to 63.06% at checkpoint 7, an 8.86-
+percentage-point gain. This trend suggests that Structured
+Modality-Capability Attribution identifies relevant failure
+types and guides Capability-Aligned Harness Refinement
+to progressively address them through targeted harness re-
+visions. Subsequent checkpoints fluctuate around 62.36%–
+62.77%, indicating that further refinement does not neces-
+sarily yield additional improvements. The final harness is
+selected using the validation-based criterion in Sec. 3.4.
+Qualitative Analysis of Evolved Harnesses. Figure 4 il-
+7
+
+
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+Harness checkpoint
+54
+57
+60
+63
+66
+Test success rate (%)
+Selected: 63.06%
+54.20%
+Figure 3.
+WorldSense test performance during Modality-
+Guided RSI. Checkpoints are shown in chronological order. The
+orange star marks the final adopted harness (checkpoint 7), which
+achieves 63.06%, a gain of 8.86 percentage points over the first
+checkpoint (54.20%).
+lustrates how Modality-Guided RSI improves visual sam-
+pling around a localized event and collaboration between
+visual and audio experts. For the question “Why did the
+lion’s eyes suddenly turn red?”, the initial harness correctly
+localizes the event but selects only a frame preceding the
+change. This leaves the visual expert without evidence of
+the post-change state, leading it to interpret the lion as sad
+or crying and produce an incorrect causal explanation. The
+failure illustrates that accurate temporal localization alone is
+insufficient when subsequent sampling omits the evidence
+needed to interpret the event.
+After evolution, the harness uses the localized event as a
+temporal anchor and samples frames both before and af-
+ter the change.
+This strategy provides the visual expert
+with temporal context for interpreting the change in expres-
+sion and recognizing the lion’s anger. The evolved harness
+also coordinates complementary visual and auditory obser-
+vations: the visual expert identifies the lion’s emotional re-
+sponse, while the audio expert detects the sheep crying or
+calling for help. By integrating these observations, the plan-
+ner links the visible reaction to its auditory cause and cor-
+rectly attributes the eye-color change to hearing the mother
+sheep calling for help. This case illustrates how harness
+evolution improves the use of localization results for vi-
+sual sampling and the integration of expert observations for
+cross-modal causal reasoning, while keeping the perception
+models frozen.
+5. Conclusion
+We presented OmniHarness-RSI, a modality-aware frame-
+work for improving omnimodal understanding through ex-
+ecutable harness evolution while keeping foundation model
+?
+Example Question
+Why did the lion’s eyes suddenly turn red?
+(a) Before Evolution
+× Failed
+(b) After Evolution (Ours)
+ Succeeded
+✓
+Temporal
+Localization
+Frame
+Selection
+Visual
+Expert
+Prediction
+Finds the moment
+when the lion’s
+eyes turn red.
+Select pre-change
+frame only.
+⌢
+Interprets lion
+as sad / crying.
+Answer:
+×
+Because he cried after
+seeing the sheep being
+dragged away by the wolf.
+Temporal
+Localization
+Frame
+Selection
+Visual
+Expert
+Audio
+Expert
+Modality
+Collaboration
+Prediction
+Finds the moment
+when the lion’s
+eyes turn red.
+Select pre- and
+post-change
+frames.
+⌢
+Finds the 
+lion
+is angry,
+not crying.
+Detects 
+sheep
+crying /
+calling for
+help.
+Visual: lion
+is angry
+(after eye change).
+Audio: sheep
+crying / calling
+for help.
+↓
+Fuse & Reason
+Answer: ✓
+Because he
+heard the
+mother 
+sheep
+calling for
+help.
+Figure 4. Qualitative comparison before and after Modality-
+Guided RSI. The question asks why the lion’s eyes suddenly turn
+red. Before evolution, the harness selects only a pre-change frame,
+and the visual expert interprets the lion as sad or crying, leading
+to an incorrect explanation. After evolution, the harness selects
+frames both before and after the change, identifies the lion’s anger,
+and incorporates audio evidence of the mother sheep calling for
+help. Combining the visual and auditory evidence yields the cor-
+rect answer in this example.
+parameters frozen.
+Our Factorized-Harness Agent orga-
+nizes the evolution space into three complementary di-
+mensions: Modality Routing and Collaboration, Modality-
+Aware Evidence Localization, and Modality-Specific Per-
+ception. This factorization provides explicit targets for opti-
+mizing expert coordination, evidence acquisition, and inter-
+pretation. Building on this structure, Modality-Guided RSI
+combines Structured Modality-Capability Attribution with
+Capability-Aligned Harness Refinement to connect failure
+diagnosis with targeted code revisions and execution feed-
+back.
+A generalization-aware protocol separates evolu-
+tion, validation-based harness selection, and held-out eval-
+uation. Experiments on WorldSense, Daily-Omni, and Om-
+niVideoBench show test accuracy gains of 8.86, 8.13, and
+6.23 percentage points over the initial Factorized-Harness
+Agent, consistently outperforming Modality-Agnostic RSI.
+The WorldSense-evolved harness also transfers to both tar-
+get datasets without further adaptation. These findings sup-
+port structured harness evolution for improving how frozen
+8
+
+
+experts acquire, interpret, and integrate multimodal evi-
+dence. Future work will examine evolution efficiency and
+robustness across backbones, tasks, and data distributions.
+References
+[1] Shuai Bai, Yuxuan Cai, Ruizhe Chen, Keqin Chen, Xionghui
+Chen, Zesen Cheng, et al. Qwen3-VL technical report. arXiv
+preprint arXiv:2511.21631, 2025. 4
+[2] Jianghan Chao, Jianzhang Gao, Wenhui Tan, Yuchong Sun,
+Ruihua Song, and Liyun Ru. Jointavbench: A benchmark
+for joint audio-visual reasoning evaluation. arXiv preprint
+arXiv:2512.12772, 2026. 2
+[3] Yu Chen, Caorui Li, Ziyu Xiong, Yidong Wang, Mingqi
+Gao, Shuman Liu, Biao Liu, Chunfeng Yang, Anxiang Zeng,
+Haibo Zhang, and Chaofan Chen. OmniReasoner: Thinking
+with Long Audio-Video via Native Tool Use. arXiv preprint
+arXiv:2607.19339, 2026. 2
+[4] Zhangquan Chen, Jiale Tao, Ruihuang Li, Yihao Hu, Ruitao
+Chen, Zhantao Yang, Xinlei Yu, Haodong Jing, Manyuan
+Zhang, Shuai Shao, Biao Wang, Qinglin Lu, and Ruqi
+Huang. OmniVideo-R1: Reinforcing Audio-visual Reason-
+ing with Query Intention and Modality Attention.
+arXiv
+preprint arXiv:2602.05847, 2026. 2
+[5] Zesen Cheng, Sicong Leng, Hang Zhang, Yifei Xin, Xin Li,
+Guanzheng Chen, Yongxin Zhu, et al. Videollama 2: Ad-
+vancing spatial-temporal modeling and audio understanding
+in video-llms. arXiv preprint arXiv:2406.07476, 2024. 2
+[6] Chaoyou Fu, Haojia Lin, Zuwei Long, Yunhang Shen,
+Yuhang Dai, Meng Zhao, Yi-Fan Zhang, Shaoqi Dong,
+Yangze Li, Xiong Wang, Haoyu Cao, Di Yin, Long Ma, Xi-
+awu Zheng, Rongrong Ji, Yunsheng Wu, Ran He, Caifeng
+Shan, and Xing Sun. VITA: Towards open-source interactive
+omni multimodal LLM. arXiv preprint arXiv:2408.05211,
+2024. 2
+[7] Jack Hong, Shilin Yan, Jiayin Cai, Xiaolong Jiang, Yao Hu,
+and Weidi Xie. WorldSense: Evaluating real-world omni-
+modal understanding for multimodal LLMs. In International
+Conference on Learning Representations, 2026. 2, 5
+[8] Yiduo Jia, Muzhi Zhu, Hao Zhong, Mingyu Liu, Yuling Xi,
+Hao Chen, Bin Qin, Yongjie Yang, Zhenbo Luo, and Chun-
+hua Shen. OmniJigsaw: Enhancing Omni-Modal Reason-
+ing via Modality-Orchestrated Reordering. arXiv preprint
+arXiv:2604.08209, 2026. 2
+[9] Hyunin Lee, Jinglue Xu, Jeffrey Seely, Donghyun Lee,
+Matei Zaharia, and Yujin Tang.
+Recursive harness self-
+improvement. arXiv preprint arXiv:2607.15524, 2026. 1
+[10] Caorui Li, Yu Chen, Yiyan Ji, Jin Xu, Zhenyu Cui, Shihao Li,
+et al. Omnivideobench: Towards audio-visual understanding
+evaluation for omni mllms. In International Conference on
+Learning Representations, 2026. 2, 5
+[11] Yadong Li, Jun Liu, Tao Zhang, Song Chen, Tianpeng Li,
+Zehuan Li, et al. Baichuan-Omni-1.5 technical report. arXiv
+preprint arXiv:2501.15368, 2025. 2
+[12] Yizhi Li, Ge Zhang, Yinghao Ma, Ruibin Yuan, Kang Zhu,
+Hangyu Guo, et al. OmniBench: Towards the future of uni-
+versal omni-language models. In Advances in Neural Infor-
+mation Processing Systems, 2025. 2
+[13] Jiahang Lin, Shichun Liu, Chengjun Pan, Lizhi Lin, Shi-
+han Dou, Zhiheng Xi, Xuanjing Huang, Hang Yan, Zhenhua
+Han, Tao Gui, and Yu-Gang Jiang. Agentic harness engineer-
+ing: Observability-driven automatic evolution of coding-
+agent harnesses. arXiv preprint arXiv:2604.25850, 2026. 1
+[14] Zihao Lin, Haoyu Dong, Haobo Xu, Chi-Chih Chang, Xuy-
+ing Ning, Yinglong Xia, Shuang Yang, Zhuokai Zhao,
+Xinying Song, Dongfang Liu, Lifu Huang, Yang Song,
+and Qifan Wang.
+Videoharness-srsi: Structured recursive
+self-improvement for video understanding harness.
+arXiv
+preprint arXiv:2610.19424, 2026. 3
+[15] Che Liu, Lichao Ma, Xiangyu Tony Zhang, Yuxin Zhang,
+Haoyang Zhang, Xuerui Yang, and Fei Tian. Boosting Omni-
+Modal Language Models: Staged Post-Training with Visu-
+ally Debiased Evaluation. arXiv preprint arXiv:2605.12034,
+2026. 2
+[16] Bingjun Luo, Jialin Guo, and Siqi Li. Video-rsi: Recursive
+self-improvement of video understanding agents via harness
+evolution. arXiv preprint arXiv:2609.37950, 2026. 1, 2, 4
+[17] Xian Shi, Xiong Wang, Zhifang Guo, Yongqi Wang,
+Pei Zhang, Xinyu Zhang, Zishan Guo, Hongkun Hao,
+Yu Xi, Baosong Yang, Jin Xu, Jingren Zhou, and Jun-
+yang Lin.
+Qwen3-ASR technical report.
+arXiv preprint
+arXiv:2601.21337, 2026. 3
+[18] Guangzhi Sun, Wenyi Yu, Changli Tang, Xianzhao Chen,
+Tian Tan, Wei Li, Lu Lu, Zejun Ma, Yuxuan Wang, and Chao
+Zhang. video-salmonn: Speech-enhanced audio-visual large
+language models. In International Conference on Machine
+Learning, 2024. 2
+[19] Guangzhi Sun, Yudong Yang, Jimin Zhuang, Changli Tang,
+Yixuan Li, Wei Li, Zejun Ma, and Chao Zhang.
+video-
+salmonn-o1:
+Reasoning-enhanced audio-visual large lan-
+guage model.
+In International Conference on Machine
+Learning, 2025. 2
+[20] Keda Tao, Wenjie Du, Bohan Yu, Weiqiang Wang, Jian Liu,
+and Huan Wang. Omniagent: Audio-guided active percep-
+tion agent for omnimodal audio-video understanding. arXiv
+preprint arXiv:2512.23646, 2025. 1, 2, 7
+[21] Keda Tao, Yuhua Zheng, Jia Xu, Wenjie Du, Kele Shao, Hes-
+ong Wang, Xueyi Chen, Xin Jin, Junhan Zhu, Bohan Yu,
+Weiqiang Wang, Jian Liu, Can Qin, Yulun Zhang, Ming-
+Hsuan Yang, and Huan Wang. LVOmniBench: Pioneering
+long audio-video understanding evaluation for omnimodal
+LLMs. arXiv preprint arXiv:2603.19217, 2026. 2
+[22] Michael Tschannen, Alexey Gritsenko, Xiao Wang, Muham-
+mad
+Ferjad
+Naeem,
+Ibrahim
+Alabdulmohsin,
+Nikhil
+Parthasarathy, Talfan Evans, Lucas Beyer, Ye Xia, Basil
+Mustafa,
+Olivier H´enaff,
+Jeremiah Harmsen,
+Andreas
+Steiner, and Xiaohua Zhai.
+SigLIP 2:
+Multilingual
+vision-language encoders with improved semantic under-
+standing, localization, and dense features.
+arXiv preprint
+arXiv:2502.14786, 2025. 3
+[23] Yaoting Wang, Ziyi Zhang, Wenming Tu, Shaoxuan Xu,
+Wenjie Du, Cheng Liang, et al. Avi-bench: Toward human-
+like audio-visual intelligence of omni-mllms.
+In Interna-
+tional Conference on Machine Learning, 2026. 2
+[24] Peiran Wu, Fangfei Gou, Zhaoxi Mu, Changhao Zhang,
+Jian Liu, Weiqiang Wang, Yuntao Wang, Yuanchun Shi, and
+9
+
+
+Junxiao Shen.
+SleuthVLM: Do We Really Need Audio-
+in-Video for Omni Video Understanding?
+arXiv preprint
+arXiv:2611.06083, 2026. 2
+[25] Siwei Wu, Jincheng Ren, Yizhi Li, Haau-Sing Li, Chengran
+Yang, Xudong Ma, Yuxuan Zhang, Weicheng Gu, Jian Yang,
+Riza Batista-Navarro, Chuanyi Zhang, Xianglong Liu, Ming
+Zhou, Bryan Dai, and Chenghua Lin. ModularRSI: Modular
+and generalizable recursive harness self-improvement. arXiv
+preprint arXiv:2609.14857, 2026. 1
+[26] Yusong Wu, Ke Chen, Tianyu Zhang, Yuchen Hui, Mari-
+anna Nezhurina, Taylor Berg-Kirkpatrick, and Shlomo Dub-
+nov. Large-scale contrastive language-audio pretraining with
+feature fusion and keyword-to-caption augmentation. arXiv
+preprint arXiv:2211.06687, 2022. 3
+[27] Peng Xia, Rujun Han, Zifeng Wang, Yanfei Chen, Yufan
+Zhuang, Yoonho Lee, Chengsong Huang, Han Yu, Zhongy-
+ing CuiZhu, Yifei Ming, Huaxiu Yao, Burak Gokturk,
+Tomas Pfister, and Chen-Yu Lee.
+RRSI: Regularized re-
+cursive self-improvement of agent harnesses. arXiv preprint
+arXiv:2609.24972, 2026. 1
+[28] Zhenghao Xing, Xiaowei Hu, Chi-Wing Fu, Wenhai Wang,
+Jifeng Dai, and Pheng-Ann Heng. EchoInk-R1: Exploring
+audio-visual reasoning in multimodal LLMs via reinforce-
+ment learning. arXiv preprint arXiv:2505.04623, 2025. 2
+[29] Guoyang Xu and Hao Chen.
+Videoharness-rsi:
+Recur-
+sive harness self-improvement for long-video understand-
+ing with frozen vision-language models.
+arXiv preprint
+arXiv:2608.24302, 2026. 1, 2, 4, 6
+[30] Jin Xu, Zhifang Guo, Jinzheng He, Hangrui Hu, Ting
+He, Shuai Bai, Keqin Chen, Jialin Wang, Yang Fan, Kai
+Dang, Bin Zhang, Xiong Wang, Yunfei Chu, and Junyang
+Lin.
+Qwen2.5-Omni Technical Report.
+arXiv preprint
+arXiv:2503.20215, 2025. 2, 4
+[31] Jin Xu et al. Qwen3-omni technical report. arXiv preprint
+arXiv:2509.17765, 2025. 1, 2
+[32] Weixin Xu, Yifan Liu, Yi Wang, Mingfei Rong, Zhenyu
+Yang, Zhisheng Zhong, Shengsheng Qian, and Changsheng
+Xu.
+Videoevoharness: Self evolving agent harness from
+unlabeled videos for video understanding.
+arXiv preprint
+arXiv:2610.15389, 2026. 1, 2
+[33] Zelong Xu, Yan Li, Wenhe Hu, and Xiyang Hu. SyncRA:
+Learning Temporal Correspondence in Omni-Modal Models.
+arXiv preprint arXiv:2609.34363, 2026. 2, 7
+[34] Ziwei Zhou,
+Rui Wang,
+Zuxuan Wu,
+and Yu-Gang
+Jiang.
+Daily-Omni: Towards audio-visual reasoning with
+temporal alignment across modalities.
+arXiv preprint
+arXiv:2505.17862, 2025. 2, 5
+10

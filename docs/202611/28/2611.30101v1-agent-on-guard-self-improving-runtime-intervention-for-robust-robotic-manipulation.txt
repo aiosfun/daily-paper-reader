@@ -1,0 +1,1107 @@
+LeapWing AI
+Technical Report
+November 2026
+Agent on Guard: Self-Improving Runtime
+Intervention for Robust Robotic Manipulation
+Gengming Cui1*
+Mingfei Han1,2,3*†
+Jiawei Zhang1
+Mozheng Liao1
+Yunkai Guo4
+Minghao Jin1
+Tingwen Du1
+Salman Khan3
+Xiaojun Chang1,2,3
+Zhihui Li1
+1Future Media Computing Lab, University of Science and Technology of China 2LeapWing AI 3MBZUAI 4IA, CAS
+*Equal contribution
+†Project lead
+Abstract
+Robot foundation policies provide learned execution capabilities, while programming agents
+can reason about failures and construct recovery behaviors. Combining them effectively requires learning
+when intervention helps and when the policy can reliably resume. This challenge is inherently temporal:
+the physical world continues to evolve during reasoning, and a useful recovery may become infeasible
+before a decision takes effect. We introduce Agent on Guard (AoG), a hierarchical framework that improves
+collaboration between a frozen base policy and a programming agent through physical experience. An
+evolving outer planner allocates control as the physical state evolves, aligning decisions with the physical
+clock with attention to observation freshness, remaining recovery windows, and the time required for
+reasoning, recovery, and subsequent execution. Coupled inner loops jointly refine intervention timing,
+recovery skills, and handoff conditions. Rather than judging recovery by local correction alone, AoG
+uses downstream task progress, failure recurrence, final outcomes, and resource consumption to improve
+both recovery behaviors and scheduling. This turns temporary agent solutions into reusable collaboration
+capabilities that complement the frozen policy. On RoboDojo-Sim, AoG achieves a success rate of 50.57%
+and a task score of 57.26, exceeding the strongest evaluated baseline by 11.22 percentage points and 10.68
+points, respectively. It also reduces end-to-end episode latency by 80.4% and online token consumption by
+85.1% relative to the GPT-6 Astra agent.
+1 Introduction
+Vision-language-action models (VLAs) and world action models (WAMs) learn reusable manipulation
+skills from large-scale data [17, 34, 48]. Adapting these skills to new task constraints, changing scenes,
+and execution errors remains challenging [3, 38]. Programming agents interpret goals, compose control
+programs, and revise them through execution feedback [8, 13, 20], while reliable grasping and fine
+contact control remain bottlenecks [9, 19]. Physical recursive self-improvement (RSI) retains and revises
+programs, skills, and decision rules from physical experience [42, 44]. These complementary strengths
+raise the question of how agent reasoning and program adaptation can extend the policy’s capabilities
+while preserving its reliable execution.
+Existing physical RSI systems remain constrained in when they can revise execution plans and control
+decisions as physical conditions change. Physical RSI 1.0 [29] selects a skill composition at the start of
+each episode and keeps it bound throughout execution. EmbodiedEvo [19] and ASPIRE [25] organize
+observation, execution, and verification into discrete interaction rounds, with decision updates tied to
+round boundaries. A correction derived from an earlier observation may no longer suit the state in which
+it takes effect, while a locally successful repair may consume the time needed for subsequent execution.
+Control allocation must therefore evolve with recovery capabilities, accounting for when a recovery
+remains feasible and whether it leaves sufficient time for subsequent execution.
+We introduce AoG, a self-improving harness that enables a programming agent to monitor and assist a
+frozen robot policy throughout execution (Fig. 1a). An evolving planner allocates control according to the
+physical state and the time available for recovery and task completion. Coupled inner RSI loops refine
+when to intervene, how to recover, and when the policy can resume. The agent learns from what happens
+after recovery, using complete trajectories to refine both the planner and the inner loops. Recovery
+capabilities and control allocation thus evolve together: improved recovery changes the planner’s choices,
+Technical Report
+1
+arXiv:2611.30101v1  [cs.RO]  23 Nov 2026
+
+
+LeapWing AI
+AoG-RSI
+(a)
+(b)
+(c)
+On-guard collaboration
+Policy
+regrasp()
+lower_to_support(goal)
+release(); clear()
+Physical feedback
+Sort objects
+Not placed
+Relocating
+Objects sorted
+Stack blocks
+Not stacked
+Stacking
+Stack formed
+Solve equation
+Missing digit
+Placing digit
+Digit placed
+When
+How
+Handover
+−regrasp()
++ lower_to_support(goal)
++ release(); clear()
+−when = robot_stalled
++ when = prediction_unmet
++ when &= repair_fits_budget
+−ready = program_done
++ ready = supported & clear
++ ready &= policy_can_resume
+Progress
+Recurs
+When
+How
+Handover
+AoG
+Planner
+Physical time
+Planner
+Observe + reason
+Review
+Check handover
+How
+Policy deviation
+Across rounds
+Harness
+Run
+Agent revises
+Observations
+Harness
+Figure 1. Overview of AoG. (a) A planner coordinates agent reasoning with ongoing observation and frozen-policy
+execution under physical time constraints. Three coupled inner loops refine intervention timing, recovery programs,
+and policy resumption. Across RSI rounds, the agent revises planner guidance and inner-loop rules and programs
+from complete trajectories; subsequent executions use the updated harness. (b) Online execution efficiency on
+RoboDojo-Sim, comparing AoG with agentic baselines in terms of token consumption and end-to-end latency per
+episode. Both metrics measure deployment costs, excluding RSI training costs. (c) Success rate and score across five
+task categories on RoboDojo-Sim, comparing AoG with policy-only and agentic baselines.
+while the resulting execution provides new experience for refining both. On RoboDojo-Sim [3], AoG
+achieves a success rate of 50.57% and a task score of 57.26, outperforming the strongest evaluated baseline,
+WorldScape-R2SI [28], by 11.22 percentage points and 10.68 points, respectively. Figure 1c presents the
+comparison across five task categories. It also achieves the lowest end-to-end episode latency and online
+token consumption among the evaluated methods (Fig. 1b), reducing them by 80.4% and 85.1% relative
+to the GPT-6 Astra agent [51]. Our contributions are threefold:
+• We introduce AoG, a physical RSI framework that learns when to intervene, how to recover, and
+when to return control to a frozen policy under physical time constraints.
+• We develop a mechanism that jointly evolves control allocation and recovery programs from complete
+trajectories, learning how the agent can complement a frozen policy and restore conditions for
+continued task execution.
+• AoG improves success rate and task score over the strongest evaluated baseline by 11.22 percentage
+points and 10.68 points, while reducing end-to-end episode latency by 80.4% and online token
+consumption by 85.1% relative to the GPT-6 Astra agent.
+2 Related Work
+2.1 Robot Foundation Policies and Programmatic Control
+Robot foundation policies learn reusable visuomotor behavior through large-scale pretraining [10], draw-
+ing on vision–language representations in VLA models [17, 33, 35, 54] and video prediction priors in
+world action models [12, 18]. Spatial action representations and language or multimodal conditioning
+support manipulation [16, 40, 50], while diffusion policies [4] and action chunking [53] model continu-
+ous action sequences for coordinated execution. Programmatic approaches express behavior through
+executable logic: Code as Policies [20] composes perception and control APIs, while ProgPrompt [41]
+grounds generated programs in available actions and objects. VoxPoser [14] and ReKep [15] further
+connect language reasoning to motion generation through 3D value maps and relational keypoint con-
+straints, respectively. Our focus is how programmatic recovery can complement a frozen policy and
+Technical Report
+2
+
+
+LeapWing AI
+AoG-RSI
+restore conditions for its continued execution.
+2.2 Runtime Orchestration of Robot Policies
+SayCan [1] grounds skill selection in learned affordances, while Inner Monologue [13] incorporates
+execution feedback into replanning. Related agent architectures interleave reasoning with action [47] or
+invoke deliberative planning alongside fast learned behavior [22]. In robotics, uncertainty-aware help
+requests [36], experience-based failure diagnosis [23], and language corrections [37] guide execution
+revision; corrective interactions can also improve subsequent decisions [21, 38]. Harness VLA [52]
+combines frozen policies for contact-rich behavior with analytic primitives for non-contact motion.
+HarnessWAM [11] couples frequent progress estimation with event-triggered task management, while
+DynaHarness [5] uses execution contracts to govern heterogeneous capabilities. For execution timing,
+slow-fast visual–tactile policies [46] separate trajectory generation from rapid contact feedback, while
+real-time chunking (RTC) [2] overlaps action generation with execution to accommodate inference latency.
+Action-chunk continuity alone does not establish whether a recovery remains feasible when an agent
+decision takes effect. We study policy–agent control transfers under these physical time constraints.
+2.3 Physical Recursive Self-Improvement
+Agent self-improvement uses reflective memory [39] and iterative self-feedback [27], executable skill ac-
+cumulation [43], or reward-program optimization from training feedback [26]. In physical environments,
+Physical RSI 1.0 [29], ASPIRE [25], and EmbodiedEvo [19] accumulate skills and execution knowledge
+for subsequent tasks. WorldScape-R2SI [28] improves skills and reactive-model weights through an
+outer recursion agent. Beyond skill acquisition, Zetta [6] evolves runtime critics and recovery programs
+while retaining fixed high-level arbitration. SERA [7] improves history-dependent planning by revis-
+ing its task-context harness from rollouts, although planning updates remain tied to execution-round
+boundaries. RoboDoctor [49] links action diagnosis and physical correction through reusable experience,
+while retaining the HYBRID/DIRECT mode selected after warmup. We study the joint improvement of
+scheduling and recovery for continuous physical execution, using subsequent policy execution to assess
+their collaboration.
+3 Method
+AoG organizes policy–agent collaboration into an outer planning loop and three inner loops for inter-
+vention, recovery, and resumption (Fig. 2). The outer planner allocates control under physical time
+constraints; the inner loops refine when to intervene, how to recover, and when the policy can resume.
+Across rounds, the programming agent uses execution feedback to revise the guidance, decision rules,
+and recovery programs underlying both levels.
+3.1 Control Allocation under Runtime Constraints
+Policy execution continues while the agent observes and reasons. Acting as the planner, the agent uses
+RGB observations, public robot state, action history, and previous handover feedback to choose continued
+policy execution, inspection, or recovery, without privileged simulator state. Its plan records subgoals,
+completion conditions, controller assignments, and estimated action requirements. The planner accounts
+for actions consumed during reasoning and the budget needed for recovery and subsequent policy
+execution. Loss of grasp or support can make a planned recovery infeasible even with budget remaining.
+The host checks planner-specified monitors using public robot state and image-region or shape-
+matching signals after each confirmed policy action, allowing agent review before an action block finishes.
+At takeover, it clears queued policy actions; after handover, the policy generates fresh actions from
+updated observations. For a recovery followed by handover in RSI round k, let to, t0, and t1 denote
+observation, takeover, and handover times. The physical state st evolves as
+st0 = Φπ(sto, t0 −to) ,
+st1 = Φrk(st0, t1 −t0) ∈Cπ,k.
+(1)
+Technical Report
+3
+
+
+LeapWing AI
+AoG-RSI
+Planner RSI
+Shared physical clock
+t : intervene
+₀
+Recovery interval
+t : handover
+₁
+Intervention RSI
+When to Intervene
+Recovery RSI
+How to Recover
+Resumption RSI
+When to Handover
+Earlier
+Still stalled
+Lift / retain
+Move / seat
+Release
+Clear hands
+Temporal evidence
+Grip closes, bowl stays put
+Retention remains unverified
+Intervene: lift not observed
+Revise intervention rules
+probe_lift()
+if retained: move()
+if supported:
+release(); clear()
+Revise recovery programs
+Next-subgoal prerequisites
+Pair supported, hands clear
+Remaining goal: third bowl
+Handover: supported and clear
+Revise handover conditions
+Frozen policy
+On-guard
+Subgoal
+Acquire remaining bowl
+Controller
+Policy / Agent
+Review trigger
+Expected lift absent
+Complete trajectory feedback
+Revise control and recovery
+Next RSI round
+Handover feedback
+Figure 2. The planner coordinates agent observation and reasoning with ongoing frozen-policy execution on a
+shared physical clock. Temporal observations identify unmet object-level expectations and guide intervention at t0.
+Recovery programs check grasp retention and object support, while handover at t1 requires the physical prerequisites
+for the next policy subgoal. Subsequent policy execution reveals whether the recovered state supports continued
+task progress. Across RSI rounds, the agent uses this evidence within complete trajectories to jointly revise planner
+guidance, intervention rules, recovery programs, and handover conditions.
+Here, Φc(s, ∆t) denotes state evolution during execution by controller c over elapsed time ∆t, π is the
+frozen policy, and rk is the recovery program. The set Cπ,k contains states accepted by the current
+handover conditions for the policy’s next subgoal.
+3.2 Recovery for Policy Resumption
+Intervention. At each review, the agent compares expected object changes with current observations
+to choose continued execution, inspection, or repair. The decision accounts for evidence of progress,
+observable risk, and applicable failure experience. When the policy continues, the agent specifies the
+expected next effect, updates the monitoring conditions, and schedules the next review accordingly.
+Uncertain evidence can motivate further inspection, while previously learned failure conditions can
+support proactive takeover when matched by current observations.
+Recovery. Recovery addresses one physical bottleneck at a time, targeting the conditions required for the
+policy to continue its next subgoal. The agent works in a persistent Python session, selects applicable
+programs and experience, and adapts the recovery code to the current scene. Before execution, the
+agent specifies the expected object changes. It executes short action sequences and checks their effects
+against these expectations, revising the program when execution does not produce the expected change.
+Recovery preserves completed subgoals and physical conditions needed for subsequent execution. The
+agent may complete the current subgoal or retain control through task completion when the policy cannot
+yet continue effectively, subject to the remaining budget.
+Resumption. The agent checks whether the observed object and robot states satisfy the prerequisites
+of the next policy subgoal and specifies the expected policy progress. After handover, the agent checks
+whether the repair remains effective, whether the policy advances the subgoal, and whether the original
+failure recurs. These observations determine whether policy execution continues or further inspection or
+recovery is needed.
+3.3 Evolving Policy–Agent Coordination
+The programming agent jointly revises planner guidance, intervention rules and monitors, recovery
+programs, and handover conditions. It develops reusable procedures during physical execution, then
+Technical Report
+4
+
+
+LeapWing AI
+AoG-RSI
+consolidates them at episode termination using the complete trajectory and final outcome. This review
+connects each intervention to subsequent policy progress, failure recurrence, and action consumption,
+informing both program revisions and future control allocation.
+The agent uses local recovery effects and subsequent policy execution to guide revisions. A program
+that fails to produce the expected object change requires changes to its procedure or applicability
+conditions. When the correction holds but the policy cannot advance, the agent instead reexamines the
+recovery endpoint, handover prerequisites, and whether to retain control longer. When intervention
+begins after necessary physical conditions have been lost, the agent revises monitoring conditions
+and review timing. Action consumption informs recovery limits and the budget reserved for policy
+continuation. The agent retains useful procedures with their applicable conditions and counterexamples
+from failed attempts.
+Revised recovery programs rk change the time and physical conditions required to restore policy
+execution, while updated handover conditions Cπ,k change which states are accepted for policy resump-
+tion. These changes guide the planner’s controller assignments and intervention timing. The resulting
+control decisions expose recovery programs to different starting states, and their outcomes inform further
+revisions to both levels. Each round inherits the revised guidance and programs. Both models retain fixed
+weights throughout RSI. During evaluation, shared guidance and experience remain frozen; scene-specific
+code adaptation and feedback stay within the current episode.
+4 Experiments
+Table 1. Main results on RoboDojo-Sim. We report Score and success rate (SR, %) across five capability dimensions
+and their macro-average (Overall). Higher is better for both metrics. Generalization combines the standard and
+randomized settings.
+Method
+Type
+Overall
+Generalization
+Precision
+Long-Horizon
+Memory
+Open
+Score SR (%) Score
+SR (%)
+Score SR (%) Score
+SR (%)
+Score SR (%) Score SR (%)
+π0.5 [34]
+VLA
+11.44
+6.93
+13.38
+8.17
+12.40
+5.50
+23.54
+14.67
+5.89
+4.67
+1.98
+1.67
+Xiaomi-Robotics-1 [45] VLA
+20.07
+13.93
+23.54
+17.00
+26.69
+18.83
+38.39
+23.67
+7.81
+6.56
+3.94
+3.58
+GR00T-N1.7 [24]
+VLA
+2.85
+1.31
+2.16
+1.22
+2.54
+0.67
+8.30
+3.58
+1.06
+0.89
+0.18
+0.17
+VPP2 [12]
+WAM
+39.26
+32.26
+36.38
+29.50
+43.03
+35.17
+56.28
+37.00
+56.01
+55.56
+4.61
+4.08
+GPT-6 Astra [51]
+Agent
+28.97
+22.48
+33.36
+30.50
+12.65
+4.00
+21.45
+8.25
+43.04
+38.67
+34.36
+31.00
+PhysicalRSI 1.0 [29]
+Agent + VLA
+36.27
+31.38
+21.30
+15.62
+38.05
+32.50
+46.37
+37.33
+46.74
+46.56
+28.88
+24.92
+EmbodiedEvo [19]
+Agent
+45.08
+38.95
+35.22
+30.83
+25.15
+16.25
+33.83
+21.75
+79.40
+76.67
+51.81
+49.25
+WorldScape-R2SI [28]
+Agent + WAM
+46.58
+39.35
+42.95
+35.83
+23.51
+15.50
+51.48
+34.25
+65.78
+63.67
+49.16
+47.50
+AoG (Ours)
+Agent + WAM
+57.26
+50.57
+51.60
+43.83
+44.08
+36.25
+57.65
+44.50
+79.93
+78.00
+53.04
+50.25
+4.1 Experimental Setup
+Benchmark and tasks. We evaluate AoG on RoboDojo-Sim [3], a simulation benchmark for bimanual
+manipulation with the ARX X5 robot. The benchmark comprises 42 tasks across five capability dimensions:
+Generalization (12 tasks), Precision (8 tasks), Long-Horizon (8 tasks), Memory (6 tasks), and Open (8
+tasks). These dimensions assess robustness to scene variations, precise physical interaction, multi-step
+execution, history-dependent decision-making, and open-vocabulary instruction following, respectively.
+We additionally evaluate AoG on the 50-task multi-task benchmark of RoboCasa365 [30], comprising 18
+Atomic-Seen, 16 Composite-Seen, and 16 Composite-Unseen tasks.
+Baselines and configurations. We compare AoG with representative VLA, WAM, and agent-based
+methods. VLA baselines include π0.5 [34], Xiaomi-Robotics-1 [45], and GR00T-N1.7 [24]. We include
+VPP2 [12] as a WAM baseline. Agent-based baselines comprise GPT-6 Astra [51] and EmbodiedEvo [19].
+We additionally compare with PhysicalRSI 1.0 [29] and WorldScape-R2SI [28], which combine an agent
+with a VLA and a WAM policy, respectively. On RoboDojo-Sim, AoG pairs VPP2 with GPT-6 Astra [32]
+(xhigh). On RoboCasa365, it pairs Xiaomi-Robotics-1 with either GPT-6 Astra (xhigh) or GPT-6.1 Sol [31]
+(xhigh). We evolve the harness separately for each benchmark and policy–agent configuration over five
+Technical Report
+5
+
+
+LeapWing AI
+AoG-RSI
+cumulative RSI rounds.
+Evaluation protocol and metrics. We evaluate AoG on all 42 RoboDojo-Sim tasks with 50 episodes
+per task, including 25 standard and 25 randomized episodes for each Generalization task. We retain
+the benchmark’s action budgets and success criteria. To limit evaluation cost, we use a development
+evaluation set for ablations and analyses, covering all 42 tasks with five scenes per task (210 episodes
+per configuration). Each Generalization task includes three standard and two randomized scenes. The
+evolved harness and accumulated experience remain frozen during evaluation, with no experience
+updates across test episodes or environment resets within an episode. We report Score (0–100), which
+measures task completion including partial progress, and success rate (SR, %), the percentage of episodes
+achieving full task success. Overall is the unweighted mean of the five capability-level scores and success
+rates. For RoboCasa365, we evaluate 50 episodes per task and report success rates for each split and the
+overall mean across all 50 tasks.
+4.2 Main Results
+Overall performance. AoG achieves 50.57% SR and 57.26 Score on RoboDojo-Sim, exceeding the strongest
+evaluated baseline by 11.22 percentage points and 10.68 points, respectively (Table 1). VPP2 performs
+better than EmbodiedEvo on Precision and Long-Horizon, while EmbodiedEvo is stronger on Open
+and Memory. AoG outperforms both across these categories, suggesting that the policy’s standalone
+performance understates the reach of its learned manipulation skills. Agent-guided planning and
+recovery help make these skills effective in situations the policy struggles to handle independently. On
+RoboCasa365, AoG improves Xiaomi-Robotics-1 across all three splits with both GPT-6 Astra and GPT-6.1
+Sol (Table 2). Both configurations yield larger gains on composite tasks, particularly Composite-Unseen.
+These tasks require individual manipulation skills to remain effective across successive stages, where an
+earlier execution error can prevent later actions from succeeding. The concentration of gains on these
+tasks suggests that agent-guided planning and recovery help the policy carry its existing skills through
+longer and unfamiliar task compositions.
+Table 2. Success rates (%) on RoboCasa365 with Xiaomi-Robotics-1 as the frozen base policy and two programming
+agents. Overall is the mean success rate across all 50 tasks.
+Method
+Atomic
+Seen
+Composite
+Seen
+Composite
+Unseen
+Overall
+Xiaomi-Robotics-1 [45]
+80.2
+57.1
+32.1
+57.4
+Ours (GPT-6 Astra)
+88.1
+68.8
+49.6
+69.6
+Ours (GPT-6.1 Sol)
+84.0
+63.9
+40.8
+63.7
+Complementary strengths of policies and agents. Agents outperform standalone policies on the eval-
+uated Open tasks, which require interpreting new goals and composing actions under semantic and
+language constraints (Fig. 4 a, b). On Generalization tasks, the standard-to-randomized comparisons re-
+veal a separate limitation: policy competence on familiar scenes does not consistently transfer to changed
+visual and spatial conditions, even when the task goal remains unchanged (Fig. 4 c, d). Conversely,
+policies outperform agents on the selected tasks requiring precise contact, sustained object support, and
+coordinated execution (Fig. 5). Across these settings, AoG improves on the stronger standalone controller,
+combining gains on Open tasks and randomized scenes with improvements in fine-control tasks. Figure 3
+reveals two distinct requirements for collaboration. The policy continues after losing a prerequisite for
+insertion, whereas the agent restores key possession without securing a grasp that survives reorientation.
+Intervention must detect when task prerequisites are lost, and recovery must restore them in a form that
+supports subsequent motion. AoG retains the key through reorientation and insertion, illustrating how
+downstream execution tests whether the transfer was effectively repaired.
+Execution efficiency. AoG achieves the highest SR and Score with the lowest online token consumption
+and end-to-end latency on matched scenes (Table 3). Efficient recovery also requires recognizing when
+further agent reasoning is unnecessary: once the policy can resume, continued agent control adds
+computation to steps the policy can already perform. Learned handover conditions limit this overhead,
+while reusable programs reduce repeated recovery development. Overlapping reasoning with policy
+execution further reduces waiting time.
+Technical Report
+6
+
+
+LeapWing AI
+AoG-RSI
+Agent: The key transfer completes, but grasp stability is lost during alignment.
+Retained
+pickup
+First transfer:
+key dropped
+Regrasp +
+retry transfer
+Wrist
+Receiving hand
+retains key
+Approach
+the lock
+Wrist
+Key shifts in
+reorientation
+Key beside lock;
+no insertion
+Policy: Execution continues toward the lock after key retention is lost.
+Retained
+pickup
+Receiving hand
+approaches
+Donor opens;
+key on table
+Empty hand
+moves to lock
+Descends over
+the lock
+Continues while
+key stays aside
+Returns empty;
+key still aside
+Ours: Repair the transfer and preserve the grasp during lock approach.
+Failed transfer:
+intervene
+Adjust receiving
+grasp
+Giver releases;
+key retained
+Lift confirms
+key retention
+Reorient with
+key retained
+Bring key
+to lock
+Insertion
+Figure 3. Qualitative comparison on bimanual key insertion. Sequences progress from left to right. Top: the stan-
+dalone agent retries a failed transfer and brings the key toward the lock, but loses stable grasp during reorientation.
+Middle: the standalone policy drops the key during transfer yet continues toward the lock with an empty gripper.
+Bottom: AoG corrects the receiving grasp after a failed transfer, retains the key through reorientation and approach,
+and completes insertion. Insets and wrist views show key retention and contact details.
+0
+50
+100
+70
+40
+0
+0
+76
+(a) Solve equation
+40
+30
+0
+2
+66
+(b) Language classification
+Standard
+Random
+0
+50
+100
+56
+64
+72
+90.67
+96
+56
+60
+4
+5.33
+76
+(c) Stack bowls
+Standard
+Random
+64
+88
+13.33
+86.67
+96
+72
+84
+0
+2.67
+92
+(d) Stack blocks
+SR (%)
+SR (%)
+EmbodiedEvo
+GPT-6 Astra
+π0.5
+VPP2
+Ours
+Figure 4. Success rates (SR, %) on RoboDojo-Sim Open (a,b) and Generalization (c,d) tasks. (a) Solve Equation
+requires selecting and placing the correct missing number or operator. (b) Language Classification requires sorting
+unseen objects into baskets according to language-specified category assignments. (c) Stack Bowls requires stacking
+three bowls upright. (d) Stack Blocks requires stably stacking three differently textured blocks. Lines in (c,d) connect
+results under standard and randomized settings.
+Table 3. Execution efficiency on the RoboDojo-Sim development evaluation set. Tokens and end-to-end latency are
+averaged per episode, excluding RSI training costs.
+Method
+SR (%)
+Score
+Tokens (M)
+Time (min)
+GPT-6 Astra [51]
+22.50
+29.03
+8.096
+103.0
+EmbodiedEvo [19]
+37.83
+44.52
+3.224
+83.9
+PhysicalRSI 1.0 [29]
+31.50
+36.37
+2.188
+60.1
+AoG
+54.17
+58.92
+1.204
+20.2
+Technical Report
+7
+
+
+LeapWing AI
+AoG-RSI
+0
+50
+100
+0
+2
+24
+72.67
+84
+(a) Build tower
+0
+50
+100
+0
+0
+7.33
+29.33
+40
+(b) Fill pen holder
+SR (%)
+EmbodiedEvo
+GPT-6 Astra
+π0.5
+VPP2
+Ours
+Figure 5. Success rates (SR, %) on RoboDojo-Sim tasks requiring fine control. (a) Build Tower requires precisely
+positioning wooden blocks and boards to keep successive layers centered and stable. (b) Fill Pen Holder requires one
+arm to hold the holder upright while the other sequentially inserts four pens.
+4.3 Ablation Study
+Evolution across RSI rounds. AoG improves SR from 24.50% to 54.17% over five RSI rounds (Fig. 6).
+Execution feedback aligns recovery behaviors with the conditions needed for subsequent policy progress,
+while planner updates adapt control allocation to these evolving capabilities. The initial harness under-
+performs the standalone policy because of unnecessary interventions, ineffective recovery actions, and
+poorly timed handovers. These results show that effective collaboration requires learning both how to
+assist the policy when it struggles and how to preserve useful execution that intervention can disrupt.
+0
+1
+2
+3
+4
+5
+RSI round
+20
+30
+40
+50
+SR (%)
++29.67 pp
+↑121.10%
+24.50
+54.17
+Figure 6. Success rate across cumulative RSI rounds on the RoboDojo-Sim development evaluation set, with the base
+policy frozen. Round 0 denotes the initial harness.
+Evolved harnesses transfer across tasks. Harnesses from other tasks improve performance on the same
+target evaluations (Fig. 7). Related-task and unrelated-task harnesses increase SR over the initial harness
+by 20.98 and 19.35 percentage points, respectively. The substantial gains from unrelated tasks suggest
+that RSI captures reusable collaboration knowledge beyond task-specific solutions, while the modest
+advantage of related tasks indicates some benefit from matching execution requirements. Target-task
+harnesses achieve the largest gain, highlighting the additional value of adapting intervention, recovery,
+and handover to the task’s specific constraints. Appendix C describes how related and unrelated source
+tasks are selected and lists the source–target task pairs.
+Evolving recovery and control allocation. Recovery programs and control allocation benefit from
+joint evolution (Table 4). Updating intervention and resumption conditions substantially improves on
+recovery-only evolution, while freezing either update reduces the performance of inner-loop RSI. The
+larger drop from freezing resumption indicates that recovery improvements are harder to exploit when
+handover conditions remain fixed. The additional gain from planner evolution supports revising task-
+level control assignments as the agent’s recovery capabilities and the policy’s opportunities to resume
+change.
+Learning from post-handover execution. Feedback after handover is necessary to distinguish local
+repair from useful recovery. Full-trajectory feedback improves both SR and Score over local feedback
+alone (Table 4). Local correction establishes whether the agent achieved its immediate objective, while
+Technical Report
+8
+
+
+LeapWing AI
+AoG-RSI
+Table 4. Ablations of RSI scope and execution feedback on the RoboDojo-Sim development evaluation set. RSI scope
+determines which components can improve; all others retain their initial implementations. Local feedback excludes
+post-handover outcomes from updates. Full AoG jointly evolves the planner and three inner loops using complete
+trajectories.
+Ablation
+Configuration
+SR (%)
+Score
+RSI scope
+No RSI
+24.50
+29.77
+Recovery only
+31.83
+36.39
+Inner loops
+46.83
+52.53
+w/o intervention
+38.17
+45.52
+w/o resumption
+36.00
+42.38
+Feedback
+Local only
+49.00
+54.23
+Full AoG
+54.17
+58.92
+0
+10
+20
+30
+ΔSR (pp)
+Target task
+Related task
+Unrelated task
++29.67
++20.98
++19.35
+Figure 7. Cross-task transfer of evolved harnesses. The same target tasks are evaluated using frozen harnesses from
+the target task, a related task, or an unrelated task. ∆SR measures improvement over the initial harness in percentage
+points.
+subsequent policy execution reveals whether that correction enables further task progress. Learning from
+this distinction helps revise recovery targets and handover conditions that appear adequate locally but
+fail during continuation.
+4.4 Real-World Experiments
+Pen-holder filling
+Gear insertion
+Clothes folding
+10
+35
+65
+Pen-holder
+filling
+5
+15
+60
+Gear
+insertion
+40
+60
+85
+Clothes
+folding
+π0.5
+Astra
+AoG
+(a) Task execution
+(b) Success rate (%)
+Figure 8. Real-world evaluation. (a) Selected execution stages for pen-holder filling, gear insertion, and clothes
+folding. (b) Task success rates over 20 trials per method, comparing AoG with agent-only GPT-6 Astra and fine-tuned
+π0.5.
+Real-world evaluation. We use a dual-arm AgileX PiPER with three RGB-D cameras, one global and two
+wrist-mounted. For each task, we fine-tune π0.5 on 20 real-robot demonstrations and freeze its weights.
+After four RSI rounds, we freeze the evolved harness and accumulated collaboration experience for
+testing. We compare AoG, agent-only GPT-6 Astra, and fine-tuned π0.5 on 20 independent test trials per
+task and method (Fig. 8). All methods use the same observation interface, robot controller, and action
+budgets, and are evaluated under matched initial scene conditions. Success requires full task completion
+Technical Report
+9
+
+
+LeapWing AI
+AoG-RSI
+without human intervention.
+Pen-holder filling. One arm holds the pen holder upright while the other grasps, aligns, and inserts
+the pens. With the policy weights unchanged, AoG increases success from 10% to 65%. Insertion stalled
+despite continued arm motion, prompting the agent to correct the pen’s position and orientation. The
+supporting grasp remained intact throughout the correction, keeping the holder stable. After handover,
+the policy resumed insertion from the corrected alignment without disrupting the support provided by
+the other arm.
+Gear insertion. AoG reaches 60% success in gear assembly. The right arm centers the base while the left
+inserts the loose gear onto its post to mesh with the mounted gear. Repeated positioning attempts failed
+to seat the gear: centering it over the post was insufficient without the orientation needed to engage the
+neighboring gear. The agent corrected the alignment while the other arm maintained the base position.
+After handover, the policy seated the gear and completed engagement without displacing the base.
+Clothes folding. AoG achieves 85% success on clothes folding, where both standalone controllers already
+complete many trials. The robot folds the cloth through successive bimanual grasps, reorientations, and
+placements, each of which changes the grasp points available for the next step. When the cloth configu-
+ration prevented the next planned grasp, the agent restored access to the grasp point while preserving
+completed folds. The policy then continued the remaining sequence. Unlike rigid-object alignment, this
+correction depended on the folds already formed and had to preserve the cloth arrangement needed for
+subsequent steps.
+5 Conclusion
+We presented AoG, a hierarchical RSI framework that improves collaboration between a frozen robot
+policy and a programming agent. Its evolving planner allocates control as physical execution continues,
+accounting for reasoning delays and finite recovery windows. Coupled inner loops refine intervention
+timing, recovery programs, and handover conditions through feedback from subsequent execution.
+On RoboDojo-Sim, AoG improves task performance while reducing online token consumption and
+end-to-end latency. The framework learns how to recover together with when to intervene and return
+control, aligning collaboration with the physical clock.
+LLM Usage Statement
+OpenAI ChatGPT was used solely for language editing of the manuscript. Large language models were
+also used as programming agents in the experiments, as described in the methodology and experimental
+setup. The authors take full responsibility for the final content and all AI-assisted materials.
+Technical Report
+10
+
+
+LeapWing AI
+AoG-RSI
+References
+[1] Michael Ahn, Anthony Brohan, Noah Brown, Yevgen Chebotar, Omar Cortes, Byron David, Chelsea Finn,
+Chuyuan Fu, Keerthana Gopalakrishnan, Karol Hausman, Alex Herzog, Daniel Ho, Jasmine Hsu, Julian Ibarz,
+Brian Ichter, Alex Irpan, Eric Jang, Rosario Jauregui Ruano, Kyle Jeffrey, Sally Jesmonth, Nikhil J Joshi, Ryan
+Julian, Dmitry Kalashnikov, Yuheng Kuang, Kuang-Huei Lee, Sergey Levine, Yao Lu, Linda Luu, Carolina
+Parada, Peter Pastor, Jornell Quiambao, Kanishka Rao, Jarek Rettinghouse, Diego Reyes, Pierre Sermanet,
+Nicolas Sievers, Clayton Tan, Alexander Toshev, Vincent Vanhoucke, Fei Xia, Ted Xiao, Peng Xu, Sichun Xu,
+Mengyuan Yan, and Andy Zeng. Do as i can, not as i say: Grounding language in robotic affordances. arXiv
+preprint arXiv:2204.01691, 2022.
+[2] Kevin Black, Manuel Y. Galliker, and Sergey Levine. Real-time execution of action chunking flow policies, 2025.
+[3] Tianxing Chen, Yue Chen, Zixuan Li, Junyuan Tang, Kailun Su, Haoran Lu, Weijie Wan, Baijun Chen, Songling
+Liu, Haowen Yan, Honghao Su, Zhiyang Dou, Kaixuan Wang, Dandan Zhang, Yunze Liu, Yan Qin, Qiwei
+Liang, Qiwei Wu, Zijian Lin, Wenwei Lin, Yuran Wang, Minghua He, Tianshu Wu, Ruihai Wu, Jingquan Zhou,
+Kai-Chong Lei, Haibao Yu, Yuanfeng Ji, Weiyang Jin, Guanyu Lin, Xiaofan Li, Qi Xiong, Renjing Xu, Zhongyu Li,
+Wenhao Chai, Enze Xie, Ziwei Wang, Yao Mu, Hao Dong, Wojciech Matusik, Mingyu Ding, Wenbo Ding, Ping
+Luo, and Masayoshi Tomizuka. RoboDojo: A unified sim-and-real benchmark for comprehensive evaluation of
+generalist robot manipulation policies, 2026.
+[4] Cheng Chi, Siyuan Feng, Yilun Du, Zhenjia Xu, Eric Cousineau, Benjamin Burchfiel, and Shuran Song. Diffusion
+Policy: Visuomotor Policy Learning via Action Diffusion. In Proceedings of Robotics: Science and Systems, 2023.
+[5] Haoyuan Deng, Jiebin Liu, Tengxiao Zhang, Langning Yan, Hongye Cao, and Ziwei Wang. DynaHarness: A
+dynamic physical harness for self-evolving robot agents. arXiv preprint arXiv:2609.40306, 2026.
+[6] Xin Ding, Liang Mi, Mingzhe Huang, Zixuan Wang, Chao Zhang, Zixu Hao, Fu Chen, Xiangyu Li, Yikai Zheng,
+Yaoyu Guo, Weijun Wang, Kun Li, Hao Wu, Yunxin Liu, and Ting Cao. Zetta ζ: An efficient closed-loop
+embodied harness for self-evolving physical intelligence. arXiv preprint arXiv:2608.16590, 2026.
+[7] Tingwen Du, Haoyu Guo, Hanxue Zhang, Xuanxu Wang, Junting Dong, Chao Gao, Mingfei Han, Tao Lu,
+Mulin Yu, Chunhua Shen, Xiaojun Chang, and Zhihui Li. From VLM planners to robotic agents: Self-evolving
+harnesses for history-dependent manipulation, 2026.
+[8] Letian Fu, Justin Yu, Karim El-Refai, Ethan Kou, Haoru Xue, Huang Huang, Wenli Xiao, Guanzhi Wang,
+Dantong Niu, Fei-Fei Li, Guanya Shi, Jiajun Wu, Shankar Sastry, Yuke Zhu, Ken Goldberg, and Linxi "Jim" Fan.
+CaP-X: A framework for benchmarking and improving coding agents for robot manipulation, 2026.
+[9] Hongcheng Gao, Jianshu Zeng, Alex Zhou, Shijia Ge, Xuan Shangguan, Yazhe Wang, Yexing Wan, Zelin Zheng,
+Jay Zhu, Xiping Li, Di Wu, Yongli Wang, Lingyu He, Zhiqi Jia, Sihang Wu, and Xiao He. HexaShell: A universal
+harness for robot coding agents in simulation and the real world. arXiv preprint arXiv:2610.23479, 2026.
+[10] Dibya Ghosh, Homer Rich Walke, Karl Pertsch, Kevin Black, Oier Mees, Sudeep Dasari, Joey Hejna, Tobias
+Kreiman, Charles Xu, Jianlan Luo, You Liang Tan, Lawrence Yunliang Chen, Quan Vuong, Ted Xiao, Pannag R.
+Sanketi, Dorsa Sadigh, Chelsea Finn, and Sergey Levine. Octo: An Open-Source Generalist Robot Policy. In
+Proceedings of Robotics: Science and Systems, 2024.
+[11] Zhaopeng Gu, Bingke Zhu, Tianxi Lin, Guibo Zhu, Yingying Chen, Kai Wang, Tingyu Yuan, Fan Yang, Chaoyang
+Zhao, Zhaowen Li, Peng Su, and Jinqiao Wang. HarnessWAM: Bridging prediction and deliberation in world
+action models. arXiv preprint arXiv:2608.09516, 2026.
+[12] Yanjiang Guo, Haodong Yan, Zhide Zhong, Zhongru Zhang, Qingyuan Yang, Qingzhou Lu, Xiaoyu Chen,
+Yen-Jen Wang, Shuying Deng, Chenghan Yang, Puzhen Yuan, Chenxin Liu, Tun Ban, Xiang Zhu, Yichen Liu,
+Kun Feng, Haoang Li, and Jianyu Chen. Video prediction policy 2: Predict better, act better. arXiv preprint
+arXiv:2610.10270, 2026.
+[13] Wenlong Huang, Fei Xia, Ted Xiao, Harris Chan, Jacky Liang, Pete Florence, Andy Zeng, Jonathan Tompson,
+Igor Mordatch, Yevgen Chebotar, Pierre Sermanet, Noah Brown, Tomas Jackson, Linda Luu, Sergey Levine,
+Karol Hausman, and Brian Ichter. Inner monologue: Embodied reasoning through planning with language
+models. arXiv preprint arXiv:2207.05608, 2022.
+[14] Wenlong Huang, Chen Wang, Ruohan Zhang, Yunzhu Li, Jiajun Wu, and Li Fei-Fei. VoxPoser: Composable 3D
+value maps for robotic manipulation with language models. arXiv preprint arXiv:2307.05973, 2023.
+Technical Report
+11
+
+
+LeapWing AI
+AoG-RSI
+[15] Wenlong Huang, Chen Wang, Yunzhu Li, Ruohan Zhang, and Li Fei-Fei. ReKep: Spatio-temporal reasoning of
+relational keypoint constraints for robotic manipulation. arXiv preprint arXiv:2409.01652, 2024.
+[16] Yunfan Jiang, Agrim Gupta, Zichen Zhang, Guanzhi Wang, Yongqiang Dou, Yanjun Chen, Li Fei-Fei, Anima
+Anandkumar, Yuke Zhu, and Linxi Fan. VIMA: Robot manipulation with multimodal prompts. In Proceedings
+of the 40th International Conference on Machine Learning, pages 14975–15022. PMLR, 2023.
+[17] Moo Jin Kim, Karl Pertsch, Siddharth Karamcheti, Ted Xiao, Ashwin Balakrishna, Suraj Nair, Rafael Rafailov,
+Ethan Foster, Grace Lam, Pannag Sanketi, Quan Vuong, Thomas Kollar, Benjamin Burchfiel, Russ Tedrake,
+Dorsa Sadigh, Sergey Levine, Percy Liang, and Chelsea Finn. OpenVLA: An open-source vision-language-action
+model. arXiv preprint arXiv:2406.09246, 2024.
+[18] Lin Li, Qihang Zhang, Yiming Luo, Shuai Yang, Ruilin Wang, Fei Han, Mingrui Yu, Zelin Gao, Nan Xue, Xing
+Zhu, Yujun Shen, and Yinghao Xu. Causal world modeling for robot control, 2026.
+[19] Wenyi Li, Yizhe Chi, Youjie Zheng, Chunyu Liu, Xiaoqiu Wang, Mingju Gao, Zheng Jiang, Deyao Hong, Calvin
+Xiao, Kaisen Yang, and Qinhuai Na. EmbodiedEvo: Self-evolving coding agent for physical intelligence, 2026.
+[20] Jacky Liang, Wenlong Huang, Fei Xia, Peng Xu, Karol Hausman, Brian Ichter, Pete Florence, and Andy Zeng.
+Code as policies: Language model programs for embodied control, 2023.
+[21] Jacky Liang, Fei Xia, Wenhao Yu, Andy Zeng, Montserrat Gonzalez Arenas, Maria Attarian, Maria Bauza,
+Matthew Bennice, Alex Bewley, Adil Dostmohamed, Chuyuan Kelly Fu, Nimrod Gileadi, Marissa Giustina,
+Keerthana Gopalakrishnan, Leonard Hasenclever, Jan Humplik, Jasmine Hsu, Nikhil Joshi, Ben Jyenis, Chase
+Kew, Sean Kirmani, Tsang-Wei Edward Lee, Kuang-Huei Lee, Assaf Hurwitz Michaely, Joss Moore, Ken Oslund,
+Dushyant Rao, Allen Ren, Baruch Tabanpour, Quan Vuong, Ayzaan Wahid, Ted Xiao, Ying Xu, Vincent Zhuang,
+Peng Xu, Erik Frey, Ken Caluwaerts, Tingnan Zhang, Brian Ichter, Jonathan Tompson, Leila Takayama, Vincent
+Vanhoucke, Izhak Shafran, Maja Mataric, Dorsa Sadigh, Nicolas Heess, Kanishka Rao, Nik Stewart, Jie Tan, and
+Carolina Parada. Learning to Learn Faster from Human Feedback with Language Model Predictive Control. In
+Proceedings of Robotics: Science and Systems, 2024.
+[22] Bill Yuchen Lin, Yicheng Fu, Karina Yang, Faeze Brahman, Shiyu Huang, Chandra Bhagavatula, Prithviraj
+Ammanabrolu, Yejin Choi, and Xiang Ren. SwiftSage: A Generative Agent with Fast and Slow Thinking for
+Complex Interactive Tasks. In Advances in Neural Information Processing Systems, 2023.
+[23] Zeyi Liu, Arpit Bahety, and Shuran Song. Reflect: Summarizing robot experiences for failure explanation and
+correction. In Proceedings of The 7th Conference on Robot Learning, pages 3468–3484. PMLR, 2023.
+[24] Edith Llontop and Kalyan Vadrevu. NVIDIA Isaac GR00T N1.7: Open reasoning VLA model for humanoid
+robots. NVIDIA, Hugging Face blog, 2026.
+[25] Runyu Lu, Yubo Wu, Ethan Kou, Haotian Lin, Letian Fu, Wenli Xiao, Ajay Mandlekar, Yinzhen Xu, Guanya Shi,
+Ken Goldberg, Ang Chen, Mosharaf Chowdhury, Jan Kautz, Yuke Zhu, Linxi "Jim" Fan, and Guanzhi Wang.
+ASPIRE: Agentic /Skills discovery for robotics. arXiv preprint arXiv:2607.00272, 2026.
+[26] Yecheng Jason Ma, William Liang, Guanzhi Wang, De-An Huang, Osbert Bastani, Dinesh Jayaraman, Yuke Zhu,
+Linxi Fan, and Anima Anandkumar. Eureka: Human-level reward design via coding large language models. In
+International Conference on Learning Representations, 2024.
+[27] Aman Madaan, Niket Tandon, Prakhar Gupta, Skyler Hallinan, Luyu Gao, Sarah Wiegreffe, Uri Alon, Nouha
+Dziri, Shrimai Prabhumoye, Yiming Yang, Shashank Gupta, Bodhisattwa Prasad Majumder, Katherine Hermann,
+Sean Welleck, Amir Yazdanbakhsh, and Peter Clark. Self-Refine: Iterative Refinement with Self-Feedback. In
+Advances in Neural Information Processing Systems, 2023.
+[28] Manifold AI Team. R2SI: Recursive robot self-improvement via a bi-level agentic system with agent–model
+co-evolution. Technical report, Manifold AI, 2026.
+[29] MMLab & PhysicalRSI contributors. Physical RSI 1.0: Recursive self-harness for scaling embodied skills. Project
+website and open-source software, 2026.
+[30] Soroush Nasiriany, Sepehr Nasiriany, Abhiram Maddukuri, and Yuke Zhu. RoboCasa365: A large-scale
+simulation framework for training and benchmarking generalist robots. In International Conference on Learning
+Representations (ICLR), 2026.
+[31] OpenAI. Introducing GPT-6.1 Sol, 2026.
+Technical Report
+12
+
+
+LeapWing AI
+AoG-RSI
+[32] OpenAI. GPT-6 Astra: A new generation of intelligence, 2026.
+[33] Physical Intelligence, Ali Amin, Raichelle Aniceto, Ashwin Balakrishna, Kevin Black, Ken Conley, Grace
+Connors, James Darpinian, Karan Dhabalia, Jared DiCarlo, Danny Driess, Michael Equi, Adnan Esmail, Yunhao
+Fang, Chelsea Finn, Catherine Glossop, Thomas Godden, Ivan Goryachev, Lachy Groom, Hunter Hancock,
+Karol Hausman, Gashon Hussein, Brian Ichter, Szymon Jakubczak, Rowan Jen, Tim Jones, Ben Katz, Liyiming
+Ke, Chandra Kuchi, Marinda Lamb, Devin LeBlanc, Sergey Levine, Adrian Li-Bell, Yao Lu, Vishnu Mano,
+Mohith Mothukuri, Suraj Nair, Karl Pertsch, Allen Z. Ren, Charvi Sharma, Lucy Xiaoyang Shi, Laura Smith,
+Jost Tobias Springenberg, Kyle Stachowicz, Will Stoeckle, Alex Swerdlow, James Tanner, Marcel Torne, Quan
+Vuong, Anna Walling, Haohuan Wang, Blake Williams, Sukwon Yoo, Lili Yu, Ury Zhilinsky, and Zhiyuan Zhou.
+π∗
+0.6: A VLA that learns from experience, 2025.
+[34] Physical Intelligence, Kevin Black, Noah Brown, James Darpinian, Karan Dhabalia, Danny Driess, Adnan
+Esmail, Michael Equi, Chelsea Finn, Niccolo Fusai, Manuel Y. Galliker, Dibya Ghosh, Lachy Groom, Karol
+Hausman, Brian Ichter, Szymon Jakubczak, Tim Jones, Liyiming Ke, Devin LeBlanc, Sergey Levine, Adrian
+Li-Bell, Mohith Mothukuri, Suraj Nair, Karl Pertsch, Allen Z. Ren, Lucy Xiaoyang Shi, Laura Smith, Jost Tobias
+Springenberg, Kyle Stachowicz, James Tanner, Quan Vuong, Homer Walke, Anna Walling, Haohuan Wang, Lili
+Yu, and Ury Zhilinsky. π0.5: A vision-language-action model with open-world generalization, 2025.
+[35] Physical Intelligence, Bo Ai, Ali Amin, Raichelle Aniceto, Ashwin Balakrishna, Greg Balke, Kevin Black, George
+Bokinsky, Shihao Cao, Thomas Charbonnier, Vedant Choudhary, Foster Collins, Ken Conley, Grace Connors,
+James Darpinian, Karan Dhabalia, Maitrayee Dhaka, Jared DiCarlo, Danny Driess, Michael Equi, Adnan Esmail,
+Yunhao Fang, Chelsea Finn, Catherine Glossop, Thomas Godden, Ivan Goryachev, Lachlan Groom, Haroun
+Habeeb, Hunter Hancock, Karol Hausman, Gashon Hussein, Victor Hwang, Brian Ichter, Connor Jacobsen,
+Szymon Jakubczak, Rowan Jen, Tim Jones, Gregg Kammerer, Ben Katz, Liyiming Ke, Mairbek Khadikov,
+Chandra Kuchi, Marinda Lamb, Devin LeBlanc, Brendon LeCount, Sergey Levine, Xinyu Li, Adrian Li-Bell,
+Vladislav Lialin, Zhonglin Liang, Wallace Lim, Yao Lu, Enyu Luo, Vishnu Mano, Nandan Marwaha, Aikys
+Mongush, Liam Murphy, Suraj Nair, Tyler Patterson, Karl Pertsch, Allen Z. Ren, Gavin Schelske, Charvi Sharma,
+Baifeng Shi, Lucy Xiaoyang Shi, Laura Smith, Jost Tobias Springenberg, Kyle Stachowicz, Will Stoeckle, Jiaming
+Tang, Jimmy Tanner, Shalom Tekeste, Marcel Torne, Kyle Vedder, Quan Vuong, Anna Walling, Haohuan Wang,
+Jason Wang, XuDong Wang, Chris Whalen, Samuel Whitmore, Blake Williams, Charles Xu, Sukwon Yoo, Lili Yu,
+Wuming Zhang, Zhuoyang Zhang, and Ury Zhilinsky. π0.7: A steerable generalist robotic foundation model
+with emergent capabilities, 2026.
+[36] Allen Z. Ren, Anushri Dixit, Alexandra Bodrova, Sumeet Singh, Stephen Tu, Noah Brown, Peng Xu, Leila
+Takayama, Fei Xia, Jake Varley, Zhenjia Xu, Dorsa Sadigh, Andy Zeng, and Anirudha Majumdar. Robots that
+ask for help: Uncertainty alignment for large language model planners. In Proceedings of The 7th Conference on
+Robot Learning, pages 661–682. PMLR, 2023.
+[37] Pratyusha Sharma, Balakumar Sundaralingam, Valts Blukis, Chris Paxton, Tucker Hermans, Antonio Torralba,
+Jacob Andreas, and Dieter Fox. Correcting Robot Plans with Natural Language Feedback. In Proceedings of
+Robotics: Science and Systems, 2022.
+[38] Lucy Xiaoyang Shi, Zheyuan Hu, Tony Z. Zhao, Archit Sharma, Karl Pertsch, Jianlan Luo, Sergey Levine, and
+Chelsea Finn. Yell at your robot: Improving on-the-fly from language corrections. In Proceedings of Robotics:
+Science and Systems, Delft, Netherlands, 2024.
+[39] Noah Shinn, Federico Cassano, Ashwin Gopinath, Karthik Narasimhan, and Shunyu Yao. Reflexion: Language
+agents with verbal reinforcement learning. In Advances in Neural Information Processing Systems, 2023.
+[40] Mohit Shridhar, Lucas Manuelli, and Dieter Fox. Cliport: What and where pathways for robotic manipulation.
+In Proceedings of the 5th Conference on Robot Learning, pages 894–906. PMLR, 2022.
+[41] Ishika Singh, Valts Blukis, Arsalan Mousavian, Ankit Goyal, Danfei Xu, Jonathan Tremblay, Dieter Fox, Jesse
+Thomason, and Animesh Garg. ProgPrompt: Generating situated robot task plans using large language models.
+arXiv preprint arXiv:2209.11302, 2022.
+[42] Python Song, Zhixuan Liang, Kelsey Fu, Mengdi Wang, Junfeng Yang, and Shilong Liu. EmbodiedRSI: Active
+continual robot learning through hypothesis-guided co-evolution. arXiv preprint arXiv:2610.10498, 2026.
+[43] Guanzhi Wang, Yuqi Xie, Yunfan Jiang, Ajay Mandlekar, Chaowei Xiao, Yuke Zhu, Linxi Fan, and Anima Anand-
+kumar. Voyager: An open-ended embodied agent with large language models. arXiv preprint arXiv:2305.16291,
+2023.
+Technical Report
+13
+
+
+LeapWing AI
+AoG-RSI
+[44] Wenli Xiao, Jia Xie, Tonghe Zhang, Haotian Lin, Letian "Max" Fu, Haoru Xue, Jalen Lu, Yi Yang, Cunxi Dai, Zi
+Wang, Jimmy Wu, Guanzhi Wang, S. Shankar Sastry, Ken Goldberg, Linxi "Jim" Fan, Yuke Zhu, and Guanya Shi.
+ENPIRE: Agentic robot policy self-improvement in the real world, 2026.
+[45] Xiaomi Robotics Team, Jun Guo, Piaopiao Jin, Jason Li, Peiyan Li, Yingyan Li, Futeng Liu, Wanli Peng, Optimus
+Qin, Yifei Su, Nan Sun, Qiao Sun, Runze Suo, Heyun Wang, Yunhong Wang, Rujie Wu, Caoyu Xia, Lina
+Zhang, Jack Zhao, Guoliang Chen, Wenlong Chen, Xinze He, Bin Li, Qing Li, Zhuorong Li, Heng Qu, Wenxuan
+Song, Diyun Xiang, Yifan Xie, Peiran Xu, Hangjun Ye, Wen Ye, Han Zhao, and Quanyun Zhou. Xiaomi-
+Robotics-1: Scaling vision-language-action models with over 100K hours of real-world trajectories. arXiv preprint
+arXiv:2607.15330, 2026.
+[46] Han Xue, Jieji Ren, Wendi Chen, Gu Zhang, Fang Yuan, Guoying Gu, Huazhe Xu, and Cewu Lu. Reactive
+Diffusion Policy: Slow-Fast Visual-Tactile Policy Learning for Contact-Rich Manipulation. In Proceedings of
+Robotics: Science and Systems, 2025.
+[47] Shunyu Yao, Jeffrey Zhao, Dian Yu, Nan Du, Izhak Shafran, Karthik Narasimhan, and Yuan Cao. ReAct:
+Synergizing Reasoning and Acting in Language Models. In International Conference on Learning Representations,
+2023.
+[48] Seonghyeon Ye, Yunhao Ge, Kaiyuan Zheng, Shenyuan Gao, Sihyun Yu, George Kurian, Suneel Indupuru,
+You Liang Tan, Chuning Zhu, Jiannan Xiang, Ayaan Malik, Kyungmin Lee, William Liang, Nadun Ranawaka,
+Jiasheng Gu, Yinzhen Xu, Guanzhi Wang, Fengyuan Hu, Avnish Narayan, Johan Bjorck, Jing Wang, Gwanghyun
+Kim, Dantong Niu, Ruijie Zheng, Yuqi Xie, Jimmy Wu, Qi Wang, Ryan Julian, Danfei Xu, Yilun Du, Yevgen
+Chebotar, Scott Reed, Jan Kautz, Yuke Zhu, Linxi "Jim" Fan, and Joel Jang. World action models are zero-shot
+policies, 2026.
+[49] Heyang Yu, Haomin Li, Sihang Li, Jixin Yan, Shiyun Peng, Wanqi Zhong, Tianyu Xin, Yuan Yao, Xiaoyu Tian,
+and Yiming Li. RoboDoctor: Training-free recursive self-improvement for robot policies, 2026.
+[50] Andy Zeng, Pete Florence, Jonathan Tompson, Stefan Welker, Jonathan Chien, Maria Attarian, Travis Armstrong,
+Ivan Krasin, Dan Duong, Vikas Sindhwani, and Johnny Lee. Transporter networks: Rearranging the visual
+world for robotic manipulation. In Proceedings of the 2020 Conference on Robot Learning, pages 726–747. PMLR,
+2021.
+[51] Wenbo Zhang, Kaixuan Wang, Yutao Ouyang, Xiaoyu Huang, Liyang Li, Kailun Su, Weiyang Jin, Wenhao Chai,
+Haotian Liang, Zhiyang Dou, Yue Chen, and Tianxing Chen. An unexpected robot policy: Early evaluations of
+GPT-6 Astra on RoboDojo and beyond, 2026.
+[52] Yixian Zhang, Huanming Zhang, Feng Gao, Xiao Li, Zhihao Liu, Yi Nie, Chunyang Zhu, Jiaxing Qiu, Yuchen
+Yan, Jiyuan Liu, Wenhao Tang, Jiaji Rao, Zhengru Fang, Changxu Wei, Yu Wang, Wenbo Ding, and Chao Yu.
+Harness VLA: Steering frozen VLAs into reliable manipulation primitives via memory-guided agents. arXiv
+preprint arXiv:2607.08448, 2026.
+[53] Tony Z. Zhao, Vikash Kumar, Sergey Levine, and Chelsea Finn. Learning Fine-Grained Bimanual Manipulation
+with Low-Cost Hardware. In Proceedings of Robotics: Science and Systems, 2023.
+[54] Brianna Zitkovich, Tianhe Yu, Sichun Xu, Peng Xu, Ted Xiao, Fei Xia, Jialin Wu, Paul Wohlhart, Stefan Welker,
+Ayzaan Wahid, Quan Vuong, Vincent Vanhoucke, Huong Tran, Radu Soricut, Anikait Singh, Jaspiar Singh, Pierre
+Sermanet, Pannag R. Sanketi, Grecia Salazar, Michael S. Ryoo, Krista Reymann, Kanishka Rao, Karl Pertsch, Igor
+Mordatch, Henryk Michalewski, Yao Lu, Sergey Levine, Lisa Lee, Tsang-Wei Edward Lee, Isabel Leal, Yuheng
+Kuang, Dmitry Kalashnikov, Ryan Julian, Nikhil J. Joshi, Alex Irpan, Brian Ichter, Jasmine Hsu, Alexander
+Herzog, Karol Hausman, Keerthana Gopalakrishnan, Chuyuan Fu, Pete Florence, Chelsea Finn, Kumar Avinava
+Dubey, Danny Driess, Tianli Ding, Krzysztof Marcin Choromanski, Xi Chen, Yevgen Chebotar, Justice Carbajal,
+Noah Brown, Anthony Brohan, Montserrat Gonzalez Arenas, and Kehang Han. Rt-2: Vision-language-action
+models transfer web knowledge to robotic control. In Proceedings of The 7th Conference on Robot Learning, pages
+2165–2183. PMLR, 2023.
+Technical Report
+14
