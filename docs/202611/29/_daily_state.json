@@ -1,0 +1,249 @@
+{
+  "date": "20261129",
+  "date_label": "",
+  "generated_at": "2026-11-29 00:44:52 UTC",
+  "recommend_exists": true,
+  "run_count": 1,
+  "papers": [
+    {
+      "paper_id": "2611.30287v1",
+      "route": "202611/29/2611.30287v1-mmmem-self-improving-agents-with-task-aware-multimodal-experience-consolidation",
+      "title": "MMMem: Self-Improving Agents with Task-Aware Multimodal Experience Consolidation",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "自我改进Agent从已完成任务中整合经验",
+      "first_seen_at": "2026-11-29 00:44:52 UTC",
+      "updated_at": "2026-11-29 00:44:52 UTC"
+    },
+    {
+      "paper_id": "2611.32508v1",
+      "route": "202611/29/2611.32508v1-recurscibench-benchmarking-recursive-self-improvement-in-data-driven-scientific-research",
+      "title": "RecurSciBench: Benchmarking Recursive Self-Improvement in Data-Driven Scientific Research",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "面向LLM科研智能体递归自我改进的基准",
+      "first_seen_at": "2026-11-29 00:44:52 UTC",
+      "updated_at": "2026-11-29 00:44:52 UTC"
+    },
+    {
+      "paper_id": "2611.30139v1",
+      "route": "202611/29/2611.30139v1-autoseco-automated-skill-evolution-for-cross-problem-combinatorial-optimization-with-general-purpose-llm-agents",
+      "title": "AutoSECO: Automated Skill Evolution for Cross-Problem Combinatorial Optimization with General-Purpose LLM Agents",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "自动技能演化从经验中学习可复用的求解器开发指导",
+      "first_seen_at": "2026-11-29 00:44:52 UTC",
+      "updated_at": "2026-11-29 00:44:52 UTC"
+    },
+    {
+      "paper_id": "2611.30671v1",
+      "route": "202611/29/2611.30671v1-drivedreamer-rsi-recursive-self-improvement-of-driving-perception-and-agentic-data-generation",
+      "title": "DriveDreamer-RSI: Recursive Self-Improvement of Driving Perception and Agentic Data Generation",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "感知学习与数据生成之间的递归自我改进闭环",
+      "first_seen_at": "2026-11-29 00:44:52 UTC",
+      "updated_at": "2026-11-29 00:44:52 UTC"
+    },
+    {
+      "paper_id": "2611.30727v1",
+      "route": "202611/29/2611.30727v1-cocoonbench-can-multilingual-search-agents-escape-language-information-cocoons",
+      "title": "CocoonBench: Can Multilingual Search Agents Escape Language Information Cocoons?",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "面向多语言搜索智能体跨语言检索证据的评测基准",
+      "first_seen_at": "2026-11-29 00:44:52 UTC",
+      "updated_at": "2026-11-29 00:44:52 UTC"
+    },
+    {
+      "paper_id": "2611.32185v2",
+      "route": "202611/29/2611.32185v2-ovok-a-recursive-self-improving-agentic-framework-for-video-based-articulated-robot-state-estimation",
+      "title": "OVOK: A Recursive Self-Improving Agentic Framework for Video-Based Articulated Robot State Estimation",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "面向机器人状态估计的递归自我改进智能体框架",
+      "first_seen_at": "2026-11-29 00:44:52 UTC",
+      "updated_at": "2026-11-29 00:44:52 UTC"
+    },
+    {
+      "paper_id": "2611.32325v1",
+      "route": "202611/29/2611.32325v1-a-recursive-self-improvement-framework-for-electron-microscopy-analysis",
+      "title": "A recursive self-improvement framework for electron microscopy analysis",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "显式递归自改进框架，更新算子与规则",
+      "first_seen_at": "2026-11-29 00:44:52 UTC",
+      "updated_at": "2026-11-29 00:44:52 UTC"
+    },
+    {
+      "paper_id": "2611.33519v1",
+      "route": "202611/29/2611.33519v1-precept-security-self-improvement-of-coding-agents-via-evolving-principles",
+      "title": "PRECEPT: Security Self-Improvement of Coding Agents via Evolving Principles",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "编码智能体通过从经验中演化可复用安全原则实现自我改进",
+      "first_seen_at": "2026-11-29 00:44:52 UTC",
+      "updated_at": "2026-11-29 00:44:52 UTC"
+    },
+    {
+      "paper_id": "2611.34400v1",
+      "route": "202611/29/2611.34400v1-evolink-bench-a-benchmark-for-evaluating-self-evolving-agents-in-long-horizon-interdependent-task-streams",
+      "title": "EvoLink-Bench: A Benchmark for Evaluating Self-Evolving Agents in Long-Horizon Interdependent Task Streams",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "评估自进化智能体从过往交互学习以改进后续任务的基准",
+      "first_seen_at": "2026-11-29 00:44:52 UTC",
+      "updated_at": "2026-11-29 00:44:52 UTC"
+    },
+    {
+      "paper_id": "2611.34440v1",
+      "route": "202611/29/2611.34440v1-vsft-learning-to-verbally-tune-agents-at-test-time",
+      "title": "vSFT: Learning to Verbally Tune Agents at Test Time",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "由语言反馈驱动的测试时权重更新实现Agent自我改进",
+      "first_seen_at": "2026-11-29 00:44:52 UTC",
+      "updated_at": "2026-11-29 00:44:52 UTC"
+    },
+    {
+      "paper_id": "2611.31198v1",
+      "route": "202611/29/2611.31198v1-toolsmith-an-automatic-tool-generation-framework-for-multimodal-search-agents",
+      "title": "ToolSmith: An Automatic Tool-Generation Framework for Multimodal Search Agents",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "自动工具生成使搜索Agent自主扩展并复用自身能力",
+      "first_seen_at": "2026-11-29 00:44:52 UTC",
+      "updated_at": "2026-11-29 00:44:52 UTC"
+    },
+    {
+      "paper_id": "2611.31794v1",
+      "route": "202611/29/2611.31794v1-agl-skill-coding-harnesses-as-agentic-optimizers",
+      "title": "AGL-SKILL: Coding Harnesses as Agentic Optimizers",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "编码智能体作为优化器迭代改进自身技能",
+      "first_seen_at": "2026-11-29 00:44:52 UTC",
+      "updated_at": "2026-11-29 00:44:52 UTC"
+    },
+    {
+      "paper_id": "2611.30075v1",
+      "route": "202611/29/2611.30075v1-context-grounded-skill-internalization-for-vision-language-agents",
+      "title": "Context-Grounded Skill Internalization for Vision-Language Agents",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "智能体通过微调自身演示轨迹来学习技能",
+      "first_seen_at": "2026-11-29 00:44:52 UTC",
+      "updated_at": "2026-11-29 00:44:52 UTC"
+    },
+    {
+      "paper_id": "2611.32606v1",
+      "route": "202611/29/2611.32606v1-recursive-collective-intelligence-emergence-on-an-equal-budget-ladder-in-multi-agent-llm-systems",
+      "title": "Recursive Collective Intelligence: Emergence on an Equal-Budget Ladder in Multi-Agent LLM Systems",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "多智能体群体通过自身工作学习以改进下一代",
+      "first_seen_at": "2026-11-29 00:44:52 UTC",
+      "updated_at": "2026-11-29 00:44:52 UTC"
+    },
+    {
+      "paper_id": "2611.34656v1",
+      "route": "202611/29/2611.34656v1-do-we-still-need-reinforcement-learning-when-we-can-read-the-world-model",
+      "title": "Do We Still Need Reinforcement Learning When We Can Read the World Model?",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "search-rsi"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "LLM编码智能体无需强化学习即可凭经验迭代改进控制策略",
+      "first_seen_at": "2026-11-29 00:44:52 UTC",
+      "updated_at": "2026-11-29 00:44:52 UTC"
+    }
+  ]
+}

@@ -48,17 +48,17 @@
 <section class="dpr-home-dashboard-card dpr-home-report-card">
   <div class="dpr-home-dashboard-header">
     <div>
-      <span class="dpr-home-dashboard-kicker">2026-11-28</span>
+      <span class="dpr-home-dashboard-kicker">2026-11-29</span>
       <h3 class="dpr-home-dashboard-title">今日汇总</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">共 18 篇</strong>
+    <strong class="dpr-home-dashboard-count">共 15 篇</strong>
   </div>
   <dl class="dpr-home-dashboard-stats">
     <div class="dpr-home-dashboard-stat"><dt>累计更新</dt><dd>1 次</dd></div>
-    <div class="dpr-home-dashboard-stat"><dt>精读</dt><dd>7</dd></div>
-    <div class="dpr-home-dashboard-stat"><dt>速读</dt><dd>11</dd></div>
+    <div class="dpr-home-dashboard-stat"><dt>精读</dt><dd>6</dd></div>
+    <div class="dpr-home-dashboard-stat"><dt>速读</dt><dd>9</dd></div>
   </dl>
-  <p class="dpr-home-dashboard-body">最近更新：2026-11-28 01:46:19 UTC<br>状态：成功</p>
+  <p class="dpr-home-dashboard-body">最近更新：2026-11-29 00:44:52 UTC<br>状态：成功</p>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-brief-card">
   <div class="dpr-home-dashboard-header">
@@ -69,9 +69,7 @@
     <strong class="dpr-home-dashboard-count">AI</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<p>2026-11-28 日报共收录 18 篇（精读 7 篇、速读 11 篇），主线聚焦“递归自我改进”在机器人与智能体中的落地。</p>
-<p>最值得看的是两篇 9.0 分精读：Embodied-Harness 将递归自我改进用于机器人操作，另一篇则用小型开源模型集成证明“多样性可以胜过规模”。</p>
-<p>普通读者可先读这两篇 9.0 分文章，再按兴趣速读 8.0 分的 SIR-Agent、RemoteEvolver 等，重点看 agent harness 与技能增强如何真正提升任务表现。</p>
+<p>今日精选 15 篇，其中 6 篇精读、9 篇速读，重点聚焦自改进智能体与递归自我提升。最值得关注 MMMem 的任务感知多模态经验整合（9.0）和 RecurSciBench 对数据驱动科研中递归自改进的基准测试（9.0）。普通读者可先读这两篇精读文章，再结合 EvoLink-Bench 了解长程任务流中的自进化评测。</p>
   </div>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-deep-card">
@@ -80,12 +78,12 @@
       <span class="dpr-home-dashboard-kicker">今日累计</span>
       <h3 class="dpr-home-dashboard-title">精读推荐</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">7 篇</strong>
+    <strong class="dpr-home-dashboard-count">6 篇</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="Embodied-Harness: Towards Recursive Self-Improvement for Robotic Manipulation">Embodied-Harness: Towards Recursive Self-Improvement for Robotic Manipulation</span></li><li><span class="dpr-home-dashboard-paper-title" title="Diversity over Scale: Recursive Self-Improvement with Ensembles of Small Open-Weight Models">Diversity over Scale: Recursive Self-Improvement with Ensembles of Small Open-Weight Models</span></li><li><span class="dpr-home-dashboard-paper-title" title="Blind to What They Can Fix: A Detection Gap in Self-Improving Agents">Blind to What They Can Fix: A Detection Gap in Self-Improving Agents</span></li></ul>
+<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="MMMem: Self-Improving Agents with Task-Aware Multimodal Experience Consolidation">MMMem: Self-Improving Agents with Task-Aware Multimodal Experience Consolidation</span></li><li><span class="dpr-home-dashboard-paper-title" title="RecurSciBench: Benchmarking Recursive Self-Improvement in Data-Driven Scientific Research">RecurSciBench: Benchmarking Recursive Self-Improvement in Data-Driven Scientific Research</span></li><li><span class="dpr-home-dashboard-paper-title" title="AutoSECO: Automated Skill Evolution for Cross-Problem Combinatorial Optimization with General-Purpose LLM Agents">AutoSECO: Automated Skill Evolution for Cross-Problem Combinatorial Optimization with General-Purpose LLM Agents</span></li></ul>
   </div>
-  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">search-rsi <strong>7</strong></span></div>
+  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">search-rsi <strong>6</strong></span></div>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-skim-card">
   <div class="dpr-home-dashboard-header">
@@ -93,12 +91,12 @@
       <span class="dpr-home-dashboard-kicker">今日累计</span>
       <h3 class="dpr-home-dashboard-title">速读推荐</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">11 篇</strong>
+    <strong class="dpr-home-dashboard-count">9 篇</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="RemoteEvolver: Expanding Earth Observation Capabilities through Agent Harness Evolution">RemoteEvolver: Expanding Earth Observation Capabilities through Agent Harness Evolution</span></li><li><span class="dpr-home-dashboard-paper-title" title="SIR-Agent: Skill-Augmented Image Restoration Agent with Recursive Self-Improvement">SIR-Agent: Skill-Augmented Image Restoration Agent with Recursive Self-Improvement</span></li><li><span class="dpr-home-dashboard-paper-title" title="Demystifying the Autoresearch Harness: How Context and Skills Shape Self-Evolving Agents">Demystifying the Autoresearch Harness: How Context and Skills Shape Self-Evolving Agents</span></li></ul>
+<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="OVOK: A Recursive Self-Improving Agentic Framework for Video-Based Articulated Robot State Estimation">OVOK: A Recursive Self-Improving Agentic Framework for Video-Based Articulated Robot State Estimation</span></li><li><span class="dpr-home-dashboard-paper-title" title="PRECEPT: Security Self-Improvement of Coding Agents via Evolving Principles">PRECEPT: Security Self-Improvement of Coding Agents via Evolving Principles</span></li><li><span class="dpr-home-dashboard-paper-title" title="EvoLink-Bench: A Benchmark for Evaluating Self-Evolving Agents in Long-Horizon Interdependent Task Streams">EvoLink-Bench: A Benchmark for Evaluating Self-Evolving Agents in Long-Horizon Interdependent Task Streams</span></li></ul>
   </div>
-  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">search-rsi <strong>11</strong></span></div>
+  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">search-rsi <strong>9</strong></span></div>
 </section>
 </div>
 

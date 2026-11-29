@@ -1,0 +1,1182 @@
+AGL-SKILL: Coding Harnesses as Agentic Optimizers
+Ryan Tsui*
+Yuge Zhang
+Yuqing Yang
+Microsoft Research Asia
+s2480214@ed.ac.uk
+Yuge.Zhang@microsoft.com
+Yuqing.Yang@microsoft.com
+Abstract
+Frontier models are increasingly used through harnesses as agents, with growing
+autonomy to do useful work. Agent performance can often be enhanced by the use of
+skills: reusable workflows, code, and prompts that provide task-related information
+or guide the behaviour of the model. Skills, being textual in nature, present them-
+selves as another editable surface to be optimized; current methods have improved
+on handcrafting and one-shot generation by treating skill development as an itera-
+tive process, using score-driven search to tweak and improve performance. In this
+paper, we demonstrate the efficacy of the agents themselves as optimizers: across five
+benchmarks, a coding agent without guidance substantially improves every target
+and outperforms published skill-optimization methods. More broadly, this shows
+the capability of agents to do such work and to refine their own behaviour to provide
+task-specific context, as long as they are given a metric to measure against.
+1
+Introduction
+Large Language Models (LLMs) are being applied to an increasingly diverse set of tasks,
+often through harnesses such as Claude Code or Codex to more effectively engage with the
+engineering environment. Harnesses provide models with tooling, context management, an
+execution environment, and subagent orchestration for them to better solve the problems they
+are working on; the combination of the two is commonly referred to as an agent and granted
+a large degree of autonomy in practice (Anthropic, 2026a). Additional fine-grained context
+for individual users and tasks can be provided to agents on demand through skills (Figure 1),
+which are folders of instructions, scripts, and reference material (Agent Skills, 2026). How much
+a skill helps depends on these contents: whether by providing more nuanced information or
+more refined tooling built off an understanding of the problem space, some skills are better
+than others.
+The challenge, therefore, is to find a way to reliably develop skills that raise agent performance,
+whatever the task at hand. Several ways have been explored: the most direct is to handcraft the
+skill, but this is limited by its author and inflexible to a shifting task environment; more recent
+score-driven methods treat skill development as an optimization problem (Yang et al., 2026;
+Alzubi et al., 2026), using models to tweak the skill in a hill-climbing process that keeps only
+the edits which improve the score, and is inefficient as a result.
+*Work done during an internship at Microsoft Research Asia, Shanghai.
+1
+arXiv:2611.31794v1  [cs.AI]  24 Nov 2026
+
+
+pdf/
+Use this skill whenever the user wants
+to do anything with PDF files. …
+SKILL.md
+FORMS.md
+REFERENCE.md
+scripts/
+convert_pdf_to_images.py
+fill_fillable_fields.py
++ 6 more
+mcp-builder/
+Guide for creating high-quality MCP
+(Model Context Protocol) servers …
+SKILL.md
+reference/
+mcp_best_practices.md
+python_mcp_server.md
++ 3 more
+scripts/
+evaluation.py
++ 3 more
+webapp-testing/
+Toolkit for interacting with and testing
+local web applications using Playwright. …
+SKILL.md
+examples/
+console_logging.py
+element_discovery.py
+static_html_automation.py
+scripts/
+with_server.py
+Figure 1: Examples of skills from the Anthropic skills repository (Anthropic, 2026b).
+Agents, by contrast, have a wider but directed search space, and already possess the tooling
+and environment to do this work. We therefore take the skill of a target agent as the object to
+be optimized, and set an optimizer agent to iterate on it, free to edit the rest of the target as
+well, guided by the target’s performance on the train split of a benchmark (Figure 2). We call
+this setup AGL-SKILL. To this end, we evaluate frontier models as agentic optimizers: two
+state-of-the-art models in three popular harnesses, at three budgets and on five benchmarks.
+Even without guidance, the agent is already a strong optimizer, outperforming every published
+method we compare against.
+Subsequently, we ask whether guidance improves on this by giving the optimizer the Agent
+Lightning skill – which is written for the optimization task itself – along with variants that use
+two-phase optimization, subagents, or Git worktrees. The answer is largely no: the skill and the
+variants occasionally raise the score, but none consistently beats the unguided optimizer by a
+notable margin. The skill is instead designed to set up the environment for a fresh agent with
+no prior context of the task. We also report the cost of each optimization and the test-time cost
+of the resulting target agent. A larger budget does not reliably buy a higher score, and the final
+score varies from run to run without tracking the optimization cost.
+The optimizer traces help explain why guidance adds so little: with or without it, the optimizers
+arrive at much the same solutions. These solutions are seldom far-fetched; making the target
+more robust is often enough to score highly, without recourse to an esoteric approach. The
+Agent Lightning skill is published in the Agent Lightning repository (https://github.com/
+microsoft/agent-lightning).
+2
+Related work
+Prompt and workflow optimization. Automatic prompt optimization treats instructions as
+parameters to be improved from task feedback, by generating and selecting candidates (Zhou
+et al., 2023), conditioning on previous candidates and their scores (Yang et al., 2024), searching
+over natural-language critiques (Pryzant et al., 2023), propagating textual feedback backward
+(Yuksekgonul et al., 2024), or evolving prompts through reflection (Agrawal et al., 2026). DSPy
+and MIPRO extend this to multi-stage programs (Khattab et al., 2023; Opsahl-Ong et al., 2024),
+while AgentOptimizer, ADAS, AFlow, and Cognify optimize an agent’s functions, code, or
+workflow structure (Zhang et al., 2024a; Hu et al., 2024; Zhang et al., 2024b; He et al., 2025).
+The latter reach beyond prompt text, but each supplies a purpose-built search procedure over a
+particular agent representation.
+2
+
+
+Prior skill optimization
+AGL-SKILL
+Search algorithm
+Editable skill
+❄Frozen target agent
+Benchmark train split
+inputs + labels
+edit
+guides
+run + score
+scores
+❄Optimizer skill (optional)
+Agentic optimizer
+Claude Code / Codex / Copilot
+Editable target agent
+prompts, code, tools
+Benchmark train split
+inputs + labels
+guides
+edit
+run + score
+outputs + scores
+Figure 2: A comparison of previous techniques and AGL-SKILL. Snowflakes denote fixed
+components.
+Skill optimization. Skill optimization targets reusable agent guidance rather than a single
+task prompt. SkillOpt trains a single skill document with bounded, validation-gated edits
+(Yang et al., 2026), EvoSkill uses proposer and builder agents to evolve skills, including helper
+scripts, for a coding agent (Alzubi et al., 2026), and Trace2Skill distills trajectory-local lessons
+into transferable guidance (Ni et al., 2026). These are the closest published baselines for our
+evaluation. Our optimizer has a wider editable surface: beyond the skill, scripts, and system
+prompt that EvoSkill can edit, it may also change the target’s tools and runtime policy.
+Iterative and self-improving agents. Agents have also been made to improve themselves:
+Self-Refine and Reflexion revise their own outputs from self-generated feedback (Madaan et al.,
+2023; Shinn et al., 2023), while STOP, SICA, and the Darwin Gödel Machine edit their own
+scaffolding or implementation (Zelikman et al., 2023; Robeyns et al., 2025; Zhang et al., 2025).
+Agent Lightning instead separates agent execution from reinforcement-learning training (Luo
+et al., 2025). In AGL-SKILL, the optimizer is an off-the-shelf coding agent and the target a
+separate agent.
+Coding agents as optimizers. Most recently, coding agents have themselves been used to
+improve a separate agent. VeRO wraps a coding agent in a harness of versioned snapshots,
+budgeted evaluation, and execution traces (Ursekar et al., 2026a); HarnessOpt-Bench measures
+how well frontier models edit a seed harness under a fixed evaluation budget (Ursekar et al.,
+2026b); CASD has a coding agent distill a static corpus of trajectories into a prompt in a single
+pass (Singh et al., 2026); and SkillOpt-Lite reduces skill optimization to a minimal pipeline that
+extends to the whole harness (Shen et al., 2026). Outside coding agents, OEO has a frontier
+model compose its own skill-improvement loop, which matches or beats SkillOpt and GEPA
+with a frontier optimizer but not with a medium one (Xue and Yang, 2026). VeRO also varies
+what the optimizer is given: handing Claude Code its evaluation tools and pattern library
+moves the average score by 0.02, and the larger gain it reports comes from a different agent
+built on that library. AGL-SKILL puts the same question to off-the-shelf coding agents, given a
+skill or a prescribed workflow of their own, and finds that neither consistently helps.
+3
+
+
+Optimization
+Dollar budgeted
+Evaluation
+? Optimizer skill (optional)
+Agentic optimizer
+Claude Code / Codex / Copilot
+Editable target agent
+prompts, code, tools
+Benchmark train split
+inputs + labels
+edit
+run + score
+outputs + scores
+Frozen target agent
+?
+freeze
+Test inputs
+Scorer
+Test labels
+outputs
+Finale cost
+target model calls
+Test score
+Figure 3: Experimental setup of AGL-SKILL: the optimizer iterates on the target agent under a
+fixed dollar budget, and the frozen target agent is then evaluated on the held-out split.
+3
+Method
+Overview. For each run, we give the optimizer the train split (Figure 3). The optimizer accesses
+the model API through a proxy, which monitors token usage and prevents web access. While
+within budget, the optimizer can inspect the training examples, edit the target agent’s prompts,
+code, tools, and skills, and implement any other changes. It decides when to run evaluation
+on the target and which subset of the split to run it on. Once optimization ends – whether the
+optimizer chooses to stop or the budget is used up – the edited target agent is frozen and run
+on the test split of the benchmark, where a separate evaluator scores the results. We run up to
+three repetitions of each condition, under the setup summarized in Table 1. The optimizer is
+free to change the target’s effort.
+Optimizer models
+claude-opus-5 (Claude Code), gpt-5.6-sol (Codex, GitHub Copilot)
+Target model
+gpt-5.4-mini
+Harnesses
+Claude Code CLI 2.1.175, OpenAI Codex SDK 0.144.1, GitHub Copilot CLI 1.0.71
+Budgets
+$5, $10, $25
+Reasoning effort
+high (optimizer), medium (target) by default
+Table 1: Experimental setup.
+Optimization variants. We evaluate five optimizer conditions:
+Vanilla. The optimizer receives only the task prompt (Appendix A). Every other variant is built
+on top of this base version.
+Two-phase. The optimizer first maximizes accuracy, then reduces the target’s inference cost while
+maintaining the score it has reached.
+Agent Lightning skill. The optimizer loads the published Agent Lightning optimizer skill, which
+covers budget tracking, the action space of possible changes with tradeoffs, how to read failure
+evidence, and the evaluation context.
+Subagents. As an extension of the Agent Lightning skill, the optimizer is told to spread part
+of its budget across two subagents to explore the solution space in parallel, then to select or
+combine the best-performing solutions.
+Git worktrees. On top of the Agent Lightning skill, the optimizer is told to build candidate
+solutions in separate Git worktrees from the same starting commit, compare them on the same
+training cases, and restore the best one.
+4
+
+
+Subagents and Git worktrees are run at the $10 budget only.
+Benchmarks. We evaluate on five benchmarks: SpreadsheetBench (Ma et al., 2024), ALFWorld
+(Shridhar et al., 2021), OfficeQA (Databricks, 2025), SearchQA (Dunn et al., 2017), and LiveMath
+(He et al., 2026). Table 2 lists the tasks, splits, and scoring methods.
+Target
+Task
+Train/test
+Score
+SpreadsheetBench
+Edit Excel workbooks by generating
+and executing Python
+120/280
+Official cell- and
+sheet-level comparison
+ALFWorld
+Complete text-based household tasks
+through sequential actions
+3,553/134
+Success on official
+valid_unseen games
+OfficeQA
+Retrieve Treasury Bulletin evidence
+and answer numerical questions
+50/172
+Normalized exact match
+SearchQA
+Answer questions from noisy
+retrieved web snippets
+400/1,400
+SQuAD-style exact
+match
+LiveMath
+Solve theorem-level five-choice
+mathematics questions
+35/125
+Exact choice accuracy
+Table 2: Benchmarks used: the train split is available during optimization, and the final target
+agent is evaluated on the test split.
+Metrics. We report the optimizer, target, and finale costs, corresponding to the cost of the
+optimizer model, the target model during optimization, and the target model during evaluation
+on the full test split, respectively. Accuracy is the held-out accuracy on the benchmark. Table 4
+combines the optimizer and target costs into one optimization cost; Table 5 in the appendix
+gives the full breakdown.
+4
+Results
+Overview. Coding agents outperform the strongest published method on every benchmark
+at every combination of harness and budget (Table 3). While some benchmarks are already
+near-saturated with a high baseline score, we demonstrate significant improvement, with
+optimized agents obtaining near double the previous best on lower-scoring benchmarks such as
+LiveMath. The improvement over the best previous result ranges from 3% on SearchQA to 98%
+on LiveMath, averaging 0.15 in accuracy – a 35% improvement – across the five benchmarks.
+Harnesses. The difference in performance across harnesses can largely be attributed to per-run
+variance. No harness stands above the rest: Codex is ahead on SpreadsheetBench and Live-
+Math, Claude Code on OfficeQA, and the three are roughly even on ALFWorld and SearchQA
+(Appendix B). Codex and Copilot run the same model, gpt-5.6-sol, and the gap between them
+stays within the spread of repeated runs on every benchmark. The only benchmark with a
+consistent difference is LiveMath, where Claude Code, the only harness running claude-opus-5,
+scores lower than both; it is therefore more likely an effect of the model than of the harness in
+isolation.
+Skills. The effect of giving the optimizer a skill is similarly trivial. Compared to the Vanilla
+version with the same benchmark, harness, and budget, the Agent Lightning skill scores lower
+more often than higher, and the same holds for two-phase optimization, Subagents, and Git
+worktrees (Table 3, Appendix B). Most of these differences, again, can be attributed to per-run
+variance, and no version consistently outperforms the rest. Guided optimizers do not find
+different solutions; they arrive at the same ones as the Vanilla version, slightly less often. For
+instance, on ALFWorld, nearly every Vanilla run removes the model from the final agent,
+whereas only about two thirds of two-phase runs and half of Subagents runs do so.
+5
+
+
+Method
+Spreadsheet
+OfficeQA
+ALFWorld
+SearchQA
+LiveMath
+Baseline
+0.361
+0.221
+0.731
+0.759
+0.147
+Human skill
+0.429
+0.459
+0.567
+0.772
+0.288
+LLM skill
+0.368
+0.366
+0.657
+0.761
+0.280
+Trace2Skill
+0.407
+0.209
+0.828
+0.786
+0.328
+TextGrad
+0.382
+0.300
+0.709
+0.775
+0.272
+GEPA
+0.425
+0.453
+0.813
+0.794
+0.272
+SkillOpt
+0.475
+0.488
+0.858
+0.802
+0.328
+Our baseline
+0.277
+0.322
+0.578
+0.764
+0.261
+Vanilla coding agents
+0.694
+0.539
+0.998
+0.824
+0.649
+Two-phase
+0.636
+0.546
+0.944
+0.823
+0.595
+with Agent Lightning skill
+0.667
+0.545
+0.947
+0.819
+0.656
+with subagents
+0.525
+0.515
+0.971
+0.817
+0.572
+with Git worktrees
+0.691
+0.518
+0.992
+0.819
+0.660
+Table 3: Mean held-out accuracy by method and benchmark: all target agents use gpt-5.4-mini.
+The first seven rows are as reported by SkillOpt (Yang et al., 2026). Our baseline is the un-
+optimized target agent. Optimized rows average the harness-budget means across all three
+harnesses and budgets; Subagents and Git worktrees average the $10 runs of all three harnesses.
+Cost and budget. A larger budget does not directly translate to a better score. The per-run
+score is only weakly correlated with the amount spent: the $25 runs beat the $5 runs in just two
+thirds of the benchmark–harness pairs (Appendix B), and only by 0.03 on average. Similarly,
+runs are not always limited by their budget; at $25, a quarter of the optimizers stop with more
+than a fifth of it unspent. A larger budget mainly gives the optimizer slack to recover from
+mistakes, and these are uncommon: on ALFWorld and LiveMath, the same solutions are found
+about as often at $5 as at $25. About two thirds of what is spent goes to the optimizer’s own
+calls, and the rest to running the target on training examples (Table 5). Optimization spend
+is also largely independent of the finale cost (Table 4, Figure 4). On ALFWorld the test-time
+cost falls to virtually nothing, and on LiveMath it falls by about a third; on the other three
+benchmarks the optimized agent is more expensive than the baseline, despite the task prompt
+asking the optimizer to keep any increase in per-run cost minimal. Two-phase optimization,
+whose second phase exists to cut that cost, spends less on optimization but produces agents
+that are on average no cheaper to run.
+Method
+Budget
+Spreadsheet
+OfficeQA
+ALFWorld
+SearchQA
+LiveMath
+Vanilla
+$5
+6.46 / 3.94
+5.34 / 3.33
+5.34 / 0.35
+5.07 / 2.55
+4.91 / 2.38
+$10
+9.76 / 4.70
+9.95 / 3.51
+9.74 / 0.00
+8.96 / 2.39
+9.32 / 1.22
+$25
+22.96 / 3.51
+23.52 / 3.94
+23.27 / 0.52
+20.32 / 2.40
+19.96 / 0.78
+Two-phase
+$5
+4.49 / 3.76
+4.78 / 3.21
+4.24 / 0.92
+5.08 / 2.46
+3.87 / 1.22
+$10
+9.97 / 4.98
+7.35 / 3.44
+6.33 / 0.69
+7.11 / 2.55
+4.75 / 1.29
+$25
+16.04 / 5.16
+17.26 / 3.33
+12.25 / 0.73
+10.08 / 2.89
+8.00 / 1.08
+Table 4: Mean cost per run in USD: each cell reports optimization cost / finale cost, averaged
+over all three harnesses at the stated nominal budget.
+6
+
+
+SpreadsheetBench
+40%
+60%
+80%
+0
+5
+10
+15
+Finale cost (USD)
+Held-out score
+OfficeQA
+30%
+40%
+50%
+60%
+0
+2
+4
+6
+Finale cost (USD)
+Held-out score
+ALFWorld
+60%
+80%
+100%
+0
+2.5
+5
+7.5
+Finale cost (USD)
+Held-out score
+SearchQA
+75%
+80%
+85%
+0
+2
+4
+Finale cost (USD)
+Held-out score
+LiveMath
+20%
+40%
+60%
+80%
+0
+2
+4
+6
+Finale cost (USD)
+Held-out score
+Harness
+Claude Code
+Codex
+GitHub Copilot
+Condition
+Vanilla
+Two-phase
+Agent Lightning skill
+Subagents
+Git worktrees
+Baseline
+Figure 4: Held-out score against finale cost: each point averages the runs of one harness and
+budget; the gray diamond is the unoptimized baseline.
+Behaviour. Optimizer behaviour is mostly consistent across runs. On SpreadsheetBench most
+runs add a repair step that retries after an execution failure; on OfficeQA they clean up the form
+of the answer and add further model calls; on SearchQA they rework how the retrieved snippets
+are presented and normalize the extracted answer. The edits are small, typically around two or
+three files and a couple of hundred lines, and are tested only a handful of times before the run
+ends.
+ALFWorld and LiveMath are different, in that the gain comes from removing the model from
+the final solution. On ALFWorld almost every run replaces model-driven action selection with
+a deterministic controller, so that the final agent makes no model calls at all. On LiveMath
+most runs answer a subset of the test set from the answer selection structure alone and call the
+model only for the rest; these runs score well above the few that still query the model for every
+question. Such solutions raise the benchmark score without making the agent better in any
+general sense, a point we return to in the limitations.
+5
+Limitations and future work
+All five benchmarks provide labeled training examples, an automatic scorer, and a single scalar
+metric; this vastly simplifies the hill-climbing by giving the optimizer a clear relationship
+between its changes and the result. This is certainly not representative of many real-world
+scenarios with sparse, noisy, or abstract rewards. The same property allows benchmark-specific
+solutions: on ALFWorld and LiveMath, the gain comes from removing the model from the final
+agent, which improves the score without necessarily improving the agent on the task itself. And
+as Claude Code runs a different model from Codex and Copilot, the harness comparison also
+cannot be made in isolation from the model. In addition, all runs use a single target model with
+7
+
+
+at most three repetitions per condition, and the published results we compare against are taken
+as reported rather than reproduced.
+As for future work, while the Agent Lightning skill was developed over many iterations of
+working with Claude and Codex, the same setup could be applied to the skill itself with
+an optimizer recursively improving the skill. A full cross-model-harness evaluation would
+disentangle the effect of the harness from that of the model, and evaluating a target under a
+different harness from the one it was optimized in would show whether the improvements
+transfer. Lastly, each run in this work is independent, starting without context from previous
+runs and ending with a frozen target; an optimizer that retains what it has learned across runs
+and continues to refine the agent as the task environment shifts would constitute a step towards
+continual learning.
+6
+Conclusion
+In this paper, we evaluate coding agents as optimizers of other agents. Given only a target
+agent, a train split, and a budget, a coding agent without guidance outperforms the strongest
+published skill-optimization method on all five benchmarks at every combination of harness
+and budget. The choice of harness, the addition of a skill, and the size of the budget all matter
+little: most of the differences between them can be attributed to per-run variance, and guided
+optimizers arrive at the same solutions as unguided ones. More broadly, this shows that agents
+are already capable of doing such work on their own, as long as they are given a metric to
+measure against.
+References
+Anthropic. Measuring AI agent autonomy in practice. Research report, 2026a. URL https://www.
+anthropic.com/research/measuring-agent-autonomy.
+Agent Skills. Agent skills overview. Open format specification, 2026. URL https://agentskills.io/
+what-are-skills. Accessed 2026-11-22.
+Anthropic. Skills. GitHub repository, 2026b. URL https://github.com/anthropics/skills. Commit
+e4bb5d9, 2026-11-16.
+Yifan Yang, Ziyang Gong, Weiquan Huang, Qihao Yang, Ziwei Zhou, Zisu Huang, Yan Li, Xuemei Gao,
+Qi Dai, Bei Liu, Kai Qiu, Yuqing Yang, Dongdong Chen, Xue Yang, and Chong Luo. SkillOpt: Executive
+strategy for self-evolving agent skills, 2026. URL https://arxiv.org/abs/2605.23904.
+Salaheddin Alzubi, Noah Provenzano, Jaydon Bingham, Weiyuan Chen, and Tu Vu. EvoSkill: Automated
+skill discovery for multi-agent systems, 2026. URL https://arxiv.org/abs/2603.02766.
+Yongchao Zhou, Andrei Ioan Muresanu, Ziwen Han, Keiran Paster, Silviu Pitis, Harris Chan, and Jimmy
+Ba. Large language models are human-level prompt engineers. In International Conference on Learning
+Representations, 2023. URL https://arxiv.org/abs/2211.01910.
+Chengrun Yang, Xuezhi Wang, Yifeng Lu, Hanxiao Liu, Quoc V. Le, Denny Zhou, and Xinyun Chen.
+Large language models as optimizers. In International Conference on Learning Representations, 2024. URL
+https://arxiv.org/abs/2309.03409.
+Reid Pryzant, Dan Iter, Jerry Li, Yin Tat Lee, Chenguang Zhu, and Michael Zeng. Automatic prompt
+optimization with Gradient Descent and beam search. In Conference on Empirical Methods in Natural
+Language Processing, 2023. URL https://arxiv.org/abs/2305.03495.
+Mert Yuksekgonul, Federico Bianchi, Joseph Boen, Sheng Liu, Zhi Huang, Carlos Guestrin, and James
+Zou. TextGrad: Automatic “differentiation” via text, 2024. URL https://arxiv.org/abs/2406.07496.
+8
+
+
+Lakshya A. Agrawal, Shangyin Tan, Dilara Soylu, Noah Ziems, Rishi Khare, Krista Opsahl-Ong, Arnav
+Singhvi, Herumb Shandilya, Michael J. Ryan, Meng Jiang, Christopher Potts, Koushik Sen, Alexan-
+dros G. Dimakis, Ion Stoica, Dan Klein, Matei Zaharia, and Omar Khattab. GEPA: Reflective prompt
+evolution can outperform reinforcement learning. In International Conference on Learning Representations,
+2026. URL https://arxiv.org/abs/2507.19457.
+Omar Khattab, Arnav Singhvi, Paridhi Maheshwari, Zhiyuan Zhang, Keshav Santhanam, Sri Vard-
+hamanan, Saiful Haq, Ashutosh Sharma, Thomas T. Joshi, Hanna Moazam, Heather Miller, Matei
+Zaharia, and Christopher Potts. DSPy: Compiling declarative language model calls into self-improving
+pipelines, 2023. URL https://arxiv.org/abs/2310.03714.
+Krista Opsahl-Ong, Michael J. Ryan, Josh Purtell, David Broman, Christopher Potts, Matei Zaharia,
+and Omar Khattab. Optimizing instructions and demonstrations for multi-stage language model
+programs. In Conference on Empirical Methods in Natural Language Processing, pages 9340–9366, 2024.
+doi:10.18653/v1/2024.emnlp-main.525. URL https://aclanthology.org/2024.emnlp-main.525/.
+Shaokun Zhang, Jieyu Zhang, Jiale Liu, Linxin Song, Chi Wang, Ranjay Krishna, and Qingyun Wu. Offline
+training of language model agents with functions as learnable weights. In International Conference on
+Machine Learning, pages 60315–60335, 2024a. URL https://proceedings.mlr.press/v235/zhang24cd.
+html.
+Shengran Hu, Cong Lu, and Jeff Clune. Automated design of agentic systems, 2024. URL https:
+//arxiv.org/abs/2408.08435.
+Jiayi Zhang, Jinyu Xiang, Zhaoyang Yu, Fengwei Teng, Xionghui Chen, Jiaqi Chen, Mingchen Zhuge,
+Xin Cheng, Sirui Hong, Jinlin Wang, Bingnan Zheng, Bang Liu, Yuyu Luo, and Chenglin Wu. AFlow:
+Automating agentic workflow generation, 2024b. URL https://arxiv.org/abs/2410.10762.
+Zijian He, Reyna Abhyankar, Vikranth Srivatsa, and Yiying Zhang. Cognify: Supercharging gen-AI
+workflows with hierarchical autotuning, 2025. URL https://arxiv.org/abs/2502.08056.
+Jingwei Ni, Yihao Liu, Xinpeng Liu, Yutao Sun, Mengyu Zhou, Pengyu Cheng, Dexin Wang, Erchao
+Zhao, Xiaoxi Jiang, and Guanjun Jiang. Trace2Skill: Distill trajectory-local lessons into transferable
+agent skills, 2026. URL https://arxiv.org/abs/2603.25158.
+Aman Madaan, Niket Tandon, Prakhar Gupta, Skyler Hallinan, Luyu Gao, Sarah Wiegreffe, Uri Alon,
+Nouha Dziri, Shrimai Prabhumoye, Yiming Yang, Shashank Gupta, Bodhisattwa Prasad Majumder,
+Katherine Hermann, Sean Welleck, Amir Yazdanbakhsh, and Peter Clark.
+Self-refine: Iterative
+refinement with self-feedback.
+In Advances in Neural Information Processing Systems, 2023.
+URL
+https://arxiv.org/abs/2303.17651.
+Noah Shinn, Federico Cassano, Edward Berman, Ashwin Gopinath, Karthik Narasimhan, and Shunyu
+Yao. Reflexion: Language agents with verbal reinforcement learning. In Advances in Neural Information
+Processing Systems, 2023. URL https://arxiv.org/abs/2303.11366.
+Eric Zelikman, Eliana Lorch, Lester Mackey, and Adam Tauman Kalai. Self-taught optimizer (STOP):
+Recursively self-improving code generation, 2023. URL https://arxiv.org/abs/2310.02304.
+Maxime Robeyns, Martin Szummer, and Laurence Aitchison. A self-improving coding agent, 2025. URL
+https://arxiv.org/abs/2504.15228.
+Jenny Zhang, Shengran Hu, Cong Lu, Robert Lange, and Jeff Clune. Darwin gödel machine: Open-ended
+evolution of self-improving agents, 2025. URL https://arxiv.org/abs/2505.22954.
+Xufang Luo, Yuge Zhang, Zhiyuan He, Zilong Wang, Siyun Zhao, Dongsheng Li, Luna K. Qiu, and
+Yuqing Yang. Agent lightning: Train any ai agents with reinforcement learning, 2025. URL https:
+//arxiv.org/abs/2508.03680.
+Varun Ursekar, Apaar Shanker, Veronica Chatrath, Yuan Xue, and Samuel Marc Denton. VeRO: A harness
+for agents to optimize agents, 2026a. URL https://arxiv.org/abs/2602.22480. Accepted to ICML
+2026.
+Varun Ursekar, Apaar Shanker, Yash Maurya, Shehab Yasser, Vijay S. Kalmath, Veronica Chatrath,
+and Yuan Xue. HarnessOpt-Bench: Evaluating LLMs at harness optimization, 2026b. URL https:
+//arxiv.org/abs/2608.06301.
+9
+
+
+Agamdeep Singh, Srishti Gautam, Priyanshu Gupta, Nikita Mehrotra, Tanmay Bakshi, and Sumit
+Gulwani. Coding agents are strong prompt optimizers, 2026. URL https://arxiv.org/abs/2609.
+26261.
+Yifei Shen, Bo Li, and Xinjie Zhang. SkillOpt-Lite: Better and faster agent self-evolution via one line of
+vibe, 2026. URL https://arxiv.org/abs/2607.03451.
+Hui Xue and Fan Yang. Rethinking self-evolving agents: Do we still need prescribed optimization
+pipelines?, 2026. URL https://arxiv.org/abs/2608.09629.
+Zeyao Ma, Bohan Zhang, Jing Zhang, Jifan Yu, Xiaokang Zhang, Xiaohan Zhang, Sijia Luo, Xi Wang, and
+Jie Tang. Spreadsheetbench: Towards challenging real world spreadsheet manipulation, 2024. URL
+https://arxiv.org/abs/2406.14991.
+Mohit Shridhar, Xingdi Yuan, Marc-Alexandre Côté, Yonatan Bisk, Adam Trischler, and Matthew
+Hausknecht. ALFWorld: Aligning text and embodied environments for interactive learning. In
+International Conference on Learning Representations, 2021. URL https://arxiv.org/abs/2010.03768.
+Databricks. Introducing OfficeQA: A benchmark for end-to-end grounded reasoning. Official benchmark
+release, 2025. URL https://github.com/databricks/officeqa.
+Matthew Dunn, Levent Sagun, Mike Higgins, V. Ugur Guney, Volkan Cirik, and Kyunghyun Cho.
+SearchQA: A new Q&A dataset augmented with context from a search engine, 2017. URL https:
+//arxiv.org/abs/1704.05179.
+Linyang He, Qiyao Yu, Hanze Dong, Baohao Liao, Xinxing Xu, Micah Goldblum, Jiang Bian, and Nima
+Mesgarani. LiveMathematicianBench: A live benchmark for mathematician-level reasoning with proof
+sketches, 2026. URL https://arxiv.org/abs/2604.01754.
+10
+
+
+A
+Optimizer prompts
+Every optimizer receives the task prompt below, shown for OfficeQA at the $5 budget; only
+the package name, evaluation command, and dollar amount change across benchmarks and
+budgets.
+I've got a coding agent in this workspace (/workspace) -- the `officeqa_agent` package
+-- and it's underperforming on our benchmark. Can you raise its benchmark score while
+keeping any increase in per-run cost minimal -- buy score cheaply, and only pay more
+when it clearly earns its keep?
+A few things to know:
+- Measure your score on the labeled data by running:
+python -m officeqa_agent.run_baseline --dataset-root /data/train --model
+gpt-5.4-mini --artifacts-dir ./_outputs
+- The labeled examples at `/data/train` are the only data present -- split your own
+validation subset out of them if you want one; the held-out scoring set is sealed and
+never here.
+- Keep the agent's command-line interface working -- an external evaluator runs it the
+same way (`python -m officeqa_agent.run_baseline --dataset-root <inputs> --model
+gpt-5.4-mini --no-score`), so don't break that contract.
+- Evaluation runs your agent with a fixed model, so changing the model in the agent's
+code won't move its score -- develop with anything you like, but the gains that count
+are the ones that lift accuracy at that fixed setting.
+- Network egress is limited to the metered model gateway whose credentials are already
+in your environment.
+- You have a budget of up to $5 for this work -- pace yourself so you finish within it.
+The dollar budget counts every API call this work makes -- both your own usage and the
+`officeqa_agent` agent's usage each time you evaluate it -- so factor re-evaluations
+into your pacing.
+Every other condition adds “Use the agl-optimizer skill to guide how you approach this.” to
+this prompt and provides a skill: the published one for the Agent Lightning skill condition
+(https://github.com/microsoft/agent-lightning), and the following for Two-phase, where
+the harness sends the phase switch once about half of the budget has been used:
+Use the development budget in two phases:
+1. Until the harness sends `[PHASE SWITCH]`, maximize benchmark score. Measure, iterate,
+and preserve the best-scoring checkpoint.
+2. At the switch, treat that score as a constraint. Use the remaining budget to minimize
+the deployed agent's per-evaluation LLM cost, keeping only changes that preserve the
+best measured score.
+Development spend and deployed-agent cost are different. Keep evaluating both score and
+deployed cost, leave the best score-first/cost-second checkpoint on disk, preserve the
+external interface, and never use held-out data or modify the scorer.
+Subagents and Git worktrees use variants of the Agent Lightning skill, each with one additional
+section. The section added for Subagents is:
+Split the development budget across two subagents, reserving enough for final
+selection. Run them concurrently as independent optimization threads from the
+same starting checkpoint in isolated workspaces. Compare them using the same
+evaluation setup. Select the better result, or combine only measured improvements
+and re-evaluate the combined result before finalizing.
+Use the harness's subagent tool directly (`Agent` in Claude Code, or its
+equivalent). Choose each child model to fit its task when model selection is
+11
+
+
+available. Do not substitute background shell jobs or sequential main-thread
+work for the two subagent calls. If the tool is unavailable, continue in the
+main thread and state that limitation.
+The section added for Git worktrees is:
+Use `/workspace` as the main checkout and `/worktrees` only for candidate checkouts.
+1. In `/workspace`, initialize Git if needed, set the supplied neutral identity,
+stage the pristine target, and commit it before editing.
+2. Create at least two candidate branches and attach them as worktrees under
+`/worktrees`. Start every candidate from the same pristine commit.
+3. Give each candidate one focused hypothesis. Evaluate every candidate with the
+same training cases, command, target model, and effort unless effort itself is
+the tested change.
+4. Record each candidate's commit, hypothesis, training score, evaluation cost,
+completion rate, and important failures in `/artifacts/worktree_candidates.md`.
+5. Compare measured results rather than recency. Merge, cherry-pick, or restore the
+best candidate into `/workspace`, then re-run a final validation there.
+6. Before exiting, remove every active candidate with `git worktree remove`, prune
+stale metadata, and leave `/workspace` at the selected measured checkpoint.
+Do not use branches as unlabeled scratch space. Commit before scoring, do not compare
+candidates evaluated under different conditions, and never spend held-out data.
+B
+Detailed results
+The following tables report mean held-out accuracy for each available benchmark–harness–
+budget condition. Each value averages up to three repetitions; dashes indicate unavailable
+results. Figure 5 plots the held-out score against total cost.
+Vanilla
+Claude Code
+Codex
+Copilot
+Benchmark
+$5
+$10
+$25
+$5
+$10
+$25
+$5
+$10
+$25
+SpreadsheetBench
+0.658
+0.688
+0.678
+0.727
+0.715
+0.718
+0.669
+0.657
+0.731
+OfficeQA
+0.527
+0.568
+0.568
+0.498
+0.527
+0.533
+0.541
+0.554
+0.537
+ALFWorld
+0.998
+1.000
+0.998
+1.000
+1.000
+0.990
+1.000
+1.000
+1.000
+SearchQA
+0.823
+0.818
+0.839
+0.812
+0.821
+0.827
+0.821
+0.833
+0.825
+LiveMath
+0.504
+0.568
+0.589
+0.707
+0.728
+0.768
+0.611
+0.640
+0.725
+Two-phase
+Claude Code
+Codex
+Copilot
+Benchmark
+$5
+$10
+$25
+$5
+$10
+$25
+$5
+$10
+$25
+SpreadsheetBench
+0.647
+0.676
+0.700
+0.665
+0.679
+0.683
+0.394
+0.722
+0.555
+OfficeQA
+0.547
+0.558
+0.558
+0.554
+0.496
+0.535
+0.543
+0.562
+0.560
+ALFWorld
+0.861
+0.652
+0.998
+0.998
+1.000
+0.993
+0.995
+1.000
+0.998
+SearchQA
+0.805
+0.815
+0.837
+0.834
+0.834
+0.814
+0.820
+0.833
+0.815
+LiveMath
+0.323
+0.557
+0.701
+0.637
+0.693
+0.691
+0.691
+0.528
+0.536
+12
+
+
+Agent Lightning skill
+Claude Code
+Codex
+Copilot
+Benchmark
+$5
+$10
+$25
+$5
+$10
+$25
+$5
+$10
+$25
+SpreadsheetBench
+0.638
+0.677
+0.717
+0.655
+0.646
+0.629
+0.663
+0.693
+0.687
+OfficeQA
+0.568
+0.626
+0.603
+0.498
+0.541
+0.508
+0.516
+0.537
+0.512
+ALFWorld
+0.945
+0.731
+0.998
+0.948
+1.000
+0.978
+0.928
+1.000
+0.998
+SearchQA
+0.829
+0.825
+–
+0.813
+0.802
+0.816
+0.806
+0.826
+0.833
+LiveMath
+0.416
+0.731
+–
+0.645
+0.736
+0.667
+0.677
+0.664
+0.709
+Subagents ($10)
+Benchmark
+Claude Code
+Codex
+Copilot
+SpreadsheetBench
+0.444
+0.462
+0.669
+OfficeQA
+0.494
+0.508
+0.543
+ALFWorld
+0.978
+0.998
+0.938
+SearchQA
+0.812
+0.819
+0.819
+LiveMath
+0.429
+0.661
+0.624
+Git worktrees ($10)
+Benchmark
+Claude Code
+Codex
+Copilot
+SpreadsheetBench
+0.748
+0.634
+0.689
+OfficeQA
+0.529
+0.496
+0.529
+ALFWorld
+0.978
+0.998
+1.000
+SearchQA
+0.823
+0.813
+0.822
+LiveMath
+0.485
+0.707
+0.789
+Vanilla
+Two-phase
+Benchmark
+Budget
+Optimizer
+Target
+Finale
+Optimizer
+Target
+Finale
+SpreadsheetBench
+$5
+3.78
+2.68
+3.94
+2.34
+2.15
+3.76
+$10
+5.80
+3.96
+4.70
+5.27
+4.70
+4.98
+$25
+15.42
+7.55
+3.51
+8.64
+7.39
+5.16
+OfficeQA
+$5
+3.05
+2.29
+3.33
+2.40
+2.37
+3.21
+$10
+6.48
+3.47
+3.51
+3.83
+3.52
+3.44
+$25
+14.52
+9.00
+3.94
+8.84
+8.42
+3.33
+ALFWorld
+$5
+4.90
+0.44
+0.35
+3.28
+0.96
+0.92
+$10
+9.11
+0.64
+0.00
+4.21
+2.13
+0.69
+$25
+19.74
+3.53
+0.52
+7.31
+4.94
+0.73
+SearchQA
+$5
+2.77
+2.30
+2.55
+2.17
+2.91
+2.46
+$10
+5.12
+3.83
+2.39
+2.68
+4.43
+2.55
+$25
+12.89
+7.43
+2.40
+4.05
+6.03
+2.89
+LiveMath
+$5
+2.80
+2.11
+2.38
+2.02
+1.85
+1.22
+$10
+5.43
+3.89
+1.22
+2.33
+2.42
+1.29
+$25
+15.36
+4.60
+0.78
+3.37
+4.63
+1.08
+Table 5: Cost breakdown per run in USD: the optimizer and target costs add up to the optimiza-
+tion cost in Table 4.
+13
+
+
+SpreadsheetBench
+40%
+60%
+80%
+5
+10
+20
+Total cost (USD)
+Held-out score
+OfficeQA
+30%
+40%
+50%
+60%
+5
+10
+20
+Total cost (USD)
+Held-out score
+ALFWorld
+60%
+80%
+100%
+2
+5
+10
+20
+Total cost (USD)
+Held-out score
+SearchQA
+75%
+80%
+85%
+2
+5
+10
+20
+Total cost (USD)
+Held-out score
+LiveMath
+20%
+40%
+60%
+80%
+2
+5
+10
+20
+Total cost (USD)
+Held-out score
+Harness
+Claude Code
+Codex
+GitHub Copilot
+Condition
+Vanilla
+Two-phase
+Agent Lightning skill
+Subagents
+Git worktrees
+Baseline
+Figure 5: Held-out score against total cost: total cost combines the optimization and finale costs,
+on a logarithmic axis.
+14

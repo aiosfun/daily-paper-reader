@@ -1,0 +1,823 @@
+2026-11-24
+DriveDreamer-RSI: Recursive Self-Improvement of Driving
+Perception and Agentic Data Generation
+Dingyi Yao1,2, Tingdong Yu1, Guosheng Zhao1, Chaojun Ni1, Xiaofeng Wang1,2,
+Jiming Mao1, Guan Huang1, Lihui Peng2, Zheng Zhu1
+1GigaAI
+2Tsinghua University
+Abstract
+Controllable generation can expand training data for driving perception, but visual realism alone does
+not ensure learning gains. Effective generation must adapt both what data to generate and how to
+construct them as the perception model evolves. In this paper, we present DriveDreamer-RSI, a framework
+for recursive self-improvement of driving perception and agentic data generation through feedback
+between perception learning and data construction. Its outer loop implements Gap-Guided Target
+Adaptation, generating labeled videos from current perception gaps and updating targets after training.
+Its inner loop uses a vision-language agent to iteratively edit scenes through observation and execution
+feedback. Across rounds, Learning-Feedback-Driven Strategy Refinement derives reusable construction
+advice from execution experience and downstream learning outcomes. On the nuScenes validation
+set, DriveDreamer-RSI surpasses the dataset-replay baseline by 4.09 mAP and 4.13 NDS points using
+approximately half the synthetic frames.
+1. Introduction
+Training driving perception models relies on large-scale, high-quality annotated data. However, collecting
+and annotating real-world driving data requires substantial time and human effort, limiting the scalability
+of training data acquisition [1–3]. Controllable generation offers a means of supplementing training data by
+(a) Prior work: Controllable generation
+Conditions
+Generator
+Data
+Train
+Perception model
+(b) Adapt targets
+(c) Refine strategies
+Current gaps
+Next targets
+t
+Pedestrians
+t+1
+Barriers / cones
+Past construction schemes
+t−2
+t−1
+t
+Validation results by scheme
+Agent
+Update generation targets
+Update construction strategy
+Figure 1: Target adaptation and strategy refinement in DriveDreamer-RSI. (a) Prior work. Controllable driving
+generators use scene conditions to produce training data for perception models. (b) Gap-Guided Target Adaptation. The
+perception model’s current capability gaps determine the next generation targets. (c) Learning-Feedback-Driven Strategy
+Refinement. The agent draws on past experience stored in memory to refine its data construction strategy.
+© 2026 GigaAI. All rights reserved.
+arXiv:2611.30671v1  [cs.CV]  23 Nov 2026
+
+
+DriveDreamer-RSI: Recursive Self-Improvement of Driving Perception and Agentic Data Generation
+adjusting scene content, object configurations, and environmental conditions [4–7]. However, visual fidelity,
+controllability, and diversity alone do not guarantee the training value of synthetic data. This value must
+be assessed through actual improvements in downstream perception performance [8–10]. Effective data
+generation therefore requires aligning scene construction with the current perception model’s learning needs.
+As the perception model learns from additional data, its remaining capability gaps and their priorities change.
+Generation targets should therefore follow the model’s current capability gaps, directing supervision toward
+unresolved weaknesses rather than the initial distribution [11–15]. We refer to this mechanism as Gap-Guided
+Target Adaptation (Fig. 1(b)): updating generation targets according to the perception model’s evolving
+capability gaps.
+Once a generation target is identified, it remains necessary to decide how to construct the corresponding
+training data. Different scene edits can serve the same target, yet differ in their execution outcomes and benefits
+to perception learning [9, 16]. Construction strategies should therefore draw on past attempts, combining
+execution feedback with downstream learning outcomes to continually improve subsequent construction
+decisions [17–19]. We refer to this mechanism as Learning-Feedback-Driven Strategy Refinement (Fig. 1(c)):
+deriving reusable strategy advice from execution experience and learning outcomes of past construction
+attempts, and continually updating memory to guide the agent’s subsequent data construction.
+Combining these two mechanisms requires improving both driving perception and the data generation process
+that supports its learning. Sustaining this joint improvement calls for a recursive self-improvement (RSI)
+mechanism, through which feedback from execution and learning in each round guides subsequent capability
+improvement and data construction [20, 21]. Recent work on embodied systems explores using execution
+feedback and learning experience to coordinate scene and task generation, training data acquisition, and policy
+updates [15, 22, 23].
+To this end, we introduce DriveDreamer-RSI, a framework for recursive self-improvement of driving perception
+that jointly adapts generation targets and construction strategies. Specifically, the framework couples two loops:
+an outer loop that generates labeled videos from current perception gaps and refreshes generation targets
+after perception training, and an inner loop that uses a vision-language agent to iteratively edit scenes based
+on observations and execution feedback. Across rounds, it revises and reuses construction experience from
+execution outcomes and downstream learning gains to guide subsequent scene edits. Our main contributions
+are:
+• We introduce DriveDreamer-RSI, a recursive self-improvement framework that integrates driving percep-
+tion learning and agentic data generation.
+• We develop Gap-Guided Target Adaptation to align generation targets with the perception model’s
+evolving capability gaps.
+• We develop Learning-Feedback-Driven Strategy Refinement to improve subsequent data construction
+strategies using past experience.
+• On the nuScenes validation set, DriveDreamer-RSI achieves 45.98 mAP and 55.74 NDS for 3D object
+detection, surpassing the dataset-replay baseline by 4.09 and 4.13, respectively.
+2. Related Work
+2.1. Driving Data Generation
+DriveDreamer [4], MagicDrive [5], and subsequent work [6, 24–26] advance structural control and temporal
+and multiview consistency in driving scene generation. DriveDreamer-2 [7], SimGen [27], and DriveArena [28]
+further introduce language-driven trajectory control, simulator-conditioned generation, and closed-loop simu-
+lation, respectively. SubjectDrive [8] and Dream4Drive [9] explore synthetic data diversity and downstream
+perception gains, while ChatSim [29] and LangDriveCTRL [16] support language-driven editing. Building on
+2
+
+
+DriveDreamer-RSI: Recursive Self-Improvement of Driving Perception and Agentic Data Generation
+these controllable generation and editing capabilities, we focus on adapting training data construction to the
+perception model’s evolving learning needs.
+2.2. Adaptive Training Data
+General data-adaptation methods select or generate samples using model difficulty [11, 12, 30–32] and optimize
+augmentation or simulation configurations through distribution matching or downstream performance [17–
+19, 33, 34]. Driving-specific data engines connect model feedback to data acquisition and model updates
+across different tasks. AIDE [1] targets open-world 2D object detection, linking novel-category discovery,
+image retrieval, automatic labeling, and continual detector updates. Delphi [13] and CorrectAD [14] use
+failure-driven data generation to improve end-to-end driving planning. Our work focuses on driving perception:
+we adapt generation targets using model feedback and further revise construction strategies across rounds
+using feedback from data construction and model training, allowing later construction to draw on experience
+from prior attempts.
+2.3. Agentic Generation and Recursive Improvement
+Research in robotics and general-purpose agents explores automated generation and feedback-driven improve-
+ment. Language agents generate simulation tasks, demonstrations, and skill-learning procedures [35–37].
+Eureka [38] revises rewards using policy-training feedback, while Reflexion [39] and Voyager [40] guide
+subsequent attempts through reflective memory and reusable skill libraries, respectively. EmbodiedSmith [22]
+uses simulation feedback to jointly refine scenes and task plans. EmbodiRSI [15] targets policy weaknesses
+with corrective experience. AdaRSI [23] uses failure attribution and training experience to guide procedure
+revision and executor learning. ImageRSI [41] combines within-task repair with validated cross-task experience
+and judge updates. We extend these ideas to driving perception and data generation: we maintain and revise
+execution and learning experience separately to guide subsequent data construction.
+3. Method
+3.1. Overview and Recursive Formulation
+DriveDreamer-RSI couples a perception model 𝑓𝜃𝑡with a generation agent guided by memory ℳ𝑡through
+two nested loops (Fig. 2). In the outer loop, the current capability gaps ℱ𝑡guide the construction of labeled
+synthetic videos̃︀𝒟𝑡. Training on these videos and real data 𝒟real yields 𝑓𝜃𝑡+1, whose re-evaluation produces
+ℱ𝑡+1 for the next round.
+Within data construction, the inner loop alternates agent actions with environment observations: the agent
+edits a scene, observes the resulting state and execution feedback, and revises its decisions until submission.
+The submitted scene is then used to generate videos.
+Across rounds, construction records and downstream learning feedback revise the experience guiding future
+generation. The resulting recursion is̃︀
+𝒟𝑡= 𝒢(ℱ𝑡; ℳ𝑡),
+𝜃𝑡+1 = 𝒰(𝜃𝑡, 𝒟real,̃︀𝒟𝑡),
+ℳ𝑡+1 = ℛ(ℳ𝑡, 𝒯𝑡, 𝒫𝑡),
+(1)
+where 𝒢, 𝒰, and ℛdenote data construction, perception training, and experience revision, respectively; 𝒯𝑡
+contains construction records, and 𝒫𝑡contains evaluated construction schemes, each associated with its
+downstream evaluation results. The recursive state is (𝜃𝑡, ℳ𝑡): updated capability gaps redirect generation
+targets, while revised experience guides construction strategies.
+3
+
+
+DriveDreamer-RSI: Recursive Self-Improvement of Driving Perception and Agentic Data Generation
+(a) Outer loop: perception learning and re-diagnosis
+Target adaptation
+Rainy diagnostic reference
+Current capability gaps
+Weak-category hints
+Matching editable scenes
+Layout + ego motion
+Multiple training scenes
+(b) Inner loop: agent–environment interaction
+Agent
+Decision + tool use
+Diagnose & plan
+Observe · revise · submit
+Environment
+Tools + editable scene state
+Weather / insert
+State + execution feedback
+Tool action
+Observation
+Image · state · feedback
+(c) Experience
+L1 memory  Episode state
+L2 memory  Strategy
+L3 memory  Learning value
+Episode reflection
+Reuse
+Submit
+Labeled videos
+Perception update and re-diagnosis
+Perception model
+Re-evaluate
+Diagnose gaps
+Updated
+capability gaps
+Train
+Real +
+synthetic
+Learning feedback
+Figure 2: Overview of DriveDreamer-RSI. (a) Outer loop. Current capability gaps guide generation targets.
+Each diagnostic reference is matched to multiple training scenes by spatial layout and ego motion. Training on
+real and synthetic data updates the perception model. Re-evaluation reveals its remaining gaps for the next
+round. (b) Inner loop. For each target–scene pair, the agent diagnoses, plans, and edits with tools. Returned
+images, scene state, and execution feedback guide further edits until submission. (c) Experience. L1 memory
+tracks episode state, L2 stores strategies derived from execution, and L3 records downstream learning evidence.
+3.2. Adapting Generation Targets to Capability Gaps
+3.2.1. Identifying Generation Targets
+We evaluate 𝑓𝜃𝑡on the validation set, rank diagnostic references by scene-level detection performance, and
+extract weak categories within each reference. A target 𝑔𝑡,𝑖comprises six surround-view images from an
+underperforming scene and weak-category hints. Scene performance identifies difficult contexts, while category-
+level analysis identifies the objects requiring additional supervision. The agent uses the reference to diagnose
+relevant conditions and the category hints to prioritize editing operations; these hints do not prescribe a fixed
+tool sequence. Repeating this analysis after perception training refreshes the target set as the learner changes.
+3.2.2. Matching Editable Scenes
+A diagnostic reference provides the requirement and can be paired with multiple retrieved training scenes,
+each providing an editing substrate. Retrieval matches spatial layout and ego motion using
+sim(𝑥, 𝑦) = 𝜆cos(ℓ(𝑥), ℓ(𝑦))
++ (1 −𝜆) cos(𝑟(𝑥), 𝑟(𝑦)),
+(2)
+where 𝑥is the diagnostic reference and 𝑦is a candidate training scene. The layout descriptor ℓsummarizes
+spatial structure by spatially pooling the control latent while preserving its temporal dimension, then flattening
+and centering it. The trajectory descriptor 𝑟summarizes ego motion through heading change, travel distance,
+curvature statistics, and turn category. The weight 𝜆balances structural and motion similarity.
+Each matched training scene initializes a separate construction episode under the same generation target. For
+a given target–scene pair, we denote the initial state by 𝑠0
+𝑡,𝑖and omit the additional match index for clarity.
+Structural and motion matching preserves relevant context without requiring identical appearance.
+4
+
+
+DriveDreamer-RSI: Recursive Self-Improvement of Driving Perception and Agentic Data Generation
+To prevent validation scenes from leaking into training data and support fair evaluation, the agent edits only
+scenes retrieved from the training set. Validation scenes serve solely as diagnostic references and are never
+directly edited to construct training samples.
+3.3. Interactive Scene Construction with Grounded Supervision
+3.3.1. Agent–Environment Interaction
+For each target–scene pair, the agent analyzes the diagnostic reference and edits the matched training scene.
+At step 𝑘, it selects an action based on the generation target 𝑔, the current observation 𝑜𝑘, and memory ℳ𝑡.
+The observation comprises the current scene image and textual execution feedback. Omitting the round and
+target indices, we write 𝑔= 𝑔𝑡,𝑖and 𝑠𝑘= 𝑠𝑘
+𝑡,𝑖:
+𝑎𝑘∼𝜋𝜑(· | 𝑔, 𝑜𝑘, ℳ𝑡),
+(𝑠𝑘+1, 𝑜𝑘+1) = ℰ(𝑠𝑘, 𝑎𝑘),
+(3)
+where 𝜋𝜑is the agent’s construction policy and ℰexecutes 𝑎𝑘to update the scene state and observation.
+L1 memory maintains the working context of the current construction episode through its complete textual
+interaction history. It retains the initial diagnosis, subsequent tool calls and their parameters, and the environ-
+ment’s responses. These records capture the requested object categories, counts, and relative sides, as well
+as weather conditions. Execution feedback records whether an edit succeeds, fails, or is rejected, together
+with available reasons and quality-check outcomes. As interaction proceeds, new actions and observations are
+appended to the history and included in subsequent agent inputs. Together with the current scene image, this
+history allows the agent to relate the visible scene to previous edits, identify which attempts succeeded, and
+use earlier feedback when selecting the next operation or deciding to submit. The history is reset at the start of
+each new construction episode.
+L2 and L3 memory provide reusable execution strategies and downstream learning evidence, respectively
+(see Sec. 3.4). Available actions are weather editing, object insertion, and submission. Episodes terminate on
+submission or budget exhaustion.
+3.3.2. Weather Editing
+The six-view first-frame canvas serves as a shared state for weather editing and object insertion. For weather
+editing, the VLM agent selects a condition based on the diagnostic reference, and a text-guided image-editing
+model transforms the current canvas accordingly.
+3.3.3. Object Insertion
+Object insertion follows a pick–draw–refit process (Fig. 3). The agent specifies the object category, count,
+and insertion side. Pick uses a VLM to propose a 2D anchor from the current front-view image augmented
+with road and occupancy cues, including previously inserted objects. A geometric solver combines this anchor
+with camera calibration, road geometry, and category-specific size priors to construct an initial 3D layout,
+whose projection defines an editing mask. Draw uses an image-editing model guided by the spatial layout
+and category-specific prompts to synthesize the objects in the current frame. Refit uses a second VLM to
+localize the rendered objects with tight 2D boxes in cropped views of the edited image. Geometric fitting
+then aligns the projected 3D boxes with these observations under scene and category constraints, producing
+annotations grounded in the rendered content. Geometric validity and per-box pixel-change checks determine
+edit acceptance.
+3.3.4. Training-Data Construction
+We pretrain a six-camera video generation model for high-resolution surround-view synthesis. Conditioned
+on the submitted first frame, refined scene-control sequences, and textual descriptions, the model generates
+videos. The resulting labeled synthetic videos form̃︀𝒟𝑡, which is used for perception training.
+5
+
+
+DriveDreamer-RSI: Recursive Self-Improvement of Driving Perception and Agentic Data Generation
+(a) Pick
+(b) Draw
+(c) Refit
+Figure 3: Pick–Draw–Refit for object insertion. (a) Pick selects a coarse 2D anchor (blue dotted rectangle)
+and builds a 3D prior (orange dashed box) and edit mask. (b) Draw renders the object, whose position and
+size may differ from the prior. (c) Refit localizes the object in 2D and fits its 3D box for supervision, shown in
+projection by solid teal lines.
+This agent–environment formulation enables adaptive scene construction through iterative tool use and obser-
+vation. Rather than committing to a fixed editing sequence, the agent observes intermediate images, scene
+states, and execution feedback to adjust tool selection, configuration, and action order, or decide when to
+submit. Since tools operate on a shared, evolving scene, subsequent editing operations can account for earlier
+edits and their interactions. Separating decision-making from execution also allows the agent to reason about
+which scene edits address a perception capability gap, while specialized tools handle spatial placement, image
+editing, and annotation refinement under scene constraints. This connects high-level construction intent to
+executable operations and supervision grounded in the rendered content. Beyond producing training data,
+the interaction trajectories expose the conditions, choices, and outcomes underlying construction, providing
+traceable evidence for the outer loop to revise strategies using execution outcomes and downstream learning
+feedback.
+3.4. Revising Construction Strategies through Learning Feedback
+3.4.1. Construction Strategy
+The policy 𝜋𝜑in Eq. (3) implements the construction strategy by selecting editing operations, tool configurations,
+action order, and submission decisions. Strategy refinement updates the experience in ℳ𝑡that guides these
+decisions.
+L1 memory provides working memory for the current episode, as detailed in Sec. 3.3. L2 memory captures
+whether and under which conditions an editing operation can be executed reliably; L3 memory captures
+whether an evaluated scheme benefits perception learning. L2 memory and L3 memory update when their
+respective feedback is available.
+3.4.2. Execution Experience (L2 Memory)
+Episode records are grouped by condition, tool, and edit configuration. We aggregate execution outcomes,
+quality-check results, and failure and retry statistics, then summarize supported observations as reusable
+advice. Conditions and numerical evidence remain tied to the underlying records. These statistics describe
+associations within observed trajectories. L2 memory captures how an editing operation was executed and
+when its execution was reliable. For numerical feedback, we summarize each condition–operation group relative
+to the episodes used for reflection and retain its sample count.
+3.4.3. Learning Experience (L3 Memory)
+After perception training, we collect downstream evaluation results for each construction scheme. Let 𝒫𝑡
+denote the set of schemes evaluated at round 𝑡, with each scheme linked to a record of its generation target,
+scene conditions, editing operations and their configurations, and corresponding perception results. These
+6
+
+
+DriveDreamer-RSI: Recursive Self-Improvement of Driving Perception and Agentic Data Generation
+records include overall and category-level performance on the validation set, together with available reference
+results and observed improvements. These records provide the input for LLM-based experience synthesis. The
+LLM jointly analyzes these records to identify patterns relating construction choices to learning outcomes. It
+examines which configurations improve targeted weak categories, the conditions under which gains occur,
+and differences between overall and category-level effects. It then distills these observations into conditional
+construction advice, specifying the relevant target and scene conditions, the recommended edit configuration,
+and the supporting evaluation results. As perception learning changes the model’s remaining weaknesses, new
+construction records and learning feedback are considered alongside existing L3 memory entries to refine their
+scope and advice.
+3.4.4. Revision and Reuse
+The LLM reviews new execution records and learning feedback together with the corresponding stored
+experience. It consolidates consistent observations, adjusts applicability conditions and recommendations when
+outcomes differ, and retires advice superseded by subsequent evidence. Revised entries retain their supporting
+records and can link to the entries they replace. L2 memory revision draws on execution outcomes, while L3
+memory revision draws on construction descriptions and downstream perception results.
+The resulting updates are
+ℳ(2)
+𝑡+1 = ℛexec(ℳ(2)
+𝑡, 𝒯𝑡),
+ℳ(3)
+𝑡+1 = ℛlearn(ℳ(3)
+𝑡, 𝒫𝑡),
+(4)
+where ℛexec and ℛlearn synthesize execution and learning experience, respectively. 𝒯𝑡contains the construction
+trajectories and their execution outcomes from round 𝑡, while 𝒫𝑡contains the evaluated construction schemes
+with their associated perception results. The updated L2 memory and L3 memory form a shared experience
+base that guides the strategy agent’s decisions in the next round. This closes the feedback loop from execution
+and learning outcomes to construction strategy refinement.
+4. Experiments
+4.1. Implementation Details
+4.1.1. Dataset and Evaluation
+We conduct six-camera 3D object detection experiments on nuScenes [42], using the official training and
+validation splits with 700 and 150 scenes, respectively. We evaluate detection performance using the official
+mAP and NDS metrics. The validation split is used for both generation target identification and performance
+evaluation, while all editable scenes used for synthetic data construction are retrieved from the training split.
+4.1.2. Perception Training
+We use StreamPETR [43] with a ResNet-50 [44] backbone as the perception model and follow the training
+settings of DriveDreamer-2 [7]. Both real-only and real-plus-synthetic models train for 24 epochs. At each
+round, the model is trained on real data and synthetic data collected across rounds.
+4.1.3. Target Selection and Scene Retrieval
+Each round, we select 75 eligible validation scenes with the lowest mean AP over available categories. We
+provide up to four weak-category hints with the largest AP shortfalls relative to the same detector’s full-
+validation category APs. For each reference, we retain 16 training clips after retrieval and filtering, with 𝜆= 0.7
+in Eq. (2).
+4.1.4. Agent Configuration
+We use a GPT-6 model as the scene-construction agent. Given six-view scene images and weak-category hints,
+the agent edits the front-camera first frame through object-insertion and weather-editing tools. For object
+insertion, we use Seedream 5.0 Pro for image editing.
+7
+
+
+DriveDreamer-RSI: Recursive Self-Improvement of Driving Perception and Agentic Data Generation
+4.1.5. Video Generation
+We train a six-camera surround-view video generator based on Helios [45], conditioned on the edited first
+frame, scene-control sequences, and textual descriptions. Each camera view has a resolution of 1024×576.
+The perception and video generation models are trained on 8 NVIDIA A800 GPUs. Further implementation
+details are provided in the supplementary material.
+4.2. Experimental Results
+4.2.1. Perception Performance and Data Efficiency
+Tab. 1 shows that at the same 448×256 detector input resolution, training with videos from our generator yields
+higher mAP and NDS than augmentation with DriveDreamer-2 [7]. Our generator also supports generation at
+1024×576, where training with the full set of generated videos yields higher mAP and NDS than real-only
+training. Selecting scenes and object categories based on the detector’s current capability gaps makes more
+effective use of synthetic data. In the first round, targeted generation outperforms the dataset-replay baseline
+on both metrics with a synthetic-to-real frame ratio of just 0.17 : 1, versus nearly 1 : 1 for the baseline. Later
+rounds target the updated detector’s weaknesses. By round three, the lead over dataset-replay augmentation
+widens on both metrics, with about half as many synthetic frames in total.
+Table 1: Downstream 3D detection on nuScenes validation. The resolution column reports detector input
+resolution, and Synthetic:Real denotes the ratio of synthetic to real training frames. Chunk-based generation
+discards incomplete scene tails, yielding ratios slightly below 1 : 1 for full-set augmentation.
+Method / data
+Resolution
+Synthetic:Real
+mAP↑
+NDS↑
+Real only
+448×256
+0:1
+31.27
+42.80
+DriveDreamer-2 [7]
+448×256
+0.97:1
+32.60
+45.20
+Ours, dataset replay
+448×256
+0.94:1
+32.98
+45.39
+Real only
+1024×576
+0:1
+39.82
+48.56
+Ours, dataset replay
+1024×576
+0.94:1
+41.89
+51.61
+Ours, agent-in-the-loop (round 1)
+1024×576
+0.17:1
+44.17
+53.98
+Ours, agent-in-the-loop
+1024×576
+0.48:1
+45.98
+55.74
+4.2.2. Targeted Generation and Class-Specific Gains
+Following the dataset replay protocol used in prior work [4, 6–8, 24], which regenerates the full training set
+from first frames and scene conditions at a nearly 1 : 1 synthetic-to-real frame ratio, our dataset-replay baseline
+gains 2.08 mAP points over real-only training.
+Bicycles, motorcycles, and construction vehicles have the fewest annotated boxes in the training set. As shown
+in Fig. 4, replay yields marginal AP gains for motorcycles and construction vehicles and lowers bicycle AP.
+In contrast, our targeted generation selects scenes and insertion categories based on the detector’s current
+capability gaps, improving detection across all three classes.
+4.2.3. Detection Performance Across Recursive Rounds
+As shown in Fig. 5, mAP and NDS improve in every round, both with and without strategy refinement. From
+round one to round three, the two settings gain 0.93–1.81 mAP points and 1.17–1.76 NDS points. After each
+training round, we re-evaluate the detector on the validation set, rank scenes by detection performance, and
+identify weak categories within the selected scenes. The continued gains suggest that adapting generation
+targets to the detector’s evolving weaknesses provides useful training examples beyond the first round.
+8
+
+
+DriveDreamer-RSI: Recursive Self-Improvement of Driving Perception and Agentic Data Generation
+Real only
+Dataset replay
+Ours
+0
+10
+20
+30
+40
+50
+Bicycle
+42.28
+41.98 (−0.29)
+48.79 (+6.52)
+Motorcycle
+43.39
+43.42 (+0.02)
+47.99 (+4.60)
+Construction veh.
+12.14
+12.28 (+0.15)
+15.10 (+2.97)
+Detection AP (%)
+Figure 4: Class-specific detection AP on nuScenes
+validation. Parentheses indicate the change relative
+to real-only training.
+w/o strategy refinement
+w/ strategy refinement
+mAP (%)
+40
+42
+44
+46
+R0
+R1
+R2
+R3
+39.82
+44.17
+44.54
+45.10
+45.77
+45.98
+NDS (%)
+48
+50
+52
+54
+56
+R0
+R1
+R2
+R3
+48.56
+53.98
+54.69
+55.15
+55.65
+55.74
+Figure 5: Detection performance across recursive
+rounds with and without strategy refinement. Both
+settings share the real-only detector (R0) and the first-
+round detector (R1).
+4.3. Ablation Studies and Analysis
+4.3.1. Gap-Guided Target Adaptation
+The class-specific analysis in Sec. 4.2.2 shows that selecting generation targets based on detection weaknesses
+improves AP for categories that benefit little from dataset replay (Fig. 4).
+Beyond downstream detection performance, we examine how target guidance affects data construction by
+comparing random and gap-guided selection in the third round (Tab. 2). The Random baseline samples
+reference clips at random and provides no category hints. Gap-guided selects clips where the detector performs
+poorly and identifies the categories it struggles to detect in each scene. These hints give the agent a concrete
+editing target by specifying which objects to add to a difficult scene. With this guidance, the agent chooses
+object insertion more often, and the retained insertion clips contain more newly annotated boxes on average.
+This pattern suggests that pairing difficult scenes with their weak categories helps the agent translate capability
+gaps into edits that provide additional labeled instances in those scenes.
+Table 2: Gap-guided target adaptation. IE is the percentage of episodes with object insertion. BPC is the
+mean number of inserted boxes per retained insertion clip.
+Method
+IE (%)↑
+BPC↑
+Random
+34.41
+6.76
+Gap-guided
+96.85
+9.31
+4.3.2. Learning-Feedback-Driven Strategy Refinement
+Table 3: Learning-Feedback-Driven Strategy Refinement. Comparison with and without strategy refinement.
+Actions: mean interaction steps per scene; IC: insertion calls; ISR: aggregate insertion success rate (%).
+Round
+Setting
+Actions
+IC
+ISR↑
+R2
+w/o strategy refinement
+4.07
+1.66
+68.5
+w/ strategy refinement
+3.73
+1.35
+73.8
+R3
+w/o strategy refinement
+4.04
+1.64
+66.1
+w/ strategy refinement
+3.51
+1.14
+86.9
+9
+
+
+DriveDreamer-RSI: Recursive Self-Improvement of Driving Perception and Agentic Data Generation
+(a) Bus
+Bus
+Bus
+Bus
+Bus
+Bus
+5 steps / 5 calls / 2 inserted
+Bus
+1 step / 1 call / 1 inserted
+(b) Rain
+Barrier
+Barrier
+Barrier
+Rain
+Barrier
+5 steps / 4 calls / 0 inserted
+Ped.
+Rain
+2 steps / 1 call / 1 inserted
+(c) Target coverage
+Motorcycle
+1 step / 1 call / 1 inserted
+Motorcycle
+Barrier
+2 steps / 2 calls / 2 inserted
+w/o strategy refinement
+w/ strategy refinement
+Diagnosis: motorcycle
+Diagnosis: motorcycle + barrier
+Figure 6: Learning-Feedback-Driven Strategy Refinement in three matched third-round cases. (a) The
+refined agent stops after one bus insertion. In the top row, the second bus occludes the first. (b) The refined
+agent inserts a pedestrian and applies rain. (c) Both agents insert a motorcycle. The refined agent also inserts
+a barrier identified in its diagnosis. Gray tiles indicate rejected insertion attempts, pale cyan tiles indicate
+successful insertions, and light blue tiles indicate weather edits. Steps count editing actions and calls count
+insertion attempts.
+Quantitative Analysis
+As shown in Fig. 5, strategy refinement improves downstream detection performance in both R2 and R3 over the
+setting without refinement. This supports our view that adapting generation targets to capability gaps should
+be complemented by using past feedback to improve how those targets are realized. Execution experience
+informs editing feasibility, while learning feedback informs the training value of construction schemes. Together,
+they guide subsequent tool configurations, action order, and submission decisions, aligning data construction
+with both reliable execution and perception learning.
+Tab. 3 further examines strategy refinement at the execution level. Actions and Insertion Calls (IC) denote the
+mean numbers of interaction steps and insertion calls per scene, respectively; Insertion Success Rate (ISR) is
+the total number of successfully inserted instances divided by the total number of insertion calls, reported as
+a percentage. Strategy refinement reduces interaction steps and insertion calls while increasing ISR by 5.3
+percentage points in R2 and 20.8 percentage points in R3. This indicates that accumulated experience helps
+the agent avoid ineffective attempts and perform insertions more reliably. Together with the detection gains in
+Fig. 5, these results support the value of cross-round feedback in improving both the construction process and
+the training value of its outputs.
+Qualitative Analysis
+Fig. 6 illustrates how Learning-Feedback-Driven Strategy Refinement adapts generation strategies to scene
+geometry and editing-tool capabilities using accumulated construction experience.
+In the bus case Fig. 6(a), the agent without memory overlooks the drawing model’s need for sufficient space
+and plausible placement, repeatedly attempting bus insertions that fail. Execution statistics and comparisons
+of construction schemes yield a strategy: continue insertion only when spatially feasible, and avoid adding
+instances without suitable placement. This strategy guides the agent to submit after one successful bus insertion,
+avoiding redundant insertions and subsequent failures.
+In the rainy pedestrian case Fig. 6(b), barrier placement requires lane markings, yet the agent without memory
+repeatedly attempts insertion without usable markings. The refined strategy specifies: when barrier placement
+10
+
+
+DriveDreamer-RSI: Recursive Self-Improvement of Driving Perception and Agentic Data Generation
+is infeasible, avoid repeated attempts and select another weak category for feasible insertion. Accordingly, the
+agent plans pedestrian insertion followed by a rain edit, successfully adding a target-category instance while
+preserving the weather objective.
+In the target coverage case Fig. 6(c), the agent without memory focuses only on motorcycles, the category with
+the largest detection gap, and submits after inserting one. From the previous round’s construction records and
+downstream detection results, L3 derives a strategy: attempt insertion for each diagnosed category still missing
+from the scene before submission. Given the same weak-category hints, the agent with memory targets both
+motorcycle and barrier, applying this coverage strategy to insert a barrier after the motorcycle and then submit.
+4.3.3. Interactive Scene Construction
+(a) Interactive
+(b) One-shot
+Tool: overlap; rejected
+Agent: revise side & retry
+Plan: insert, then submit
+No feedback / QC off
+Added pedestrian
+No added pedestrian
+Figure 7: Feedback-driven action revision. (a) Interactive editing. The agent switches sides after a rejected
+insertion and successfully adds the pedestrian. (b) One-shot editing. The plan retains a box annotation for a
+pedestrian that was never inserted.
+Quantitative Analysis
+Interactive scene construction uses intermediate execution feedback to revise subsequent actions. Across 1,200
+construction episodes in R1, 431 of 520 failed insertion actions were followed by another insertion attempt.
+Of these subsequent attempts, 345 retained the target category, including 329 that changed the requested
+side, while 86 switched categories. These results show that execution feedback informs the agent’s subsequent
+decisions and leads to observable changes in its actions.
+For comparison, we conduct an additional one-shot experiment that combines diagnosis and the complete
+editing plan into a single agent call. Tools then execute the plan without further feedback to the agent. Among
+1,248 insertion attempts in this setting, 117 had a zero target-region change score but were still accepted.
+Completing a tool call therefore does not ensure that the target has been inserted, and retaining such edits
+with their insertion annotations can introduce erroneous supervision.
+Qualitative Analysis
+Fig. 7 illustrates feedback-driven action revision. The first pedestrian insertion is rejected because the proposed
+placement overlaps an existing object. The agent responds by retaining the pedestrian target, revising the
+requested side, and retrying. The generated video then contains the added pedestrian. One-shot execution on
+the same scene produces no corresponding target but retains its insertion box, creating an image–annotation
+11
+
+
+DriveDreamer-RSI: Recursive Self-Improvement of Driving Perception and Agentic Data Generation
+mismatch. This case shows that interactive scene construction enables the agent to revise failed edits using
+execution feedback, achieving target insertion while reducing erroneous supervision from image–annotation
+mismatches.
+5. Conclusion
+We presented DriveDreamer-RSI, a recursive self-improvement framework connecting driving perception with
+agentic data generation. It adapts generation targets to evolving perception gaps, revises scene edits through
+execution feedback, and refines construction strategies using cross-round experience and learning outcomes.
+On nuScenes, it improves 3D detection over dataset-replay augmentation with approximately half as many
+synthetic frames. Strategy refinement further improves detection while reducing construction operations.
+Future work could explore SFT and RL for open-source VLM agents using accumulated experience and learning
+feedback, and extend the framework to additional tools and perception models.
+12
+
+
+DriveDreamer-RSI: Recursive Self-Improvement of Driving Perception and Agentic Data Generation
+References
+[1] Mingfu Liang, Jong-Chyi Su, Samuel Schulter, Sparsh Garg, Shiyu Zhao, Ying Wu, and Manmohan
+Chandraker. AIDE: An automatic data engine for object detection in autonomous driving. In IEEE/CVF
+Conference on Computer Vision and Pattern Recognition (CVPR), pages 14695–14706, 2024. 1, 3
+[2] Dingyi Yao, Xinyao Han, Ruibo Ming, Zhihang Song, Lihui Peng, Jianming Hu, Danya Yao, and Yi Zhang.
+A style-based profiling framework for quantifying the synthetic-to-real gap in autonomous driving datasets.
+In IEEE Intelligent Vehicles Symposium (IV), 2026.
+[3] Dingyi Yao, Xinqi Zhang, Lihui Peng, Jianming Hu, Danya Yao, and Yi Zhang. ASTAD: Asymmetric style
+transfer for synthetic-to-real adaptation in autonomous driving. In European Conference on Computer
+Vision (ECCV), 2026. 1
+[4] Xiaofeng Wang, Zheng Zhu, Guan Huang, Xinze Chen, Jiagang Zhu, and Jiwen Lu. DriveDreamer:
+Towards real-world-drive world models for autonomous driving. In European Conference on Computer
+Vision (ECCV), pages 55–72, 2024. 2, 8
+[5] Ruiyuan Gao, Kai Chen, Enze Xie, Lanqing Hong, Zhenguo Li, Dit-Yan Yeung, and Qiang Xu. MagicDrive:
+Street view generation with diverse 3D geometry control.
+In International Conference on Learning
+Representations (ICLR), 2024. 2
+[6] Yuqing Wen, Yucheng Zhao, Yingfei Liu, Binyuan Huang, Fan Jia, Yanhui Wang, Chi Zhang, Tiancai
+Wang, Xiaoyan Sun, and Xiangyu Zhang. Panacea+: Panoramic and controllable video generation for
+autonomous driving. IEEE Transactions on Circuits and Systems for Video Technology, 36(2):2247–2258,
+2026. doi: 10.1109/TCSVT.2025.3601553. 2, 8
+[7] Guosheng Zhao, Xiaofeng Wang, Zheng Zhu, Xinze Chen, Guan Huang, Xiaoyi Bao, and Xingang Wang.
+DriveDreamer-2: LLM-enhanced world models for diverse driving video generation. In AAAI Conference
+on Artificial Intelligence, 2025. 2, 7, 8
+[8] Binyuan Huang, Yuqing Wen, Yucheng Zhao, Yaosi Hu, Yingfei Liu, Fan Jia, Weixin Mao, Tiancai Wang,
+Chi Zhang, Chang Wen Chen, Zhenzhong Chen, and Xiangyu Zhang. SubjectDrive: Scaling generative
+data in autonomous driving via subject control. In AAAI Conference on Artificial Intelligence, 2025. 2, 8
+[9] Kai Zeng, Zhanqian Wu, Kaixin Xiong, Xiaobao Wei, Xiangyu Guo, Zhenxin Zhu, Kalok Ho, Lijun Zhou,
+Bohan Zeng, Ming Lu, Haiyang Sun, Bing Wang, Guang Chen, Hangjun Ye, and Wentao Zhang. Rethinking
+driving world model as synthetic data generator for perception tasks. In International Conference on
+Learning Representations (ICLR), 2026. 2
+[10] Zhihang Song, Dingyi Yao, Ruibo Ming, Lihui Peng, Danya Yao, and Yi Zhang. Synthetic dataset evaluation
+based on generalized cross validation. In IEEE International Conference on Imaging Systems and Techniques
+(IST), 2025. doi: 10.1109/IST66504.2025.11268359. 2
+[11] Tao Huang, Jiaqi Liu, Shan You, and Chang Xu. Active generation for image classification. In European
+Conference on Computer Vision (ECCV), 2024. 2, 3
+[12] Zhiteng Li, Lele Chen, Jerone T. A. Andrews, Yunhao Ba, Yulun Zhang, and Alice Xiang. GenDataAgent: On-
+the-fly dataset augmentation with synthetic data. In International Conference on Learning Representations
+(ICLR), 2025. 3
+[13] Enhui Ma, Lijun Zhou, Tao Tang, Zhan Zhang, Dong Han, Junpeng Jiang, Kun Zhan, Peng Jia, Xianpeng
+Lang, Haiyang Sun, Di Lin, and Kaicheng Yu. Unleashing generalization of end-to-end autonomous
+driving with controllable long video generation. arXiv preprint arXiv:2406.01349, 2024. 3
+[14] Enhui Ma, Lijun Zhou, Tao Tang, Jiahuan Zhang, Junpeng Jiang, Zhan Zhang, Dong Han, Kun Zhan,
+Xueyang Zhang, Xianpeng Lang, Haiyang Sun, Xia Zhou, Di Lin, and Kaicheng Yu. CorrectAD: A self-
+13
+
+
+DriveDreamer-RSI: Recursive Self-Improvement of Driving Perception and Agentic Data Generation
+correcting agentic system to improve end-to-end planning in autonomous driving. In AAAI Conference on
+Artificial Intelligence, 2026. 3
+[15] Haoran Lang, Haotao Lu, Shiyu Sang, Haoyang Luo, Guo Chen, Qun Li, Jingyi Yu, Ye Shi, and Jingya
+Wang.
+EmbodiRSI: Recursive self-improvement for data-efficient robot adaptation.
+arXiv preprint
+arXiv:2609.38905, 2026. 2, 3
+[16] Yun He, Francesco Pittaluga, Ziyu Jiang, Matthias Zwicker, Manmohan Chandraker, and Zaid Tasneem.
+LangDriveCTRL: Natural language controllable driving scene editing with multi-modal agents. In European
+Conference on Computer Vision (ECCV), 2026. 2
+[17] Ekin D. Cubuk, Barret Zoph, Dandelion Mané, Vijay Vasudevan, and Quoc V. Le. AutoAugment: Learning
+augmentation strategies from data. In IEEE/CVF Conference on Computer Vision and Pattern Recognition
+(CVPR), pages 113–123, 2019. 2, 3
+[18] Nataniel Ruiz, Samuel Schulter, and Manmohan Chandraker. Learning to simulate. In International
+Conference on Learning Representations (ICLR), 2019.
+[19] Amlan Kar, Aayush Prakash, Ming-Yu Liu, Eric Cameracci, Justin Yuan, Matt Rusiniak, David Acuna,
+Antonio Torralba, and Sanja Fidler. Meta-Sim: Learning to generate synthetic datasets. In IEEE/CVF
+International Conference on Computer Vision (ICCV), 2019. 2, 3
+[20] Xiaofeng Han, Kaize Luo, Zenghuang Fu, Zichong Zhu, Zhe Feng, Changwei Wang, Rongtao Xu, Weiliang
+Meng, and Xiaopeng Zhang. Recursive self-improvement in physical AI: Mechanisms, evidence, and
+evaluation. arXiv preprint arXiv:2610.38266, 2026. 2
+[21] Meng Luo, Zechen Bai, Shanqing Xu, Yanlin Li, Kaixin Li, Mengchen Qian, Weifeng Lu, Ran Zhang,
+Yingtian Zou, Ziyang Luo, Wei Chen, and Hongzhan Lin. Toward recursive self-improvement in physical
+AI. arXiv preprint arXiv:2610.29677, 2026. 2
+[22] Yikai Qin, Yifei Deng, Mingjian Liang, Wenxuan Song, Zepeng Lin, Zhiyi Jiang, Jiajun Fu, Qiao Sun,
+Huashuo Lei, Xicheng Gong, Jiayi Chen, Han Zhao, Shuanghao Bai, Pengxiang Ding, Pengwei Wang, and
+Haoang Li. EmbodiedSmith: Scaling embodied data through recursive self-improvement flywheel in
+simulation. arXiv preprint arXiv:2610.07969, 2026. 2, 3
+[23] Peidong Wang, Ying Chang, Zhiming Ma, Xiaocui Yang, Shi Feng, Daqi Liu, Yuzhe Yang, Xu Cao, Chuang
+Wang, Jian Su, and Daling Wang. AdaRSI: On-demand recursive self-improvement for embodied agents.
+arXiv preprint arXiv:2610.20474, 2026. 2, 3
+[24] Yuqing Wen, Yucheng Zhao, Yingfei Liu, Fan Jia, Yanhui Wang, Chong Luo, Chi Zhang, Tiancai Wang,
+Xiaoyan Sun, and Xiangyu Zhang. Panacea: Panoramic and controllable video generation for autonomous
+driving. In IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR), 2024. 2, 8
+[25] Jiachen Lu, Ze Huang, Zeyu Yang, Jiahui Zhang, and Li Zhang. WoVoGen: World volume-aware diffusion
+for controllable multi-camera driving scene generation. In European Conference on Computer Vision
+(ECCV), 2024.
+[26] Ruiyuan Gao, Kai Chen, Bo Xiao, Lanqing Hong, Zhenguo Li, and Qiang Xu. MagicDrive-V2: High-
+resolution long video generation for autonomous driving with adaptive control. In IEEE/CVF International
+Conference on Computer Vision (ICCV), 2025. 2
+[27] Yunsong Zhou, Michael Simon, Zhenghao Peng, Sicheng Mo, Hongzi Zhu, Minyi Guo, and Bolei Zhou.
+SimGen: Simulator-conditioned driving scene generation. In Advances in Neural Information Processing
+Systems (NeurIPS), 2024. 2
+[28] Xuemeng Yang, Licheng Wen, Tiantian Wei, Yukai Ma, Jianbiao Mei, Xin Li, Wenjie Lei, Daocheng Fu,
+Pinlong Cai, Min Dou, Liang He, Yong Liu, Botian Shi, and Yu Qiao. DriveArena: A closed-loop generative
+14
+
+
+DriveDreamer-RSI: Recursive Self-Improvement of Driving Perception and Agentic Data Generation
+simulation platform for autonomous driving. In IEEE/CVF International Conference on Computer Vision
+(ICCV), pages 26933–26943, 2025. 2
+[29] Yuxi Wei, Zi Wang, Yifan Lu, Chenxin Xu, Changxing Liu, Hao Zhao, Siheng Chen, and Yanfeng Wang.
+Editable scene simulation for autonomous driving via collaborative LLM-agents. In IEEE/CVF Conference
+on Computer Vision and Pattern Recognition (CVPR), pages 15077–15087, 2024. 2
+[30] Abhinav Shrivastava, Abhinav Gupta, and Ross Girshick. Training region-based object detectors with
+online hard example mining. In IEEE Conference on Computer Vision and Pattern Recognition (CVPR), 2016.
+3
+[31] Donggeun Yoo and In So Kweon. Learning loss for active learning. In IEEE/CVF Conference on Computer
+Vision and Pattern Recognition (CVPR), pages 93–102, 2019.
+[32] Saachi Jain, Hannah Lawrence, Ankur Moitra, and Aleksander Madry. Distilling model failures as
+directions in latent space. In International Conference on Learning Representations (ICLR), 2023. 3
+[33] Daniel Ho, Eric Liang, Xi Chen, Ion Stoica, and Pieter Abbeel. Population based augmentation: Efficient
+learning of augmentation policy schedules. In International Conference on Machine Learning (ICML), pages
+2731–2741, 2019. 3
+[34] Shuyang Cheng, Zhaoqi Leng, Ekin Dogus Cubuk, Barret Zoph, Chunyan Bai, Jiquan Ngiam, Yang
+Song, Benjamin Caine, Vijay Vasudevan, Congcong Li, Quoc V. Le, Jonathon Shlens, and Dragomir
+Anguelov. Improving 3D object detection through progressive population based augmentation. In
+European Conference on Computer Vision (ECCV), 2020. 3
+[35] Lirui Wang, Yiyang Ling, Zhecheng Yuan, Mohit Shridhar, Chen Bao, Yuzhe Qin, Bailin Wang, Huazhe
+Xu, and Xiaolong Wang. GenSim: Generating robotic simulation tasks via large language models. In
+International Conference on Learning Representations (ICLR), 2024. 3
+[36] Pu Hua, Minghuan Liu, Annabella Macaluso, Yunfeng Lin, Weinan Zhang, Huazhe Xu, and Lirui Wang.
+GenSim2: Scaling robot data generation with multi-modal and reasoning LLMs. In Conference on Robot
+Learning (CoRL), pages 5030–5066, 2025.
+[37] Yufei Wang, Zhou Xian, Feng Chen, Tsun-Hsuan Wang, Yian Wang, Katerina Fragkiadaki, Zackory Erickson,
+David Held, and Chuang Gan. RoboGen: Towards unleashing infinite data for automated robot learning
+via generative simulation. In International Conference on Machine Learning (ICML), 2024. 3
+[38] Yecheng Jason Ma, William Liang, Guanzhi Wang, De-An Huang, Osbert Bastani, Dinesh Jayaraman,
+Yuke Zhu, Linxi Fan, and Anima Anandkumar. Eureka: Human-level reward design via coding large
+language models. In International Conference on Learning Representations (ICLR), 2024. 3
+[39] Noah Shinn, Federico Cassano, Ashwin Gopinath, Karthik Narasimhan, and Shunyu Yao. Reflexion:
+Language agents with verbal reinforcement learning. In Advances in Neural Information Processing Systems
+(NeurIPS), 2023. 3
+[40] Guanzhi Wang, Yuqi Xie, Yunfan Jiang, Ajay Mandlekar, Chaowei Xiao, Yuke Zhu, Linxi Fan, and Anima
+Anandkumar. Voyager: An open-ended embodied agent with large language models. Transactions on
+Machine Learning Research, 2024. 3
+[41] Shuo Han, Zhilin Wang, Peng Ling, Wenjia Gong, Yang Liu, Guanjun Jiang, Yukun Cao, and Xike Xie.
+ImageRSI: Verification-driven recursive self-improvement for agentic image generation. arXiv preprint
+arXiv:2610.32120, 2026. 3
+[42] Holger Caesar, Varun Bankiti, Alex H. Lang, Sourabh Vora, Venice Erin Liong, Qiang Xu, Anush Krishnan,
+Yu Pan, Giancarlo Baldan, and Oscar Beijbom. nuScenes: A multimodal dataset for autonomous driving.
+In IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR), 2020. 7
+15
+
+
+DriveDreamer-RSI: Recursive Self-Improvement of Driving Perception and Agentic Data Generation
+[43] Shihao Wang, Yingfei Liu, Tiancai Wang, Ying Li, and Xiangyu Zhang. Exploring object-centric temporal
+modeling for efficient multi-view 3D object detection. In IEEE/CVF International Conference on Computer
+Vision (ICCV), 2023. 7
+[44] Kaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian Sun. Deep residual learning for image recognition.
+In IEEE Conference on Computer Vision and Pattern Recognition (CVPR), 2016. 7
+[45] Shenghai Yuan, Yuanyang Yin, Zongjian Li, Xinwei Huang, Xiao Yang, and Li Yuan. Helios: Real real-time
+long video generation model. IEEE Transactions on Pattern Analysis and Machine Intelligence, 2026. doi:
+10.1109/TPAMI.2026.3750238. 8
+16
