@@ -48,17 +48,17 @@
 <section class="dpr-home-dashboard-card dpr-home-report-card">
   <div class="dpr-home-dashboard-header">
     <div>
-      <span class="dpr-home-dashboard-kicker">2026-11-29</span>
+      <span class="dpr-home-dashboard-kicker">2026-11-30</span>
       <h3 class="dpr-home-dashboard-title">今日汇总</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">共 15 篇</strong>
+    <strong class="dpr-home-dashboard-count">共 3 篇</strong>
   </div>
   <dl class="dpr-home-dashboard-stats">
     <div class="dpr-home-dashboard-stat"><dt>累计更新</dt><dd>1 次</dd></div>
-    <div class="dpr-home-dashboard-stat"><dt>精读</dt><dd>6</dd></div>
-    <div class="dpr-home-dashboard-stat"><dt>速读</dt><dd>9</dd></div>
+    <div class="dpr-home-dashboard-stat"><dt>精读</dt><dd>0</dd></div>
+    <div class="dpr-home-dashboard-stat"><dt>速读</dt><dd>3</dd></div>
   </dl>
-  <p class="dpr-home-dashboard-body">最近更新：2026-11-29 00:44:52 UTC<br>状态：成功</p>
+  <p class="dpr-home-dashboard-body">最近更新：2026-11-30 00:59:05 UTC<br>状态：成功</p>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-brief-card">
   <div class="dpr-home-dashboard-header">
@@ -69,7 +69,7 @@
     <strong class="dpr-home-dashboard-count">AI</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<p>今日精选 15 篇，其中 6 篇精读、9 篇速读，重点聚焦自改进智能体与递归自我提升。最值得关注 MMMem 的任务感知多模态经验整合（9.0）和 RecurSciBench 对数据驱动科研中递归自改进的基准测试（9.0）。普通读者可先读这两篇精读文章，再结合 EvoLink-Bench 了解长程任务流中的自进化评测。</p>
+<p>今日速读3篇论文，聚焦社交机器人能力进化、视觉智能体蒸馏与可泛化技能内化。最值得关注的是《EvoMisty》提出的社交机器人“构建—优化—进化”闭环（7.0分），以及《SkillCore》用“去脚手架”微调让模型真正内化通用技能（6.0分）。普通读者可先读《EvoMisty》了解机器人如何越用越强，再思考这些方法能否迁移到自己关心的场景。</p>
   </div>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-deep-card">
@@ -78,12 +78,12 @@
       <span class="dpr-home-dashboard-kicker">今日累计</span>
       <h3 class="dpr-home-dashboard-title">精读推荐</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">6 篇</strong>
+    <strong class="dpr-home-dashboard-count">0 篇</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="MMMem: Self-Improving Agents with Task-Aware Multimodal Experience Consolidation">MMMem: Self-Improving Agents with Task-Aware Multimodal Experience Consolidation</span></li><li><span class="dpr-home-dashboard-paper-title" title="RecurSciBench: Benchmarking Recursive Self-Improvement in Data-Driven Scientific Research">RecurSciBench: Benchmarking Recursive Self-Improvement in Data-Driven Scientific Research</span></li><li><span class="dpr-home-dashboard-paper-title" title="AutoSECO: Automated Skill Evolution for Cross-Problem Combinatorial Optimization with General-Purpose LLM Agents">AutoSECO: Automated Skill Evolution for Cross-Problem Combinatorial Optimization with General-Purpose LLM Agents</span></li></ul>
+<p class="dpr-home-dashboard-empty">今日暂无推荐。</p>
   </div>
-  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">search-rsi <strong>6</strong></span></div>
+
 </section>
 <section class="dpr-home-dashboard-card dpr-home-skim-card">
   <div class="dpr-home-dashboard-header">
@@ -91,12 +91,12 @@
       <span class="dpr-home-dashboard-kicker">今日累计</span>
       <h3 class="dpr-home-dashboard-title">速读推荐</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">9 篇</strong>
+    <strong class="dpr-home-dashboard-count">3 篇</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="OVOK: A Recursive Self-Improving Agentic Framework for Video-Based Articulated Robot State Estimation">OVOK: A Recursive Self-Improving Agentic Framework for Video-Based Articulated Robot State Estimation</span></li><li><span class="dpr-home-dashboard-paper-title" title="PRECEPT: Security Self-Improvement of Coding Agents via Evolving Principles">PRECEPT: Security Self-Improvement of Coding Agents via Evolving Principles</span></li><li><span class="dpr-home-dashboard-paper-title" title="EvoLink-Bench: A Benchmark for Evaluating Self-Evolving Agents in Long-Horizon Interdependent Task Streams">EvoLink-Bench: A Benchmark for Evaluating Self-Evolving Agents in Long-Horizon Interdependent Task Streams</span></li></ul>
+<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="EvoMisty: Building, Optimizing, and Evolving Capabilities on a Social Robot">EvoMisty: Building, Optimizing, and Evolving Capabilities on a Social Robot</span></li><li><span class="dpr-home-dashboard-paper-title" title="Distilling Visual Agents from Limited Interaction Experience">Distilling Visual Agents from Limited Interaction Experience</span></li><li><span class="dpr-home-dashboard-paper-title" title="SkillCore: Internalizing Generalizable Skills via Scaffolding-Removed Fine-Tuning">SkillCore: Internalizing Generalizable Skills via Scaffolding-Removed Fine-Tuning</span></li></ul>
   </div>
-  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">search-rsi <strong>9</strong></span></div>
+  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">search-rsi <strong>3</strong></span></div>
 </section>
 </div>
 

@@ -1,0 +1,54 @@
+{
+  "label": "2026-11-30",
+  "date": "2026-11-30",
+  "generated_at": "2026-11-30T00:59:07",
+  "count": 3,
+  "papers": [
+    {
+      "paper_id": "202611/30/2611.31341v1-evomisty-building-optimizing-and-evolving-capabilities-on-a-social-robot",
+      "section": "quick",
+      "title_en": "EvoMisty: Building, Optimizing, and Evolving Capabilities on a Social Robot",
+      "authors": "Xiao Wang, Lu Dong, Ifeoma Nwogu, Srirangaraj Setlur, Venu Govindaraju",
+      "date": "2026-11-23",
+      "pdf": "https://arxiv.org/pdf/2611.31341v1",
+      "score": "7.0",
+      "evidence": "编码智能体持续构建并改进机器人能力，并跨任务复用改进",
+      "tldr": "社交机器人任务多样多变，基于LLM的方法依赖人工控制接口与预定义能力，且缺乏按用户指标优化并复用改进的机制。本文提出EvoMisty插件式框架，让编码智能体依据官方文档构建控制程序并在实体机器人上验证，将验证过的能力存入原子能力库复用。任务完成后还能依据指标持续优化，展示了机器人能力的持续进化与跨任务复用。",
+      "tags": "query:search-rsi",
+      "abstract_en": "Social robots face diverse and changing tasks in companionship and education. LLM-based methods can generate task programs, but they still rely on manually developed control interfaces and predefined capabilities. They also lack a general mechanism to optimize completed tasks based on user-specified metrics and reuse performance improvements across tasks.We present EvoMisty, a plugin-based framework that enables coding agents to build and continually improve robot capabilities. EvoMisty builds a control program from official documentation and verifies candidate capabilities on a physical robot. Verified capabilities are stored in an atomic capability library and combined with existing skills to solve tasks. After task completion, EvoMisty can collect execution data, measure user-specified metrics, and iteratively improve task programs. It then distills reusable skills from final solutions into a skill library for future tasks.We evaluate EvoMisty on a physical Misty II robot using Claude Code and Codex. The two agents construct 109 and 107 verified atomic capabilities, respectively. Both complete all 28 AutoMisty benchmark tasks and seven additional tasks beyond AutoMisty's capabilities. Optimization improves all seven evaluated metrics across five tasks. For example, dialogue response latency decreases by 52% and 71%, respectively. Reusing skills from one optimized dialogue task reduces latency by 33% to 72% in three other dialogue tasks without further optimization. All code and experimental videos will be publicly released through the webpage: https://wangxiaoshawn.github.io/projects/evomisty/index.html",
+      "source": "arxiv",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "paper_id": "202611/30/2611.28618v1-distilling-visual-agents-from-limited-interaction-experience",
+      "section": "quick",
+      "title_en": "Distilling Visual Agents from Limited Interaction Experience",
+      "authors": "Siyu Zhou, Jing Jiang, Chengqi Zhang, Guodong Long",
+      "date": "2026-11-21",
+      "pdf": "https://arxiv.org/pdf/2611.28618v1",
+      "score": "6.0",
+      "evidence": "智能体从有限交互经验中学习并迁移",
+      "tldr": "训练有能力的视觉智能体通常需要大量交互经验，本文研究仅凭少量任务与记录轨迹能否完成蒸馏。方法先用技能上下文覆盖度与有序视觉决策相似度挑选代表性轨迹，再以在线策略蒸馏在选定任务或固定历史上采样学生响应。实验表明仅一个在线训练任务即可迁移到其他任务，四条固定轨迹把4B学生的导航成功率从49.17%提升到82.08%，接近27B教师水平，说明经验高效的自我提升式学习可行。",
+      "tags": "query:search-rsi",
+      "abstract_en": "How much interaction experience is needed to distill a capable visual agent? We study learning from few tasks and recorded interaction histories. Our framework selects representative trajectories using skill-context coverage and ordered visual-decision similarity. On-policy distillation (OPD) learns through fresh interaction on selected tasks or fresh student responses at fixed histories. Across Navigation, Sokoban, and spatial mapping, even one online training task supports transfer to other tasks. Four fixed trajectories raise a 4B student's success from 49.17% to 82.08% on standard Navigation and from 60.16% to 85.55% on Sokoban, recovering over 90% of the measured gap to a 27B teacher on these panels. On an independent Navigation panel, replay improves success from 45.83% to 76.67%, retaining 91.36% of the same-task online gain without new interaction during optimization. Training repetitions, matched supervised fine-tuning (SFT), and a 9B extension further support the value of compact experience.",
+      "source": "arxiv",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "paper_id": "202611/30/2611.32246v1-skillcore-internalizing-generalizable-skills-via-scaffolding-removed-fine-tuning",
+      "section": "quick",
+      "title_en": "SkillCore: Internalizing Generalizable Skills via Scaffolding-Removed Fine-Tuning",
+      "authors": "Yi Liu, Changqing Ai, Peijie Dong, Xiankun Lin, Yongkang Yang, Zhezheng Hao, Xilin Xia, Hande Dong, Qiang Lin, Qiang Xu",
+      "date": "2026-11-24",
+      "pdf": "https://arxiv.org/pdf/2611.32246v1",
+      "score": "6.0",
+      "evidence": "将技能内化以直接提升智能体能力",
+      "tldr": "运行时技能能提升智能体在代码审查与调试等任务上的表现，但多数用户不会主动加载技能，使收益只覆盖少数人。本文提出SkillCore数据流水线与监督微调方案，从真实智能体轨迹中剥离技能加载脚手架，保留任务上下文与后续动作，以此监督模型直接执行技能。该做法把可复用流程内化为模型自身能力，使智能体无需显式加载即可获得技能带来的提升，为能力持续积累提供了数据侧路径。",
+      "tags": "query:search-rsi",
+      "abstract_en": "Runtime skills can improve agents' problem-solving capabilities by providing procedural guidance for tasks such as code review and debugging. However, these benefits reach only a minority of users, as most do not proactively invoke skills in practice. We argue that such generalizable procedures should become part of the model's capabilities rather than remain optional external add-ons, making them directly available without explicit skill loading. To this end, we present SkillCore, a data pipeline and supervised fine-tuning recipe for internalizing generalizable skills. We transform real agent trajectories by removing skill-loading scaffolding while preserving the task context and subsequent agent actions, thereby supervising direct execution without external skill content. To preserve access to task-specific skills that provide genuinely external information, we mix these scaffold-removed trajectories with a small proportion of skill-native trajectories that preserve supervision for skill invocation. On a held-out skill-free evaluation, SkillCore improves task completion quality over the base Qwen3-8B and Qwen2.5-72B models by 54.4% and 24.8%, respectively, while preserving task-specific skill invocation on a separate probe and general coding performance on SWE-bench Verified.",
+      "source": "arxiv",
+      "selection_source": "fresh_fetch"
+    }
+  ],
+  "errors": []
+}
